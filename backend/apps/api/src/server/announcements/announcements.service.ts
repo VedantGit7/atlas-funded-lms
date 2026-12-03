@@ -146,9 +146,12 @@ export async function createAndSendAnnouncement(tx: TenantTx, ctx: ServiceCtx, r
     throw validationError("Selected batch was not found.");
   }
 
-  const membershipIds = batchId
+  const audience = batchId
     ? await announcementsRepository.listBatchMembershipIds(tx, batchId)
     : await announcementsRepository.listActiveMembershipIds(tx);
+  // Members who turned announcements off in their settings don't get them
+  // (QA review 2 H32; S3.7). The count is of those who do.
+  const membershipIds = await announcementsRepository.withoutAnnouncementOptOuts(tx, audience);
 
   const id = await announcementsRepository.insertSent(tx, {
     title: body.title,

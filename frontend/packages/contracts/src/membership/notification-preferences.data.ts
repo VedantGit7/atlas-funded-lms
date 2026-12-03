@@ -1,6 +1,17 @@
-/** Product / learning notifications (tenant-scoped, per membership). */
-export const PRODUCT_NOTIFICATION_CATEGORIES = [
+/**
+ * Courses and classes (QA review 2 H32, Stage 3.6; S3.6, S3.7): the learner
+ * notification set. Settings used to list only certificates and security.
+ */
+export const LEARNING_NOTIFICATION_CATEGORIES = [
+  "learning.enrolled",
+  "learning.lesson_added",
   "live_class.reminder",
+  "learning.work_graded",
+  "learning.announcement",
+] as const;
+
+/** Certificates (tenant-scoped, per membership). */
+export const PRODUCT_NOTIFICATION_CATEGORIES = [
   "certificate.issued",
   "certificate.revoked",
 ] as const;
@@ -17,6 +28,7 @@ export const SECURITY_NOTIFICATION_CATEGORIES = [
 ] as const;
 
 export const NOTIFICATION_PREFERENCE_CATEGORIES = [
+  ...LEARNING_NOTIFICATION_CATEGORIES,
   ...PRODUCT_NOTIFICATION_CATEGORIES,
   ...SECURITY_NOTIFICATION_CATEGORIES,
 ] as const;
@@ -24,7 +36,11 @@ export const NOTIFICATION_PREFERENCE_CATEGORIES = [
 export type NotificationPreferenceCategory = (typeof NOTIFICATION_PREFERENCE_CATEGORIES)[number];
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationPreferenceCategory, string> = {
+  "learning.enrolled": "I'm enrolled in a course",
+  "learning.lesson_added": "New lessons are added to my courses",
   "live_class.reminder": "A live class in my course is about to start",
+  "learning.work_graded": "My answers are marked",
+  "learning.announcement": "The academy posts an announcement",
   "certificate.issued": "A certificate is issued to me",
   "certificate.revoked": "A certificate of mine is revoked",
   "security.password_changed": "My password was changed",
@@ -37,9 +53,14 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationPreferenceCategory
 };
 
 export const NOTIFICATION_CATEGORY_GROUPS = {
+  learning: {
+    title: "Courses and classes",
+    description: "Your courses, live classes and marked work in this academy.",
+    categories: LEARNING_NOTIFICATION_CATEGORIES,
+  },
   product: {
-    title: "Product notifications",
-    description: "Course and certificate activity in this academy.",
+    title: "Certificates",
+    description: "Certificates issued to you in this academy.",
     categories: PRODUCT_NOTIFICATION_CATEGORIES,
   },
   security: {
@@ -49,6 +70,15 @@ export const NOTIFICATION_CATEGORY_GROUPS = {
     categories: SECURITY_NOTIFICATION_CATEGORIES,
   },
 } as const;
+
+/**
+ * Categories sent in the app only. Announcements reach every member, and the
+ * academy's email service is for transactional mail only, so they are never
+ * emailed; their settings show no email switch.
+ */
+export const IN_APP_ONLY_NOTIFICATION_CATEGORIES: readonly NotificationPreferenceCategory[] = [
+  "learning.announcement",
+];
 
 export type NotificationChannelPrefs = { email: boolean; inApp: boolean };
 export type PartialNotificationChannelPrefs = {

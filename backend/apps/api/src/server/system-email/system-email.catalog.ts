@@ -1,4 +1,9 @@
-import type { NOTIFICATION_SOURCE_EVENT_KEYS } from "../notifications/notification.events";
+import { LEARNER_NOTIFICATION_DEFAULTS } from "../notifications/learner-notification.defaults";
+import {
+  LEARNER_EMAIL_NOTIFICATION_KEYS,
+  type LearnerEmailNotificationKey,
+  type NotificationTemplateKey,
+} from "../notifications/notification.events";
 import { getBuiltInSecurityTemplate } from "../notifications/security-notification.templates";
 import type { SecurityNotificationEventKey } from "../notifications/security-notification.events";
 
@@ -9,10 +14,10 @@ export type SystemEmailVariableDef = {
 };
 
 export type SystemEmailCatalogEntry = {
-  key: (typeof NOTIFICATION_SOURCE_EVENT_KEYS)[number];
+  key: NotificationTemplateKey;
   name: string;
   description: string;
-  category: "certificates" | "security";
+  category: "learning" | "certificates" | "security";
   defaultSubject: string;
   defaultBody: string;
   defaultTitle: string;
@@ -60,7 +65,24 @@ function securityEntry(
   };
 }
 
+/** A learner notification's email (S3.7), from its built-in words. */
+function learningEntry(key: LearnerEmailNotificationKey): SystemEmailCatalogEntry {
+  const defaults = LEARNER_NOTIFICATION_DEFAULTS[key];
+  return {
+    key,
+    name: defaults.name,
+    description: defaults.description,
+    category: "learning",
+    defaultSubject: defaults.subject,
+    defaultBody: defaults.body,
+    defaultTitle: defaults.title,
+    defaultActionPath: defaults.examplePath,
+    variables: defaults.variables,
+  };
+}
+
 export const SYSTEM_EMAIL_CATALOG: readonly SystemEmailCatalogEntry[] = [
+  ...LEARNER_EMAIL_NOTIFICATION_KEYS.map(learningEntry),
   {
     key: "certificate.issued",
     name: "Certificate issued",

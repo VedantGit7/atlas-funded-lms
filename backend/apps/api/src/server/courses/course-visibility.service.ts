@@ -11,6 +11,11 @@ import {
   updateCourseStatus,
 } from "./course-authoring.repository";
 import { publishLiveLessonQuizzes } from "./course-quiz-publishing";
+import {
+  announceNewLessons,
+  lessonsNotYetLive,
+  markVisibleLessonsNotified,
+} from "./new-lesson-notifications";
 import { courseNotFound, moduleNotFound } from "./courses.errors";
 import { findCourseAuthProjection } from "./courses.repository";
 import type { CourseLifecycleStatus } from "./course-state-guards";
@@ -99,13 +104,20 @@ export async function setModuleVisibility(
   if (locked) throw locked;
 
   const status = statusFor(module.courseStatus, input.visible);
+  // Learners are told about lessons this makes visible, once (S3.7); what
+  // they can see now counts as known before it's hidden.
+  const candidates = status === "PUBLISHED" ? await lessonsNotYetLive(tx, { moduleId }) : [];
+  if (status !== "PUBLISHED") await markVisibleLessonsNotified(tx, { moduleId });
   // In a live course, a section's draft lessons go live with it.
   const lessonsPublished =
     status === "PUBLISHED" ? await publishDraftLessonsInModule({ tx, moduleId }) : 0;
   if (module.status !== status || lessonsPublished > 0) {
     if (module.status !== status) await setCourseModuleStatus({ tx, moduleId, status });
     // Its quizzes go live with its lessons (S3.4).
-    if (status === "PUBLISHED") await publishLiveLessonQuizzes(tx, { moduleId });
+    if (status === "PUBLISHED") {
+      await publishLiveLessonQuizzes(tx, { moduleId });
+      await announceNewLessons(tx, ctx, candidates);
+    }
     await auditWriter.write(tx, auditCtx(ctx), {
       action: input.visible ? "course_module.shown" : "course_module.hidden",
       target: { type: "course_module", id: moduleId },
@@ -137,9 +149,15 @@ export async function setLessonVisibility(
 
   const status = statusFor(lesson.courseStatus, input.visible);
   if (lesson.status !== status) {
+    const candidates = status === "PUBLISHED" ? await lessonsNotYetLive(tx, { lessonId }) : [];
+    if (status !== "PUBLISHED") await markVisibleLessonsNotified(tx, { lessonId });
     await setLessonStatus({ tx, lessonId, status });
-    // A quiz lesson's quiz goes live with it (S3.4).
-    if (status === "PUBLISHED") await publishLiveLessonQuizzes(tx, { lessonId });
+    if (status === "PUBLISHED") {
+      // A quiz lesson's quiz goes live with it (S3.4).
+      await publishLiveLessonQuizzes(tx, { lessonId });
+      // Its course's learners hear about it, once (S3.7).
+      await announceNewLessons(tx, ctx, candidates);
+    }
     await auditWriter.write(tx, auditCtx(ctx), {
       action: input.visible ? "lesson.shown" : "lesson.hidden",
       target: { type: "lesson", id: lessonId },
@@ -193,6 +211,8 @@ export async function unpublishCourse(
   }
 
   const activeEnrollments = await countActiveEnrollments({ tx, courseId });
+  // Learners have seen its lessons: going live again isn't news (S3.7).
+  await markVisibleLessonsNotified(tx, { courseId });
   await updateCourseStatus({ tx, courseId, status: "DRAFT" });
   const returnedToDraft = await returnCourseContentToDraft({ tx, courseId });
   const unpublishedAt = new Date().toISOString();

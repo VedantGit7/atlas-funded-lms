@@ -5,7 +5,7 @@ export const systemEmailDtoSchema = z.object({
   key: notificationSourceEventKeySchema,
   name: z.string(),
   description: z.string(),
-  category: z.enum(["certificates", "security"]),
+  category: z.enum(["learning", "certificates", "security"]),
   enabled: z.boolean(),
   isCustomized: z.boolean(),
   subject: z.string(),

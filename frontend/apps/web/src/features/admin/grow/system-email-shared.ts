@@ -4,7 +4,7 @@ export type SystemEmailDto = {
   key: string;
   name: string;
   description: string;
-  category: "certificates" | "security";
+  category: "learning" | "certificates" | "security";
   enabled: boolean;
   isCustomized: boolean;
   subject: string;
@@ -41,6 +41,7 @@ export function formatSystemEmailDate(value: string | null | undefined): string 
 }
 
 export function formatSystemEmailCategory(category: SystemEmailDto["category"]): string {
+  if (category === "learning") return "Courses and learning";
   return category === "certificates" ? "Certificates" : "Security";
 }
 

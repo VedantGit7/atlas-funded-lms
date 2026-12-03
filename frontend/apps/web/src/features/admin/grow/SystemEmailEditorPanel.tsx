@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Award,
+  GraduationCap,
   Braces,
   Check,
   Copy,
@@ -51,6 +52,13 @@ type PreviewMode = "desktop" | "mobile";
 
 type SystemEmailEditorPanelProps = {
   emailKey: string;
+};
+
+/** The button on each learner email (S3.7), as the email shows it. */
+const LEARNING_BUTTON_LABELS: Record<string, string> = {
+  "learning.enrolled": "Start the course",
+  "learning.lesson_added": "Open the lesson",
+  "learning.work_graded": "See your result",
 };
 
 function PreviewAccent({
@@ -100,6 +108,19 @@ function PreviewAccent({
         </div>
         <p className="text-sm text-[var(--admin-on-surface-variant)]">
           Revoked on {sampleVariables["revokedAt"] ?? "—"}. Review certificates in your account.
+        </p>
+      </div>
+    );
+  }
+
+  if (category === "learning") {
+    return (
+      <div className="my-6">
+        <span className="inline-flex rounded-lg bg-[var(--admin-primary)] px-6 py-2.5 text-sm font-bold text-[var(--admin-on-primary)]">
+          {LEARNING_BUTTON_LABELS[emailKey] ?? "Open in the academy"}
+        </span>
+        <p className="mt-3 text-[11px] text-[var(--admin-on-surface-variant)]">
+          Opens {actionPath} in your academy. Learners also get this in their notifications.
         </p>
       </div>
     );
@@ -379,7 +400,9 @@ export function SystemEmailEditorPanel({ emailKey }: SystemEmailEditorPanelProps
               {item.name}
             </h1>
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--admin-surface-high)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--admin-on-surface-variant)]">
-              {item.category === "certificates" ? (
+              {item.category === "learning" ? (
+                <GraduationCap className="h-3 w-3" aria-hidden="true" />
+              ) : item.category === "certificates" ? (
                 <Award className="h-3 w-3" aria-hidden="true" />
               ) : (
                 <Shield className="h-3 w-3" aria-hidden="true" />

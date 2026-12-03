@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  IN_APP_ONLY_NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORY_GROUPS,
   NOTIFICATION_CATEGORY_LABELS,
   type NotificationChannelPrefs,
@@ -68,13 +69,21 @@ function PreferenceRow(props: {
         </div>
       </div>
       <div className="col-span-3 flex justify-center md:col-span-2">
-        <ChannelToggle
-          checked={props.prefs.email}
-          label={`Email for ${NOTIFICATION_CATEGORY_LABELS[props.category]}`}
-          onChange={(checked) => {
-            props.onChange({ ...props.prefs, email: checked });
-          }}
-        />
+        {IN_APP_ONLY_NOTIFICATION_CATEGORIES.includes(props.category) ? (
+          // Announcements are never emailed (S3.7), so there's nothing to switch.
+          <span className="text-sm text-[var(--acct-on-surface-variant)]">
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">Not sent by email</span>
+          </span>
+        ) : (
+          <ChannelToggle
+            checked={props.prefs.email}
+            label={`Email for ${NOTIFICATION_CATEGORY_LABELS[props.category]}`}
+            onChange={(checked) => {
+              props.onChange({ ...props.prefs, email: checked });
+            }}
+          />
+        )}
       </div>
       <div className="col-span-3 flex justify-center md:col-span-2">
         <ChannelToggle

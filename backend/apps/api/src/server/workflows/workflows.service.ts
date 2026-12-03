@@ -1,4 +1,5 @@
 import { publishLiveLessonQuizzes } from "../courses/course-quiz-publishing";
+import { announceNewLessons, lessonsNotYetLive } from "../courses/new-lesson-notifications";
 import type { TenantTx } from "@atlas/db";
 import { auditWriter } from "@atlas/audit";
 import { outbox } from "@atlas/events";
@@ -255,6 +256,10 @@ async function actOnCourseWorkflow(
     },
   });
 
+  // Lessons this approval makes visible; their learners hear about them (S3.7).
+  const newLessonCandidates =
+    input.action === "approve" ? await lessonsNotYetLive(tx, { courseId: pending.targetId }) : [];
+
   await updateCourseStatusForWorkflow({
     tx,
     courseId: pending.targetId,
@@ -273,6 +278,13 @@ async function actOnCourseWorkflow(
     input.action === "approve"
       ? await publishLiveLessonQuizzes(tx, { courseId: pending.targetId })
       : 0;
+  if (input.action === "approve") {
+    await announceNewLessons(
+      tx,
+      { tenantId: ctx.tenantId, requestId: ctx.requestId },
+      newLessonCandidates,
+    );
+  }
 
   await auditWriter.write(
     tx,
