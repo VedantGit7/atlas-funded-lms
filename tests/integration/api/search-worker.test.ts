@@ -5,6 +5,7 @@ import { processSearchSourceEvent } from "@atlas/domain/search/search.worker";
 import { searchRepository } from "@atlas/domain/search/search.repository";
 import { runSearchReindex } from "@atlas/domain/search/search-reindex-runner";
 import "../../../backend/apps/api/src/server/search/search-source-adapters";
+import { communityRepository } from "../../../backend/apps/api/src/server/community/community.repository";
 import {
   authoringTenantTx,
   createCourseAuthoringFixture,
@@ -241,5 +242,132 @@ describeWithDb("search worker", () => {
 
       expect(result.indexed).toBeGreaterThan(0);
     });
+  });
+
+  it("reindex removes entries whose source has left search (S0.5)", async () => {
+    const fixture = await createCourseAuthoringFixture();
+    const ctx = {
+      tenantId: fixture.tenantId,
+      actorMembershipId: fixture.adminMembershipId,
+      requestId: "req_worker_reindex_stale",
+    };
+
+    await withTenantTx(authoringTenantTx(fixture, fixture.adminMembershipId), async (tx) => {
+      await tx.$executeRaw`
+        update courses
+        set status = 'PUBLISHED', title = 'Stale Course', updated_at = now()
+        where id = ${fixture.draftCourseId}::uuid
+      `;
+      await runSearchReindex(tx, ctx);
+
+      // Unpublished without an event reaching the worker: only a reindex sees it.
+      await tx.$executeRaw`
+        update courses
+        set status = 'DRAFT', updated_at = now()
+        where id = ${fixture.draftCourseId}::uuid
+      `;
+      const result = await runSearchReindex(tx, ctx);
+      expect(result.removed).toBeGreaterThanOrEqual(1);
+    });
+
+    const entry = await withTenantTx(authoringTenantTx(fixture), async (tx) =>
+      searchRepository.findIndexEntryByIdentity(tx, {
+        sourceContext: "learning",
+        sourceType: "course",
+        sourceId: fixture.draftCourseId,
+      }),
+    );
+    expect(entry).toBeNull();
+  });
+
+  it("keeps lesson discussion threads out of search (S0.5)", async () => {
+    const fixture = await createCourseAuthoringFixture();
+    const ctx = {
+      tenantId: fixture.tenantId,
+      actorMembershipId: fixture.adminMembershipId,
+      requestId: "req_worker_discussion",
+    };
+    const moduleId = randomUUID();
+    const lessonId = randomUUID();
+
+    const { discussionId, postId } = await withTenantTx(
+      authoringTenantTx(fixture, fixture.adminMembershipId),
+      async (tx) => {
+        const space = await communityRepository.insertSpace(tx, {
+          slug: `general-${randomUUID().slice(0, 8)}`,
+          name: "General",
+          visibility: "TENANT",
+        });
+        const body = {
+          version: 1,
+          blocks: [{ type: "paragraph", children: [{ type: "text", text: "Hello" }] }],
+        };
+        const post = await communityRepository.insertPost(tx, {
+          spaceId: space.id,
+          authorMembershipId: fixture.learnerMembershipId,
+          title: "Weekly trading questions",
+          bodyJson: body,
+        });
+        const discussion = await communityRepository.insertPost(tx, {
+          spaceId: space.id,
+          authorMembershipId: fixture.learnerMembershipId,
+          title: "Discussion: Candles",
+          bodyJson: body,
+        });
+
+        await tx.$executeRaw`
+          insert into course_modules (id, tenant_id, course_id, title, position, status, created_at, updated_at)
+          values (${moduleId}::uuid, ${fixture.tenantId}::uuid, ${fixture.draftCourseId}::uuid,
+            'Module 1', 1, 'PUBLISHED', now(), now())
+        `;
+        await tx.$executeRaw`
+          insert into lessons (id, tenant_id, module_id, slug, title, position, status, content_json, created_at, updated_at)
+          values (${lessonId}::uuid, ${fixture.tenantId}::uuid, ${moduleId}::uuid, 'candles', 'Candles',
+            1, 'PUBLISHED', ${JSON.stringify({ discussionPostId: discussion.id })}::jsonb, now(), now())
+        `;
+
+        // An entry left by an earlier reindex, before threads were excluded.
+        await searchRepository.upsertIndexEntry(tx, {
+          sourceContext: "community",
+          sourceType: "post",
+          sourceId: discussion.id,
+          title: "Discussion: Candles",
+          body: "Hello",
+          visibility: "TENANT",
+          accessJson: { spaceId: space.id },
+        });
+
+        await runSearchReindex(tx, ctx);
+
+        // A post event for the thread doesn't bring it back either.
+        await processSearchSourceEvent(tx, ctx, {
+          id: randomUUID(),
+          eventType: "community.post.created",
+          payload: {
+            postId: discussion.id,
+            spaceId: space.id,
+            authorMembershipId: fixture.learnerMembershipId,
+            mentionMembershipIds: [],
+          },
+        });
+
+        return { discussionId: discussion.id, postId: post.id };
+      },
+    );
+
+    const [postEntry, discussionEntry] = await withTenantTx(
+      authoringTenantTx(fixture),
+      async (tx) => {
+        const find = (sourceId: string) =>
+          searchRepository.findIndexEntryByIdentity(tx, {
+            sourceContext: "community",
+            sourceType: "post",
+            sourceId,
+          });
+        return [await find(postId), await find(discussionId)];
+      },
+    );
+    expect(postEntry?.title).toBe("Weekly trading questions");
+    expect(discussionEntry).toBeNull();
   });
 });

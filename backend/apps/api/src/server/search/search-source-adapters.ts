@@ -1,4 +1,5 @@
 import { can } from "@atlas/authorization";
+import type { TenantTx } from "@atlas/db";
 import type { SearchSourceAdapter } from "@atlas/domain/search/search-source-registry";
 import { registerSearchSourceAdapter } from "@atlas/domain/search/search-source-registry";
 import {
@@ -27,6 +28,23 @@ function extractStructuredBodyText(bodyJson: unknown): string {
     )
     .join(" ")
     .trim();
+}
+
+/**
+ * A lesson's comments live in a community post that the lesson points at
+ * (`content_json.discussionPostId`, see lesson-discussion.service). Learners
+ * reach that thread from the lesson, so it stays out of academy-wide search.
+ */
+async function isLessonDiscussionPost(tx: TenantTx, postId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ found: boolean }>>`
+    select exists (
+      select 1
+      from lessons
+      where tenant_id = current_setting('app.tenant_id')::uuid
+        and content_json->>'discussionPostId' = ${postId}
+    ) as found
+  `;
+  return rows[0]?.found === true;
 }
 
 const courseSearchAdapter: SearchSourceAdapter = {
@@ -152,6 +170,9 @@ const postSearchAdapter: SearchSourceAdapter = {
     if (!post || post.status !== "published") {
       return null;
     }
+    if (await isLessonDiscussionPost(tx, post.id)) {
+      return null;
+    }
 
     const space = await communityRepository.findSpaceById(tx, post.space_id);
     if (!space) {
@@ -178,6 +199,9 @@ const postSearchAdapter: SearchSourceAdapter = {
   async resolveResultForActor({ tx, ctx, entry }) {
     const post = await communityRepository.findPostById(tx, entry.source_id);
     if (!post || post.status !== "published") {
+      return null;
+    }
+    if (await isLessonDiscussionPost(tx, post.id)) {
       return null;
     }
 
@@ -231,6 +255,12 @@ const postSearchAdapter: SearchSourceAdapter = {
       where p.tenant_id = current_setting('app.tenant_id')::uuid
         and p.deleted_at is null
         and p.status = 'published'
+        and not exists (
+          select 1
+          from lessons l
+          where l.tenant_id = p.tenant_id
+            and l.content_json->>'discussionPostId' = p.id::text
+        )
         and (
           ${cursor?.sourceId ?? null}::uuid is null
           or p.id > ${cursor?.sourceId ?? null}::uuid

@@ -77,6 +77,28 @@ export const searchRepository = {
     `;
   },
 
+  /**
+   * Deletes this tenant's entries of one source type that a full reindex did not
+   * write: the source was deleted, unpublished or left search since it was
+   * indexed. Returns how many entries were removed.
+   */
+  async removeEntriesNotIn(
+    tx: TenantTx,
+    args: {
+      sourceContext: string;
+      sourceType: SearchSourceType;
+      keepSourceIds: string[];
+    },
+  ): Promise<number> {
+    return tx.$executeRaw`
+      delete from search_index_entries
+      where tenant_id = current_setting('app.tenant_id')::uuid
+        and source_context = ${args.sourceContext}
+        and source_type = ${args.sourceType}
+        and not (source_id = any(${args.keepSourceIds}::uuid[]))
+    `;
+  },
+
   async queryIndexEntries(
     tx: TenantTx,
     args: {
