@@ -636,8 +636,13 @@ export async function addCourseLayout(
   return { sections: layout.sections.length, lessons };
 }
 
+/**
+ * Whether a value holds any text outside HTML tags. Only an emptiness test:
+ * nothing is rendered from it, so it splits on tags rather than strip them.
+ */
 function hasText(value: unknown): boolean {
-  return typeof value === "string" && value.replace(/<[^>]*>/g, "").trim().length > 0;
+  if (typeof value !== "string") return false;
+  return value.split(/<[^>]*>/).some((part) => part.trim().length > 0);
 }
 
 /**
