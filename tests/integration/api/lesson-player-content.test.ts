@@ -145,10 +145,15 @@ describeWithDb("lesson player content", () => {
     );
     expect(sent.data.content).toEqual({
       kind: "live",
+      // Saved before S3.6 with a bare local time: read in the academy's zone.
       live: {
         provider: "zoom",
         meetingUrl: "https://zoom.us/j/9",
-        scheduledAt: "2026-12-30T18:00",
+        startsAt: expect.stringMatching(/^2026-12-30T\d{2}:\d{2}:00\.000Z$/) as unknown as string,
+        endsAt: expect.any(String) as unknown as string,
+        timeZone: expect.any(String) as unknown as string,
+        durationMinutes: 60,
+        recordingUrl: null,
         instructions: null,
       },
       body: null,

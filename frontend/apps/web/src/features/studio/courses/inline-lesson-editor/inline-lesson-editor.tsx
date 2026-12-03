@@ -358,7 +358,8 @@ export function InlineLessonEditor({
                     lesson={lesson}
                     editable={editable}
                     onSaved={() => {
-                      void loadLesson();
+                      // No loading screen, so the "Saved" note stays on screen.
+                      void refreshLesson();
                     }}
                   />
                 ) : null}

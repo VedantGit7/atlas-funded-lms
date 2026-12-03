@@ -3,6 +3,7 @@ import type { ResourceRef } from "@atlas/authorization";
 import { getLoadedLessonProjection } from "../courses/load-course-resource-ref";
 import { auditWriter } from "@atlas/audit";
 import { AtlasHttpError } from "@atlas/core/http/errors";
+import { readTenantDefaultTimezone } from "../tenant-settings/tenant-settings.service";
 import { validateProviderVideoRef } from "@atlas/storage/provider-video.service";
 import { createLessonAssetDownload } from "@atlas/storage/lesson-asset.service";
 import { findModuleWithCourse } from "../courses/course-authoring.repository";
@@ -409,6 +410,7 @@ async function playerContentFor(
     lessonType,
     contentJson: lesson.contentJson,
     primaryFile: await signPrimaryFile(tx, ctx, lesson.id, lesson.contentJson),
+    ...(lessonType === "live" ? { academyTimeZone: await readTenantDefaultTimezone(tx) } : {}),
   });
   // Images uploaded into the article get a fresh signed link (QA review 1 m19).
   const content = {
@@ -656,6 +658,21 @@ export async function updateLesson(
         message: "Both videoProvider and videoUrl are required when updating video.",
       });
     }
+  }
+
+  // A live class is saved through PUT /lessons/:id/live, which checks the date,
+  // time zone and links and keeps reminders in step (S3.6).
+  if (
+    input.content &&
+    typeof input.content === "object" &&
+    !Array.isArray(input.content) &&
+    "live" in input.content
+  ) {
+    throw new AtlasHttpError({
+      code: "VALIDATION_ERROR",
+      status: 400,
+      message: "Save a live class's date, time and links with the live class form.",
+    });
   }
 
   const mergedContentJson = mergeLessonContentJson(lesson.contentJson, {

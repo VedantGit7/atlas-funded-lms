@@ -119,21 +119,36 @@ describe("buildPlayerContent", () => {
       }),
     ).toEqual({
       kind: "live",
+      // A class saved before S3.6 had no zone: its bare time is read in the
+      // academy's zone (UTC here) and gets an hour's length.
       live: {
         provider: "zoom",
         meetingUrl: "https://zoom.us/j/123",
-        scheduledAt: "2026-12-30T18:00",
+        startsAt: "2026-12-30T18:00:00.000Z",
+        endsAt: "2026-12-30T19:00:00.000Z",
+        timeZone: "UTC",
+        durationMinutes: 60,
+        recordingUrl: null,
         instructions: "Bring a chart",
       },
       body: null,
     });
 
     const unsafe = build("live", {
-      live: { provider: "skype", meetingUrl: "javascript:alert(1)" },
+      live: { provider: "skype", meetingUrl: "javascript:alert(1)", recordingUrl: "http://x.test" },
     });
     expect(unsafe).toEqual({
       kind: "live",
-      live: { provider: null, meetingUrl: null, scheduledAt: null, instructions: null },
+      live: {
+        provider: null,
+        meetingUrl: null,
+        startsAt: null,
+        endsAt: null,
+        timeZone: "UTC",
+        durationMinutes: 60,
+        recordingUrl: null,
+        instructions: null,
+      },
       body: null,
     });
     expect(build("live", {})).toEqual({ kind: "live", live: null, body: null });

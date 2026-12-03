@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Download, ExternalLink, FileText, Music, Video } from "lucide-react";
+import { ClipboardCheck, Download, ExternalLink, FileText, Music } from "lucide-react";
 import type { z } from "zod";
 import type { lessonPlayerContentSchema } from "@atlas/contracts/lessons/lesson-schemas";
 import { ArticleMarkdown } from "./article-markdown";
 import { LessonQuizCard } from "./lesson-quiz-card";
 import { LessonVideoEmbed } from "./lesson-video-embed";
-import { academyDateTimeFormat } from "../../lib/format/academy-format";
+import { LiveSession } from "./live-class-card";
 
 type LessonPlayerContent = z.infer<typeof lessonPlayerContentSchema>;
-type LiveDetails = Extract<LessonPlayerContent, { kind: "live" }>["live"];
 type PlayerFile = Extract<LessonPlayerContent, { kind: "file" }>["file"];
 
 type LessonBodyProps = {
@@ -22,9 +21,6 @@ type LessonBodyProps = {
   /** The Studio preview: buttons that act for a learner (Start quiz) are off. */
   preview?: boolean;
 };
-
-/** A live class can be joined from this long before it starts. */
-const JOIN_OPENS_MINUTES = 15;
 
 const cardClassName = "space-y-3 rounded-xl border border-border bg-card p-5";
 const primaryActionClassName =
@@ -56,104 +52,6 @@ function CardHeading({ icon, title }: { icon: ReactNode; title: string }) {
 
 function Notes({ body }: { body: string | null }) {
   return body ? <ArticleMarkdown text={body} /> : null;
-}
-
-/**
- * A stored "2026-12-30T18:00" (no zone) is shown as written; a time with a
- * zone is shown in the learner's own time zone.
- */
-function describeStart(scheduledAt: string | null): { label: string; start: Date | null } | null {
-  if (!scheduledAt) return null;
-  const date = new Date(scheduledAt);
-  if (Number.isNaN(date.getTime())) return { label: scheduledAt, start: null };
-  const hasZone = /(?:z|[+-]\d{2}:?\d{2})$/i.test(scheduledAt);
-  const label = academyDateTimeFormat({
-    dateStyle: "full",
-    timeStyle: "short",
-    ...(hasZone ? {} : { timeZone: "UTC" }),
-  }).format(hasZone ? date : new Date(`${scheduledAt.slice(0, 16)}:00Z`));
-  return { label, start: date };
-}
-
-/**
- * The current time, ticking. Null on the server and in the first browser
- * render: times are shown in the learner's own locale and time zone, which the
- * server can't know, so they appear once the page is running in the browser.
- */
-function useNow(intervalMs: number): number | null {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, intervalMs);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [intervalMs]);
-  return now;
-}
-
-function LiveSession({ live }: { live: LiveDetails }) {
-  const now = useNow(30_000);
-
-  if (now === null) {
-    return (
-      <section className={cardClassName} aria-label="Live class" aria-busy="true">
-        <CardHeading icon={<Video className="h-5 w-5" />} title="Live class" />
-        <p className="text-sm text-muted-foreground">Loading the class time…</p>
-      </section>
-    );
-  }
-
-  return <LiveSessionCard live={live} now={now} />;
-}
-
-/** A live class as it stands at `now` (milliseconds). */
-export function LiveSessionCard({ live, now }: { live: LiveDetails; now: number }) {
-  const providerName =
-    live?.provider === "zoom" ? "Zoom" : live?.provider === "teams" ? "Microsoft Teams" : null;
-  const when = describeStart(live?.scheduledAt ?? null);
-  const opensAt = when?.start ? when.start.getTime() - JOIN_OPENS_MINUTES * 60_000 : null;
-  const canJoin = Boolean(live?.meetingUrl) && (opensAt === null || now >= opensAt);
-
-  return (
-    <section className={cardClassName} aria-label="Live class">
-      <CardHeading icon={<Video className="h-5 w-5" />} title="Live class" />
-      {when ? (
-        <p className="text-sm text-foreground">
-          <span className="font-medium">{when.label}</span>
-          {providerName ? <span className="text-muted-foreground"> on {providerName}</span> : null}
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          The time for this class hasn&apos;t been set yet.
-        </p>
-      )}
-      {live?.instructions ? (
-        <p className="text-sm text-muted-foreground">{live.instructions}</p>
-      ) : null}
-      {live?.meetingUrl ? (
-        canJoin ? (
-          <a
-            href={live.meetingUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={primaryActionClassName}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            Join live class
-          </a>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            The join link opens {JOIN_OPENS_MINUTES} minutes before the class starts.
-          </p>
-        )
-      ) : (
-        <p className="text-sm text-muted-foreground">The join link will appear here.</p>
-      )}
-    </section>
-  );
 }
 
 function FileDownload({ file, label }: { file: NonNullable<PlayerFile>; label: string }) {
@@ -311,7 +209,7 @@ export function LessonBody({
       return (
         <div className="space-y-6">
           {video}
-          <LiveSession live={content.live} />
+          <LiveSession live={content.live} title={title} />
           <Notes body={content.body} />
         </div>
       );
