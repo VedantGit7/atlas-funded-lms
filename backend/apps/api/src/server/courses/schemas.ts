@@ -23,6 +23,7 @@ export const courseListQuerySchema = z
     sort: z.enum(["updated_desc", "title_asc", "title_desc"]).default("updated_desc"),
     view: z.literal("studio").optional(),
     status: z.enum(["DRAFT", "REVIEW", "PUBLISHED", "ARCHIVED"]).optional(),
+    kind: z.enum(["courses", "templates"]).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -31,6 +32,13 @@ export const courseListQuerySchema = z
         code: "custom",
         message: "status filter requires view=studio",
         path: ["status"],
+      });
+    }
+    if (value.kind != null && value.view !== "studio") {
+      ctx.addIssue({
+        code: "custom",
+        message: "kind filter requires view=studio",
+        path: ["kind"],
       });
     }
   });

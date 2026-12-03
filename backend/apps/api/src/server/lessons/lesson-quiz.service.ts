@@ -187,7 +187,7 @@ export async function getLessonQuiz(
 }
 
 /** A slug no other quiz in the academy has (deleted ones keep theirs). */
-async function lessonQuizSlug(tx: TenantTx, lessonId: string): Promise<string> {
+export async function lessonQuizSlug(tx: TenantTx, lessonId: string): Promise<string> {
   const base = `lesson-quiz-${lessonId}`;
   const taken = await tx.$queryRaw<Array<{ slug: string }>>`
     select slug from assessments where slug like ${`${base}%`}

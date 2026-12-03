@@ -51,7 +51,7 @@ function courseLocked(): AtlasHttpError {
 }
 
 /** Keeps the lesson's `live_sessions` row in step with its class. */
-async function syncLessonLiveSession(
+export async function syncLessonLiveSession(
   tx: TenantTx,
   lesson: { id: string; title: string; courseId: string },
   live: StoredLiveClass,

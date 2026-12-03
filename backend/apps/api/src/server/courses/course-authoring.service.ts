@@ -50,6 +50,8 @@ import {
 } from "./course-state-guards";
 import { canManageCourse, canManageEveryCourse } from "./course-studio-access";
 import { assertNewInstructorsAreStaff } from "./course-instructors";
+import { addCourseLayout, assertCourseReadyToSubmit } from "./course-copy.service";
+import { findCourseLayout, isCourseTemplate } from "./course-copy.contract";
 
 type ServiceCtx = {
   tenantId: string;
@@ -116,6 +118,7 @@ function mapStudioCourseDetail(course: {
     priceCents: pricing.priceCents,
     currency: pricing.currency,
     createdByMembershipId: course.createdByMembershipId,
+    isTemplate: isCourseTemplate(course.metadataJson),
     updatedAt: course.updatedAt.toISOString(),
     createdAt: course.createdAt.toISOString(),
   };
@@ -142,9 +145,13 @@ export async function listStudioCourses(
     });
   }
 
+  // Every author may start from the academy's templates, whoever made them.
   const result = await listStudioCoursesPaginated({
     tx,
-    ownerMembershipId: (await canManageEveryCourse(tx, ctx)) ? null : ctx.actorMembershipId,
+    ownerMembershipId:
+      query.kind === "templates" || (await canManageEveryCourse(tx, ctx))
+        ? null
+        : ctx.actorMembershipId,
     query,
   });
 
@@ -161,6 +168,7 @@ export async function listStudioCourses(
         accessTier: item.accessTier,
         priceCents: item.priceCents,
         currency: item.currency,
+        isTemplate: item.isTemplate,
         updatedAt: item.updatedAt.toISOString(),
         createdAt: item.createdAt.toISOString(),
       })),
@@ -213,6 +221,10 @@ export async function createCourseDraft(tx: TenantTx, ctx: ServiceCtx, input: Cr
     metadata,
   });
 
+  // A ready-made layout adds its sections and empty draft lessons (S3.9).
+  const layout = input.layout ? findCourseLayout(input.layout) : null;
+  const added = layout ? await addCourseLayout(tx, created.id, layout) : null;
+
   const course = await requireOwnedCourse(tx, ctx, created.id);
 
   await auditWriter.write(
@@ -234,7 +246,7 @@ export async function createCourseDraft(tx: TenantTx, ctx: ServiceCtx, input: Cr
         status: course.status,
       },
       reason: null,
-      metadata: {},
+      metadata: layout && added ? { layout: layout.key, ...added } : {},
     },
   );
 
@@ -585,6 +597,8 @@ export async function submitCourseForReview(
       message: "Course title is required before publishing.",
     });
   }
+
+  await assertCourseReadyToSubmit(tx, course);
 
   const modules = await listCourseModulesForBuilder({ tx, courseId });
   validateModulePositions(modules.map((item) => item.position));

@@ -82,6 +82,12 @@ describe("content visibility helpers", () => {
     expect(contentVisibilityNotice("PUBLISHED")).toMatch(/stay as drafts until you publish them/);
   });
 
+  // S3.9: a template never reaches learners, whatever its status.
+  it("tells authors a template's content never reaches learners", () => {
+    expect(contentVisibilityNotice("DRAFT", true)).toMatch(/nothing here reaches learners/);
+    expect(contentVisibilityNotice("DRAFT")).toMatch(/goes live when the course is approved/);
+  });
+
   // QA review 1 C27, review 2 C2, C3: a live course's content can be edited.
   it("allows editing content in draft and live courses only", () => {
     expect(canEditCourseContent("DRAFT")).toBe(true);

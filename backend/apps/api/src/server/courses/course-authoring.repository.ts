@@ -99,8 +99,11 @@ async function queryStudioCourses(args: {
   q: string | null;
   status: CourseLifecycleStatus | null;
   sort: StudioCourseListQuery["sort"];
+  /** The academy's templates instead of its courses (S3.9). */
+  templates: boolean;
 }): Promise<CourseRow[]> {
   const common = {
+    templates: args.templates,
     ownerMembershipId: args.ownerMembershipId,
     limit: args.limit + 1,
     cursorAt: args.cursor?.createdAt ?? null,
@@ -125,6 +128,7 @@ async function queryStudioCourses(args: {
         and (${common.ownerMembershipId}::uuid is null or c.created_by_membership_id = ${common.ownerMembershipId}::uuid)
         and (${common.status}::text is null or c.status::text = ${common.status})
         and (${common.q}::text is null or c.title ilike ${common.q} or coalesce(c.description, '') ilike ${common.q})
+        and (coalesce(c.metadata_json->>'template', 'false') = 'true') = ${common.templates}::boolean
       order by c.title asc, c.id asc
       limit ${common.limit}
     `;
@@ -146,6 +150,7 @@ async function queryStudioCourses(args: {
         and (${common.ownerMembershipId}::uuid is null or c.created_by_membership_id = ${common.ownerMembershipId}::uuid)
         and (${common.status}::text is null or c.status::text = ${common.status})
         and (${common.q}::text is null or c.title ilike ${common.q} or coalesce(c.description, '') ilike ${common.q})
+        and (coalesce(c.metadata_json->>'template', 'false') = 'true') = ${common.templates}::boolean
       order by c.title desc, c.id desc
       limit ${common.limit}
     `;
@@ -166,6 +171,7 @@ async function queryStudioCourses(args: {
       and (${common.ownerMembershipId}::uuid is null or c.created_by_membership_id = ${common.ownerMembershipId}::uuid)
       and (${common.status}::text is null or c.status::text = ${common.status})
       and (${common.q}::text is null or c.title ilike ${common.q} or coalesce(c.description, '') ilike ${common.q})
+      and (coalesce(c.metadata_json->>'template', 'false') = 'true') = ${common.templates}::boolean
       and (
         ${common.cursorAt}::timestamptz is null
         or (c.updated_at, c.id) < (${common.cursorAt}::timestamptz, ${common.cursorId}::uuid)
@@ -193,6 +199,7 @@ export async function listStudioCoursesPaginated(args: {
     q,
     status,
     sort: args.query.sort,
+    templates: args.query.kind === "templates",
   });
 
   const hasNextPage = rows.length > limit;
@@ -212,6 +219,7 @@ export async function listStudioCoursesPaginated(args: {
       accessTier: pricing.accessTier,
       priceCents: pricing.priceCents,
       currency: pricing.currency,
+      isTemplate: row.metadata_json?.["template"] === true,
       updatedAt: row.updated_at,
       createdAt: row.created_at,
     };

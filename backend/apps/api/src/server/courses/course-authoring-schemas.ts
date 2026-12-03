@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { mutationBodySchema, pageInfoSchema } from "@atlas/membership/schemas/shared";
+import { COURSE_LAYOUT_KEYS } from "./course-copy.contract";
 
 export const publishStatusStudioSchema = z.enum(["DRAFT", "REVIEW", "PUBLISHED", "ARCHIVED"]);
 
@@ -19,6 +20,8 @@ export const studioCourseListQuerySchema = z
     q: z.string().trim().min(1).max(200).optional(),
     status: publishStatusStudioSchema.optional(),
     sort: z.enum(["updated_desc", "title_asc", "title_desc"]).default("updated_desc"),
+    /** Courses (the default) or the academy's templates (S3.9). */
+    kind: z.enum(["courses", "templates"]).default("courses"),
   })
   .strict();
 
@@ -42,6 +45,8 @@ export const createCourseBodySchema = mutationBodySchema({
   stage: z.string().trim().min(1).max(100).optional(),
   tags: z.record(z.string(), z.unknown()).optional(),
   ...coursePricingInputFields,
+  /** A ready-made layout: its sections and empty draft lessons are added (S3.9). */
+  layout: z.enum(COURSE_LAYOUT_KEYS).optional(),
 });
 
 export type CreateCourseBody = z.output<typeof createCourseBodySchema>;
@@ -86,6 +91,8 @@ export const studioCourseListItemSchema = z.object({
   accessTier: courseAccessTierSchema.optional(),
   priceCents: z.number().int().nonnegative().nullable().optional(),
   currency: z.string().length(3).nullable().optional(),
+  /** Kept to start new courses from; never published (S3.9). */
+  isTemplate: z.boolean().optional(),
   updatedAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
 });
@@ -111,6 +118,8 @@ export const studioCourseDetailSchema = z.object({
   currency: z.string().length(3).nullable(),
   /** Who created the course: the "Course creator" when no instructors are named. */
   createdByMembershipId: z.uuid().nullable().optional(),
+  /** Kept to start new courses from; never published (S3.9). */
+  isTemplate: z.boolean().optional(),
   updatedAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
 });

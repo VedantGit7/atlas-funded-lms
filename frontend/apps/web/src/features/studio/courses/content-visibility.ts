@@ -57,7 +57,14 @@ export function contentVisibilityAction(args: {
 }
 
 /** One line for the chapters panel explaining what changes do right now. */
-export function contentVisibilityNotice(courseStatus: PublishStatus): string | null {
+export function contentVisibilityNotice(
+  courseStatus: PublishStatus,
+  isTemplate = false,
+): string | null {
+  // A template is never published; it is only copied into new courses (S3.9).
+  if (isTemplate) {
+    return "This is a template, so nothing here reaches learners. Courses started from it get their own draft copy.";
+  }
   switch (courseStatus) {
     case "PUBLISHED":
       return "This course is live. New sections and lessons stay as drafts until you publish them, and changes to published lessons reach learners when you save.";

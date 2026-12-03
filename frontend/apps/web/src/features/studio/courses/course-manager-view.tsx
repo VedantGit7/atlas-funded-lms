@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Calendar,
   ChevronDown,
   Clock,
+  LayoutTemplate,
   Lock,
   LockOpen,
   Plus,
@@ -14,7 +16,8 @@ import {
 } from "lucide-react";
 import type { z } from "zod";
 import type { studioCourseListItemSchema } from "@atlas/contracts/courses/course-authoring-schemas";
-import { CourseCatalogCard } from "./course-catalog-card";
+import { CourseCatalogCard, type CourseCardAction } from "./course-catalog-card";
+import { CourseCopyDialog, type CourseCopyMode } from "./course-copy-dialog";
 import { CreateCourseDialog } from "./create-course-dialog";
 import {
   StatCard,
@@ -31,13 +34,32 @@ type CourseRow = z.infer<typeof studioCourseListItemSchema>;
 type StatusFilter = "ALL" | CourseCatalogStatus;
 type SortOrder = "updated_desc" | "updated_asc" | "title_asc";
 
+type CatalogView = "courses" | "templates";
+
 type CourseManagerViewProps = {
   courses: CourseRow[];
+  templates: CourseRow[];
+  initialView: CatalogView;
   canCreate: boolean;
 };
 
-export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps) {
+const viewTabs: ReadonlyArray<{ id: CatalogView; label: string }> = [
+  { id: "courses", label: "Courses" },
+  { id: "templates", label: "Templates" },
+];
+
+export function CourseManagerView({
+  courses: ownCourses,
+  templates,
+  initialView,
+  canCreate,
+}: CourseManagerViewProps) {
+  const router = useRouter();
+  const [view, setView] = useState<CatalogView>(initialView);
+  const courses = view === "templates" ? templates : ownCourses;
   const [showCreate, setShowCreate] = useState(false);
+  const [createFromTemplateId, setCreateFromTemplateId] = useState<string | undefined>();
+  const [copying, setCopying] = useState<{ course: CourseRow; mode: CourseCopyMode } | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [sortOrder, setSortOrder] = useState<SortOrder>("updated_desc");
@@ -67,7 +89,23 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
     };
   }, [dateMenuOpen, manageOpen]);
 
-  const stats = useMemo(() => summarizeCourseCatalogStats(courses), [courses]);
+  const stats = useMemo(() => summarizeCourseCatalogStats(ownCourses), [ownCourses]);
+
+  function changeView(next: CatalogView) {
+    setView(next);
+    router.replace(next === "templates" ? "/studio/courses?view=templates" : "/studio/courses", {
+      scroll: false,
+    });
+  }
+
+  function handleCardAction(course: CourseRow, action: CourseCardAction) {
+    if (action === "use_template") {
+      setCreateFromTemplateId(course.id);
+      setShowCreate(true);
+      return;
+    }
+    setCopying({ course, mode: action });
+  }
 
   const filteredCourses = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -167,6 +205,7 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
             <button
               type="button"
               onClick={() => {
+                setCreateFromTemplateId(undefined);
                 setShowCreate(true);
               }}
               className={`${primaryButtonClassName} px-5 py-2.5`}
@@ -176,6 +215,38 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
             </button>
           ) : null}
         </div>
+      </div>
+
+      <div
+        role="group"
+        aria-label="Show"
+        className="flex gap-1 border-b border-[var(--admin-border)]"
+      >
+        {viewTabs.map((tab) => {
+          const active = view === tab.id;
+          const count = tab.id === "templates" ? templates.length : ownCourses.length;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                changeView(tab.id);
+              }}
+              className={[
+                "-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors",
+                active
+                  ? "border-[var(--admin-primary)] text-[var(--admin-primary)]"
+                  : "border-transparent text-[var(--admin-on-surface-variant)] hover:text-[var(--admin-on-surface)]",
+              ].join(" ")}
+            >
+              {tab.label}
+              <span className="rounded-full bg-[var(--admin-surface-high)] px-2 py-0.5 text-xs font-semibold text-[var(--admin-on-surface-variant)]">
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -296,14 +367,36 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="All courses" value={stats.total} icon={BookOpen} />
-        <StatCard label="Published" value={stats.published} icon={Lock} />
-        <StatCard label="Unpublished" value={stats.unpublished} icon={LockOpen} />
-        <StatCard label="In review" value={stats.inReview} icon={Clock} />
-      </div>
+      {view === "courses" ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard label="All courses" value={stats.total} icon={BookOpen} />
+          <StatCard label="Published" value={stats.published} icon={Lock} />
+          <StatCard label="Unpublished" value={stats.unpublished} icon={LockOpen} />
+          <StatCard label="In review" value={stats.inReview} icon={Clock} />
+        </div>
+      ) : (
+        <p className="text-sm text-[var(--admin-on-surface-variant)]">
+          Templates are never shown to learners. Anyone who creates courses here can start a new
+          course from one, and each course gets its own copy.
+        </p>
+      )}
 
-      {filteredCourses.length === 0 ? (
+      {view === "templates" && templates.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-low)] px-6 py-16 text-center">
+          <LayoutTemplate
+            className="mx-auto h-10 w-10 text-[var(--admin-on-surface-variant)]"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <h2 className="mt-4 text-lg font-bold text-[var(--admin-on-surface)]">
+            No templates yet
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--admin-on-surface-variant)]">
+            Open a course whose structure you want to reuse, then choose Save as template from its
+            actions menu.
+          </p>
+        </div>
+      ) : filteredCourses.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-low)] px-6 py-16 text-center">
           <BookOpen
             className="mx-auto h-10 w-10 text-[var(--admin-on-surface-variant)]"
@@ -311,7 +404,7 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
             aria-hidden="true"
           />
           <h2 className="mt-4 text-lg font-bold text-[var(--admin-on-surface)]">
-            No courses found
+            {view === "templates" ? "No templates found" : "No courses found"}
           </h2>
           <p className="mt-2 text-sm text-[var(--admin-on-surface-variant)]">
             {courses.length === 0
@@ -323,6 +416,7 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
               type="button"
               className={`${primaryButtonClassName} mt-6`}
               onClick={() => {
+                setCreateFromTemplateId(undefined);
                 setShowCreate(true);
               }}
             >
@@ -334,15 +428,36 @@ export function CourseManagerView({ courses, canCreate }: CourseManagerViewProps
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filteredCourses.map((course) => (
-            <CourseCatalogCard key={course.id} course={course} />
+            <CourseCatalogCard
+              key={course.id}
+              course={course}
+              {...(canCreate
+                ? {
+                    onAction: (action: CourseCardAction) => {
+                      handleCardAction(course, action);
+                    },
+                  }
+                : {})}
+            />
           ))}
         </div>
       )}
 
       {showCreate ? (
         <CreateCourseDialog
+          {...(createFromTemplateId ? { initialTemplateId: createFromTemplateId } : {})}
           onClose={() => {
             setShowCreate(false);
+          }}
+        />
+      ) : null}
+
+      {copying ? (
+        <CourseCopyDialog
+          course={copying.course}
+          mode={copying.mode}
+          onClose={() => {
+            setCopying(null);
           }}
         />
       ) : null}

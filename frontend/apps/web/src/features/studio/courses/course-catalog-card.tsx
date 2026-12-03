@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, Copy, LayoutTemplate, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, type DropdownMenuItem } from "@atlas/design-system";
 import type { z } from "zod";
 import type { studioCourseListItemSchema } from "@atlas/contracts/courses/course-authoring-schemas";
 import { CourseFeaturesPopover } from "./course-features-popover";
@@ -10,14 +11,68 @@ import { StudioCoursePrice } from "./StudioCoursePrice";
 
 type CourseRow = z.infer<typeof studioCourseListItemSchema>;
 
+export type CourseCardAction =
+  | "duplicate"
+  | "save_template"
+  | "duplicate_template"
+  | "use_template";
+
 type CourseCatalogCardProps = {
   course: CourseRow;
+  /** Copy actions (S3.9); the menu is left out when not given. */
+  onAction?: (action: CourseCardAction) => void;
 };
 
-export function CourseCatalogCard({ course }: CourseCatalogCardProps) {
+function cardMenuItems(
+  isTemplate: boolean,
+  onAction: (action: CourseCardAction) => void,
+): DropdownMenuItem[] {
+  const copyIcon = <Copy className="h-4 w-4" aria-hidden="true" />;
+  const templateIcon = <LayoutTemplate className="h-4 w-4" aria-hidden="true" />;
+  return isTemplate
+    ? [
+        {
+          key: "use",
+          label: "Use template",
+          icon: templateIcon,
+          onSelect: () => {
+            onAction("use_template");
+          },
+        },
+        {
+          key: "duplicate",
+          label: "Duplicate template",
+          icon: copyIcon,
+          onSelect: () => {
+            onAction("duplicate_template");
+          },
+        },
+      ]
+    : [
+        {
+          key: "duplicate",
+          label: "Duplicate course",
+          icon: copyIcon,
+          onSelect: () => {
+            onAction("duplicate");
+          },
+        },
+        {
+          key: "template",
+          label: "Save as template",
+          icon: templateIcon,
+          onSelect: () => {
+            onAction("save_template");
+          },
+        },
+      ];
+}
+
+export function CourseCatalogCard({ course, onAction }: CourseCatalogCardProps) {
   const href = `/studio/courses/${course.id}`;
+  const isTemplate = course.isTemplate === true;
   const updatedLabel = courseUpdatedLabel(course.updatedAt);
-  const statusLabel = courseCardStatusLabel(course.status);
+  const statusLabel = isTemplate ? "Template" : courseCardStatusLabel(course.status);
   const category =
     typeof course.tags?.["category"] === "string"
       ? course.tags["category"].replace(/-/g, " ")
@@ -57,10 +112,28 @@ export function CourseCatalogCard({ course }: CourseCatalogCardProps) {
       </Link>
 
       <div className="flex items-center justify-between border-t border-[var(--admin-border)] px-4 py-3">
-        <span className="inline-flex rounded-full bg-[var(--admin-surface-high)] px-3 py-1 text-xs font-semibold text-[var(--admin-on-surface-variant)]">
+        <span
+          className={
+            isTemplate
+              ? "inline-flex items-center gap-1.5 rounded-full bg-[var(--admin-primary)]/10 px-3 py-1 text-xs font-semibold text-[var(--admin-primary)]"
+              : "inline-flex rounded-full bg-[var(--admin-surface-high)] px-3 py-1 text-xs font-semibold text-[var(--admin-on-surface-variant)]"
+          }
+        >
+          {isTemplate ? <LayoutTemplate className="h-3.5 w-3.5" aria-hidden="true" /> : null}
           {statusLabel}
         </span>
-        <CourseFeaturesPopover course={course} />
+        <div className="flex items-center gap-1">
+          <CourseFeaturesPopover course={course} />
+          {onAction ? (
+            <DropdownMenu
+              label={`Actions for ${course.title}`}
+              align="end"
+              trigger={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+              triggerClassName="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--admin-on-surface-variant)] transition-colors hover:bg-[var(--admin-surface-high)] hover:text-[var(--admin-on-surface)]"
+              items={cardMenuItems(isTemplate, onAction)}
+            />
+          ) : null}
+        </div>
       </div>
     </article>
   );
