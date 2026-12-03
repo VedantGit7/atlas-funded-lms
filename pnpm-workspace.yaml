@@ -85,6 +85,22 @@ overrides:
   # web and API apps. next's own range (^0.35.4) already admits the fix; the
   # override keeps a lockfile refresh from resolving below it.
   "sharp@<0.35.5": "^0.35.5"
+  # Raised (2026-12-03): command injection on Windows when an argument is
+  # passed to a shell (GHSA-ghv9-86vm-4v8m, critical), fixed in 7.1.0. Dev and
+  # build tooling (concurrently, execa, eslint and friends); same major line.
+  "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
+  # Raised (2026-12-03): memory exhaustion through unbounded automatic pongs
+  # (GHSA-37g9-w4hg-h9qr, high), fixed per major in 7.5.14 and 8.23.0. 8.x
+  # reaches production through jsdom (isomorphic-dompurify); 7.x is build and
+  # dev tooling.
+  "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
+  # Raised (2026-12-03), low and moderate, each fixed on its own major line:
+  # node-forge (certificate parsing; dev certificates only), fast-xml-parser
+  # (the AWS SDK's XML parsing for R2) and terser (build tooling).
+  "node-forge@<1.4.4": "^1.4.4"
+  "fast-xml-parser@>=5.0.0 <5.12.1": "^5.12.1"
+  "terser@>=5.0.0 <5.51.3": "^5.51.3"
 
 auditConfig:
   # Suppressed by advisory id, so any NEW advisory still fails security:check.
