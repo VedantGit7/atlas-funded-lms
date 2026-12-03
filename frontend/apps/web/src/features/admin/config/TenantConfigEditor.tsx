@@ -63,6 +63,7 @@ export function TenantConfigEditor({
   const [advancedDraft, setAdvancedDraft] = useState(JSON.stringify(initialConfigJson, null, 2));
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
 
   const sectionLabel = useMemo(
@@ -183,14 +184,17 @@ export function TenantConfigEditor({
   }
 
   async function triggerSearchReindex() {
-    setBusy(true);
+    setReindexing(true);
     setMessage(null);
     try {
       await requestSearchReindex("search-reindex-admin");
+      setMessage(
+        "Search reindex started. Courses, community posts and certificates are rebuilt in the background, usually within a minute.",
+      );
     } catch (error) {
       setMessage(formatError(error));
     } finally {
-      setBusy(false);
+      setReindexing(false);
     }
   }
 
@@ -360,14 +364,17 @@ export function TenantConfigEditor({
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || reindexing}
               onClick={() => {
                 void triggerSearchReindex();
               }}
               className={`${outlineButtonClassName} inline-flex items-center gap-2 border-transparent !px-2 hover:bg-[var(--admin-primary)]/5`}
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Reindex search
+              <RefreshCw
+                className={`h-4 w-4 ${reindexing ? "motion-safe:animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              {reindexing ? "Starting reindex…" : "Reindex search"}
             </button>
             {isDirty ? (
               <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--admin-on-surface-variant)]">
