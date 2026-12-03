@@ -14,6 +14,11 @@ import { CourseDescriptionField } from "./course-description-field";
 import { CreateCourseCategoryPicker } from "./create-course-category-picker";
 import { CreateCourseInstructorsPicker } from "./create-course-instructors-picker";
 import {
+  CreateCourseStartPicker,
+  type CourseStart,
+  type TemplateOption,
+} from "./create-course-start-picker";
+import {
   RequiredMark,
   dialogLabelClassName,
   fieldClassName,
@@ -24,14 +29,29 @@ import {
 
 type CreateCourseDialogProps = {
   onClose: () => void;
+  /** Opens with this template chosen ("Use template", S3.9). */
+  initialTemplateId?: string;
 };
+
+type TemplateDetail = {
+  data: {
+    description: string | null;
+    shortDescription?: string | null;
+    tags?: Record<string, unknown>;
+  };
+};
+
+/** What a template filled in, so switching templates replaces only untouched text. */
+type TemplatePrefill = { category: string; shortIntroduction: string; description: string };
+
+const EMPTY_PREFILL: TemplatePrefill = { category: "", shortIntroduction: "", description: "" };
 
 function formatError(error: unknown): string {
   if (error instanceof ClientApiError) return error.message;
   return "Failed to create course.";
 }
 
-export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
+export function CreateCourseDialog({ onClose, initialTemplateId }: CreateCourseDialogProps) {
   const router = useRouter();
   const titleId = useId();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -48,11 +68,71 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [start, setStart] = useState<CourseStart>(
+    initialTemplateId ? { kind: "template", id: initialTemplateId } : { kind: "blank" },
+  );
+  const [templates, setTemplates] = useState<TemplateOption[] | null>(null);
+  const prefill = useRef<TemplatePrefill>(EMPTY_PREFILL);
+  const templateId = start.kind === "template" ? start.id : null;
+
+  useEffect(() => {
+    const run = { cancelled: false };
+    void (async () => {
+      try {
+        const response = await clientApi.get<{ data: { items: TemplateOption[] } }>(
+          "/api/v1/courses?view=studio&kind=templates&limit=100&sort=title_asc",
+        );
+        if (!run.cancelled) setTemplates(response.data.items);
+      } catch {
+        // Templates are optional here: without the list the dialog still makes courses.
+        if (!run.cancelled) setTemplates([]);
+      }
+    })();
+    return () => {
+      run.cancelled = true;
+    };
+  }, []);
+
+  // A chosen template fills in its introduction, description and category,
+  // but never over text the author has typed.
+  useEffect(() => {
+    if (!templateId) return;
+    const run = { cancelled: false };
+    void (async () => {
+      try {
+        const response = await clientApi.get<TemplateDetail>(
+          `/api/v1/courses/${templateId}?view=studio`,
+        );
+        if (run.cancelled) return;
+        const rawCategory = response.data.tags?.["category"];
+        const next: TemplatePrefill = {
+          category: typeof rawCategory === "string" ? rawCategory : "",
+          shortIntroduction: response.data.shortDescription ?? "",
+          description: response.data.description ?? "",
+        };
+        const previous = prefill.current;
+        setCategory((current) => (current === previous.category ? next.category : current));
+        setShortIntroduction((current) =>
+          current === previous.shortIntroduction ? next.shortIntroduction : current,
+        );
+        setDescription((current) =>
+          current === previous.description ? next.description : current,
+        );
+        prefill.current = next;
+      } catch {
+        // Nothing to fill in; the author writes these themselves.
+      }
+    })();
+    return () => {
+      run.cancelled = true;
+    };
+  }, [templateId]);
 
   useEffect(() => {
     previouslyFocused.current = document.activeElement as HTMLElement | null;
     const focusTimer = window.setTimeout(() => {
-      titleRef.current?.focus();
+      // Without scrolling, so the "Start from" choice above stays in view.
+      titleRef.current?.focus({ preventScroll: true });
     }, 0);
 
     function onKeyDown(event: KeyboardEvent) {
@@ -117,23 +197,38 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
     setError(null);
 
     try {
-      const response = await clientApi.post<{ data: { id: string } }>(
-        "/api/v1/courses",
-        {
-          title: title.trim(),
-          description: description.trim(),
-          shortDescription: shortIntroduction.trim(),
-          ...(category || instructorIds.length > 0
-            ? {
-                tags: {
-                  ...(category ? { category } : {}),
-                  ...(instructorIds.length > 0 ? { instructorMembershipIds: instructorIds } : {}),
-                },
-              }
-            : {}),
-        },
-        "course-create",
-      );
+      const response = templateId
+        ? await clientApi.post<{ data: { id: string } }>(
+            `/api/v1/courses/${templateId}/duplicate`,
+            {
+              title: title.trim(),
+              description: description.trim(),
+              shortDescription: shortIntroduction.trim(),
+              ...(category ? { category } : {}),
+              ...(instructorIds.length > 0 ? { instructorMembershipIds: instructorIds } : {}),
+            },
+            "course-from-template",
+          )
+        : await clientApi.post<{ data: { id: string } }>(
+            "/api/v1/courses",
+            {
+              title: title.trim(),
+              description: description.trim(),
+              shortDescription: shortIntroduction.trim(),
+              ...(start.kind === "layout" ? { layout: start.key } : {}),
+              ...(category || instructorIds.length > 0
+                ? {
+                    tags: {
+                      ...(category ? { category } : {}),
+                      ...(instructorIds.length > 0
+                        ? { instructorMembershipIds: instructorIds }
+                        : {}),
+                    },
+                  }
+                : {}),
+            },
+            "course-create",
+          );
       // The image goes up once the course exists (QA review 1 M21). The course
       // is already saved, so a failed upload is reported, not a failed create.
       if (thumbnailFile) {
@@ -145,7 +240,12 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
           );
         }
       }
-      router.push(`/studio/courses/${response.data.id}`);
+      // A course that came with lessons opens on them; a blank one on its dashboard.
+      router.push(
+        start.kind === "blank"
+          ? `/studio/courses/${response.data.id}`
+          : `/studio/courses/${response.data.id}/editor`,
+      );
       router.refresh();
     } catch (submitError) {
       setError(formatError(submitError));
@@ -193,6 +293,19 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
           }}
         >
           <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
+            <CreateCourseStartPicker
+              value={start}
+              onChange={setStart}
+              templates={
+                templates && initialTemplateId && !templates.some((t) => t.id === initialTemplateId)
+                  ? [{ id: initialTemplateId, title: "This template" }, ...templates]
+                  : templates
+              }
+              disabled={busy}
+            />
+
+            <div className="border-t border-[var(--admin-border)]" />
+
             <div className="grid gap-5 md:grid-cols-2">
               <div>
                 <label htmlFor="new-course-title" className={dialogLabelClassName}>
@@ -263,7 +376,9 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
                       </p>
                     ) : (
                       <p className="max-w-[8rem] text-[11px] leading-snug text-[var(--admin-on-surface-variant)]">
-                        PNG, JPEG or WebP. Uploaded when you create the course.
+                        {templateId
+                          ? "Leave empty to use the template's image."
+                          : "PNG, JPEG or WebP. Uploaded when you create the course."}
                       </p>
                     )}
                   </div>
@@ -319,7 +434,7 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
 
           <div className="flex shrink-0 justify-end border-t border-[var(--admin-border)] bg-[var(--admin-surface-low)]/50 px-6 py-4">
             <button type="submit" disabled={!canSubmit} className={primaryButtonClassName}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? "Creating…" : "Create course"}
             </button>
           </div>
         </form>

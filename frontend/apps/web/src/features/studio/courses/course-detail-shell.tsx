@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Copy, LayoutTemplate, MoreHorizontal, Plus } from "lucide-react";
+import { DropdownMenu, type DropdownMenuItem } from "@atlas/design-system";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { ClientApiError, clientApi } from "../../../lib/client-api";
@@ -17,6 +18,8 @@ import { CourseDetailProvider, useCourseDetailActions } from "./course-detail-co
 import { COURSE_DETAIL_TABS, resolveActiveCourseTab } from "./course-detail-shared";
 import { EnrollStudentDialog } from "./enroll-student-dialog";
 import { CourseStatusBadge } from "./course-status-badge";
+import { CourseCopyDialog, type CourseCopyMode } from "./course-copy-dialog";
+import { CreateCourseDialog } from "./create-course-dialog";
 
 type CourseDetail = z.infer<typeof studioCourseDetailSchema>;
 
@@ -44,9 +47,43 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
     setCurrentCourse(course);
   }, [course]);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [copyMode, setCopyMode] = useState<CourseCopyMode | null>(null);
+  const [useTemplateOpen, setUseTemplateOpen] = useState(false);
+  const isTemplate = currentCourse.isTemplate === true;
   const activeTab = resolveActiveCourseTab(pathname, currentCourse.id);
-  const showPublish = currentCourse.status === "DRAFT" && canPublish;
-  const showEnroll = activeTab === "dashboard";
+  // Templates are never published or taken by learners (S3.9).
+  const showPublish = !isTemplate && currentCourse.status === "DRAFT" && canPublish;
+  const showEnroll = !isTemplate && activeTab === "dashboard";
+
+  const copyMenuItems: DropdownMenuItem[] = isTemplate
+    ? [
+        {
+          key: "duplicate-template",
+          label: "Duplicate template",
+          icon: <Copy className="h-4 w-4" aria-hidden="true" />,
+          onSelect: () => {
+            setCopyMode("duplicate_template");
+          },
+        },
+      ]
+    : [
+        {
+          key: "duplicate",
+          label: "Duplicate course",
+          icon: <Copy className="h-4 w-4" aria-hidden="true" />,
+          onSelect: () => {
+            setCopyMode("duplicate");
+          },
+        },
+        {
+          key: "save-template",
+          label: "Save as template",
+          icon: <LayoutTemplate className="h-4 w-4" aria-hidden="true" />,
+          onSelect: () => {
+            setCopyMode("save_template");
+          },
+        },
+      ];
 
   const publishMutation = useMutation({
     mutationFn: async () => {
@@ -76,10 +113,10 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
         <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-8">
           <nav aria-label="Breadcrumb" className="text-sm text-[var(--admin-on-surface-variant)]">
             <Link
-              href="/studio/courses"
+              href={isTemplate ? "/studio/courses?view=templates" : "/studio/courses"}
               className="transition-colors hover:text-[var(--admin-primary)]"
             >
-              Courses
+              {isTemplate ? "Templates" : "Courses"}
             </Link>
             <span aria-hidden="true" className="mx-2 text-[var(--admin-outline)]">
               /
@@ -90,6 +127,19 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
           </nav>
 
           <div className="flex items-center gap-2">
+            {isTemplate ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setUseTemplateOpen(true);
+                }}
+                className={`${primaryButtonClassName} inline-flex items-center gap-2`}
+              >
+                <LayoutTemplate className="h-4 w-4" aria-hidden="true" />
+                Use template
+              </button>
+            ) : null}
+
             {showEnroll ? (
               <button
                 type="button"
@@ -112,8 +162,18 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
               >
                 {publishMutation.isPending ? "Publishing…" : "Publish"}
               </button>
-            ) : !showEnroll ? (
+            ) : !showEnroll && !isTemplate ? (
               <CourseStatusBadge status={currentCourse.status} />
+            ) : null}
+
+            {canPublish ? (
+              <DropdownMenu
+                label={isTemplate ? "Template actions" : "Course actions"}
+                align="end"
+                trigger={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+                triggerClassName="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--admin-border)] text-[var(--admin-on-surface-variant)] transition-colors hover:bg-[var(--admin-surface-high)] hover:text-[var(--admin-on-surface)]"
+                items={copyMenuItems}
+              />
             ) : null}
           </div>
         </div>
@@ -142,6 +202,21 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
         </nav>
       </header>
 
+      {isTemplate ? (
+        <p
+          className={`${statusBannerClassName} mx-4 mt-4 flex items-start gap-2 border-[var(--admin-primary)]/25 bg-[var(--admin-primary)]/5 text-[var(--admin-on-surface)] md:mx-8`}
+        >
+          <LayoutTemplate
+            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--admin-primary)]"
+            aria-hidden="true"
+          />
+          <span>
+            This is a template. Learners never see it. Courses started from it get their own copy;
+            changing the template later doesn&apos;t change them.
+          </span>
+        </p>
+      ) : null}
+
       {publishError ? (
         <p
           role="alert"
@@ -152,6 +227,25 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
       ) : null}
 
       <div className="flex-1 min-w-0 bg-[var(--admin-bg)]">{children}</div>
+
+      {copyMode ? (
+        <CourseCopyDialog
+          course={currentCourse}
+          mode={copyMode}
+          onClose={() => {
+            setCopyMode(null);
+          }}
+        />
+      ) : null}
+
+      {useTemplateOpen ? (
+        <CreateCourseDialog
+          initialTemplateId={currentCourse.id}
+          onClose={() => {
+            setUseTemplateOpen(false);
+          }}
+        />
+      ) : null}
 
       <EnrollStudentDialog
         open={enrollDialogOpen}

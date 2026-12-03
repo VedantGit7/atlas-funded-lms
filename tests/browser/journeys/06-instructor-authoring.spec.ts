@@ -35,7 +35,7 @@ test.describe("J06 instructor authoring and independent review", () => {
         new URL(response.url()).pathname === "/api/v1/courses" &&
         response.request().method() === "POST",
     );
-    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await dialog.getByRole("button", { name: "Create course", exact: true }).click();
     const created = await creation;
     expect(created.status()).toBe(200);
     const { data: course } = (await created.json()) as { data: { id: string; status: string } };

@@ -8,8 +8,10 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  CopyPlus,
   Eye,
   EyeOff,
+  FolderInput,
   MoreHorizontal,
   Package,
   Plus,
@@ -49,6 +51,7 @@ import {
   studioLessonUrl,
 } from "./lesson-outline-meta";
 import { MoveLessonSectionDialog } from "./move-lesson-section-dialog";
+import { CopyLessonDialog } from "./copy-lesson-dialog";
 
 type ModuleItem = z.infer<typeof studioModuleOutlineItemSchema>;
 type LessonOutlineItem = z.infer<typeof studioLessonOutlineItemSchema>;
@@ -57,6 +60,8 @@ type PublishStatus = z.infer<typeof publishStatusStudioSchema>;
 type CourseChaptersSidebarProps = {
   courseId: string;
   courseStatus: PublishStatus;
+  /** Templates never reach learners (S3.9). */
+  isTemplate?: boolean;
   modules: ModuleItem[];
   editable: boolean;
   selectedLessonId?: string | null;
@@ -141,6 +146,7 @@ function LessonStatusBadges({
 export function CourseChaptersSidebar({
   courseId,
   courseStatus,
+  isTemplate = false,
   modules,
   editable,
   selectedLessonId = null,
@@ -159,10 +165,12 @@ export function CourseChaptersSidebar({
   const [deleteModuleState, setDeleteModuleState] = useState<DeleteModuleState>(null);
   const [deleteLessonState, setDeleteLessonState] = useState<DeleteLessonState>(null);
   const [moveLessonState, setMoveLessonState] = useState<MoveLessonState>(null);
+  const [copyLessonState, setCopyLessonState] = useState<MoveLessonState>(null);
   const [busyLessonId, setBusyLessonId] = useState<string | null>(null);
   const [busyModuleId, setBusyModuleId] = useState<string | null>(null);
   const visibilityChangeable = canChangeContentVisibility(courseStatus);
-  const visibilityNotice = modules.length > 0 ? contentVisibilityNotice(courseStatus) : null;
+  const visibilityNotice =
+    modules.length > 0 ? contentVisibilityNotice(courseStatus, isTemplate) : null;
   const showActionMenus = editable || visibilityChangeable;
   const [expandedModuleIds, setExpandedModuleIds] = useState<Set<string>>(() => {
     const first = initialExpandedModuleId ?? modules[0]?.id;
@@ -261,6 +269,48 @@ export function CourseChaptersSidebar({
       setError(formatError(moveError));
     } finally {
       setBusyLessonId(null);
+    }
+  }
+
+  /** A copy right after the lesson, opened for editing (S3.9). */
+  async function duplicateLesson(moduleId: string, lesson: LessonOutlineItem) {
+    setBusyLessonId(lesson.id);
+    setError(null);
+    try {
+      const response = await clientApi.post<{ data: { id: string; title: string } }>(
+        `/api/v1/lessons/${lesson.id}/duplicate`,
+        {},
+        "lesson-duplicate",
+      );
+      await loadModuleLessons(moduleId, true);
+      await refreshModules();
+      setExpandedModuleIds((current) => new Set([...current, moduleId]));
+      toast.success(`Lesson duplicated as "${response.data.title}".`);
+      onSelectLesson(moduleId, response.data.id);
+    } catch (duplicateError) {
+      setError(formatError(duplicateError));
+    } finally {
+      setBusyLessonId(null);
+    }
+  }
+
+  /** A copy of the section and its lessons, right after it (S3.9). */
+  async function duplicateSection(module: ModuleItem) {
+    setBusyModuleId(module.id);
+    setError(null);
+    try {
+      const response = await clientApi.post<{ data: { id: string; title: string } }>(
+        `/api/v1/modules/${module.id}/duplicate`,
+        {},
+        "module-duplicate",
+      );
+      await refreshModules();
+      setExpandedModuleIds((current) => new Set([...current, response.data.id]));
+      toast.success(`Section duplicated as "${response.data.title}".`);
+    } catch (duplicateError) {
+      setError(formatError(duplicateError));
+    } finally {
+      setBusyModuleId(null);
     }
   }
 
@@ -388,8 +438,30 @@ export function CourseChaptersSidebar({
         },
       }),
       {
+        key: "duplicate",
+        label: "Duplicate",
+        icon: <CopyPlus className="h-4 w-4" aria-hidden="true" />,
+        disabled,
+        onSelect: () => {
+          void duplicateLesson(module.id, lesson);
+        },
+      },
+      {
+        key: "copy-to",
+        label: "Copy to…",
+        icon: <FolderInput className="h-4 w-4" aria-hidden="true" />,
+        disabled,
+        onSelect: () => {
+          setCopyLessonState({
+            lessonId: lesson.id,
+            lessonTitle: lesson.title,
+            moduleId: module.id,
+          });
+        },
+      },
+      {
         key: "move-section",
-        label: "Move To Another Section",
+        label: "Move to another section",
         icon: <ArrowRight className="h-4 w-4" aria-hidden="true" />,
         disabled: disabled || modules.length < 2,
         onSelect: () => {
@@ -402,7 +474,7 @@ export function CourseChaptersSidebar({
       },
       {
         key: "copy-url",
-        label: "Copy URL",
+        label: "Copy link",
         icon: <Copy className="h-4 w-4" aria-hidden="true" />,
         disabled,
         onSelect: () => {
@@ -411,7 +483,7 @@ export function CourseChaptersSidebar({
       },
       {
         key: "add-next",
-        label: "Add Next Lesson",
+        label: "Add next lesson",
         icon: <Plus className="h-4 w-4" aria-hidden="true" />,
         disabled,
         onSelect: () => {
@@ -420,7 +492,7 @@ export function CourseChaptersSidebar({
       },
       {
         key: "move-bottom",
-        label: "Move To Bottom",
+        label: "Move to bottom",
         icon: <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />,
         disabled: disabled || lesson.position === bottomPosition,
         onSelect: () => {
@@ -461,6 +533,15 @@ export function CourseChaptersSidebar({
         disabled: !editable || module.contentKind === "scorm",
         onSelect: () => {
           onStartAddLesson(module.id, module.title);
+        },
+      },
+      {
+        key: "duplicate-section",
+        label: "Duplicate",
+        icon: <CopyPlus className="h-4 w-4" aria-hidden="true" />,
+        disabled: !editable || busyModuleId === module.id,
+        onSelect: () => {
+          void duplicateSection(module);
         },
       },
       {
@@ -775,6 +856,30 @@ export function CourseChaptersSidebar({
           setExpandedModuleIds((current) => new Set([...current, targetModuleId]));
         }}
       />
+
+      {copyLessonState ? (
+        <CopyLessonDialog
+          lessonId={copyLessonState.lessonId}
+          lessonTitle={copyLessonState.lessonTitle}
+          courseId={courseId}
+          moduleId={copyLessonState.moduleId}
+          onClose={() => {
+            setCopyLessonState(null);
+          }}
+          onCopied={(copied, destination) => {
+            if (copied.courseId === courseId) {
+              void loadModuleLessons(copied.moduleId, true);
+              void refreshModules();
+              setExpandedModuleIds((current) => new Set([...current, copied.moduleId]));
+              toast.success(`Lesson copied to "${destination.section}".`);
+            } else {
+              toast.success(
+                `Lesson copied to "${destination.section}" in "${destination.course}" as a draft.`,
+              );
+            }
+          }}
+        />
+      ) : null}
 
       <DeleteLessonDialog
         open={deleteLessonState !== null}

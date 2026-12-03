@@ -8,9 +8,18 @@ type CourseRow = z.infer<typeof studioCourseListItemSchema>;
 
 type CourseManagerProps = {
   courses: CourseRow[];
+  templates: CourseRow[];
+  initialView: "courses" | "templates";
   canCreate: boolean;
 };
 
-export function CourseManager({ courses, canCreate }: CourseManagerProps) {
-  return <CourseManagerView courses={courses} canCreate={canCreate} />;
+export function CourseManager({ courses, templates, initialView, canCreate }: CourseManagerProps) {
+  return (
+    <CourseManagerView
+      courses={courses}
+      templates={templates}
+      initialView={initialView}
+      canCreate={canCreate}
+    />
+  );
 }

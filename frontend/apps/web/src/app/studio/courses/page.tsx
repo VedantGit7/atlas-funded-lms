@@ -6,15 +6,30 @@ import type { studioCourseListResponseSchema } from "@atlas/contracts/courses/sc
 
 type StudioCourseListResponse = z.infer<typeof studioCourseListResponseSchema>;
 
-export default async function StudioCoursesPage() {
+type StudioCoursesPageProps = {
+  searchParams: Promise<{ view?: string | string[] }>;
+};
+
+export default async function StudioCoursesPage({ searchParams }: StudioCoursesPageProps) {
+  const { view } = await searchParams;
   try {
-    const courses = await serverApi.get<StudioCourseListResponse>(
-      "/api/v1/courses?view=studio&limit=100",
-    );
+    const [courses, templates] = await Promise.all([
+      serverApi.get<StudioCourseListResponse>("/api/v1/courses?view=studio&limit=100"),
+      // Templates are a side list (S3.9); the courses still show if it fails.
+      serverApi
+        .get<StudioCourseListResponse>("/api/v1/courses?view=studio&kind=templates&limit=100")
+        .then((response) => response.data.items)
+        .catch(() => []),
+    ]);
 
     return (
       <PageGate state="ready" title="Courses">
-        <CourseManager courses={courses.data.items} canCreate />
+        <CourseManager
+          courses={courses.data.items}
+          templates={templates}
+          initialView={view === "templates" ? "templates" : "courses"}
+          canCreate
+        />
       </PageGate>
     );
   } catch (error) {

@@ -89,6 +89,7 @@ export function CourseEditor({
         <CourseChaptersSidebar
           courseId={initialCourse.id}
           courseStatus={initialCourse.status}
+          isTemplate={initialCourse.isTemplate === true}
           modules={modules}
           editable={editable}
           selectedLessonId={selectedLessonId}
