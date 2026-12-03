@@ -203,6 +203,37 @@ describeWithDb("learner notifications (S3.7)", () => {
     expect(await emails(fixture, "learning.work_graded")).toHaveLength(0);
   });
 
+  it("sends nothing for an old event, so a new deploy doesn't replay history", async () => {
+    const fixture = await createLessonEngineFixture();
+    const payload = {
+      enrollmentId: await enrollmentId(fixture),
+      courseId: fixture.publishedCourseId,
+      membershipId: fixture.learnerMembershipId,
+    };
+    const eventId = randomUUID();
+    await asInstructor(
+      fixture,
+      (tx) =>
+        tx.$executeRaw`
+          insert into outbox_events (id, tenant_id, event_type, aggregate_type, aggregate_id, payload_json, occurred_at, available_at)
+          values (${eventId}::uuid, ${fixture.tenantId}::uuid, 'learning.enrollment.created', 'enrollment',
+                  ${payload.enrollmentId}, ${JSON.stringify(payload)}::jsonb,
+                  now() - interval '2 days', now() - interval '2 days')
+        `,
+    );
+    await handleLearnerNotificationOutboxEvent({
+      id: eventId,
+      eventType: "learning.enrollment.created",
+      tenantId: fixture.tenantId,
+      payload,
+      requestId: randomUUID(),
+      idempotencyKey: randomUUID(),
+      attempt: 1,
+    });
+    expect(await notices(fixture, "learning.enrolled")).toHaveLength(0);
+    expect(await emails(fixture, "learning.enrolled")).toHaveLength(0);
+  });
+
   it("waits for the last answer to be marked, and skips courses that aren't live", async () => {
     const fixture = await createLessonEngineFixture();
     await runEvent(fixture, "assessment.graded", {
