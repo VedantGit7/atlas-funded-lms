@@ -10,6 +10,10 @@ import {
   liveClassEmailOutboxHandlers,
 } from "../server/lessons/live-class-reminders";
 import { withPostHogProductHandlers } from "@atlas/observability/posthog/outbox-mapper";
+import {
+  LEARNER_NOTIFICATION_SOURCE_EVENTS,
+  learnerNotificationOutboxHandlers,
+} from "../server/notifications/learner-notification.worker";
 
 import {
   COMPETENCY_WORKER_DESTINATION,
@@ -235,6 +239,11 @@ export function createNotificationOutboxConsumers(): Record<string, OutboxHandle
   }
 
   appendHandlers(map, NOTIFICATION_QUEUED_EVENT, notificationQueuedOutboxHandlers);
+
+  // Learner notices: enrolled, work marked (S3.7).
+  for (const eventType of LEARNER_NOTIFICATION_SOURCE_EVENTS) {
+    appendHandlers(map, eventType, learnerNotificationOutboxHandlers);
+  }
 
   return map;
 }

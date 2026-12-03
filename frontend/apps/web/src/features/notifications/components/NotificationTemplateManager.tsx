@@ -7,7 +7,7 @@ import type { z } from "zod";
 import { AdminConfirmDialog } from "../../../components/shells/admin/AdminConfirmDialog";
 import { ClientApiError, clientApi } from "../../../lib/client-api";
 import type { notificationTemplateDtoSchema } from "@atlas/contracts/notifications/notification.dto";
-import { NOTIFICATION_SOURCE_EVENT_KEYS } from "@atlas/contracts/notifications/notification.events";
+import { NOTIFICATION_TEMPLATE_KEYS } from "@atlas/contracts/notifications/notification.events";
 import { GamificationSelectField } from "../../gamification/components/GamificationSelectField";
 import {
   buildVariableSampleMap,
@@ -66,7 +66,7 @@ const STATUS_OPTIONS = [
   { value: "ARCHIVED", label: "Archived" },
 ] as const;
 
-const EVENT_KEY_OPTIONS = NOTIFICATION_SOURCE_EVENT_KEYS.map((key) => ({
+const EVENT_KEY_OPTIONS = NOTIFICATION_TEMPLATE_KEYS.map((key) => ({
   value: key,
   label: key,
 }));
@@ -81,7 +81,7 @@ function channelIcon(channel: "in_app" | "email") {
 }
 
 function defaultVariablesForKey(
-  key: (typeof NOTIFICATION_SOURCE_EVENT_KEYS)[number],
+  key: (typeof NOTIFICATION_TEMPLATE_KEYS)[number],
 ): TemplateVariable[] {
   if (key === "certificate.issued" || key === "certificate.revoked") {
     return [{ name: "issuedAt", description: "Issue date" }];
@@ -100,7 +100,7 @@ export function NotificationTemplateManager({
   const [creatingNew, setCreatingNew] = useState(false);
 
   const [draftKey, setDraftKey] =
-    useState<(typeof NOTIFICATION_SOURCE_EVENT_KEYS)[number]>("certificate.issued");
+    useState<(typeof NOTIFICATION_TEMPLATE_KEYS)[number]>("certificate.issued");
   const [draftChannel, setDraftChannel] = useState<"in_app" | "email">("in_app");
   const [draftLocale, setDraftLocale] = useState("en");
   const [draftSubject, setDraftSubject] = useState("");
@@ -570,7 +570,7 @@ export function NotificationTemplateManager({
                       label="Event key"
                       value={draftKey}
                       onChange={(value) => {
-                        const key = value as (typeof NOTIFICATION_SOURCE_EVENT_KEYS)[number];
+                        const key = value as (typeof NOTIFICATION_TEMPLATE_KEYS)[number];
                         setDraftKey(key);
                         const variables = defaultVariablesForKey(key);
                         setDraftVariables(variables);

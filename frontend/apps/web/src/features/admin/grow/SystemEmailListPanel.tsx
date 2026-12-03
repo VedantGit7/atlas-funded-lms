@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Award,
+  GraduationCap,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -27,12 +28,13 @@ import {
 const MESSENGER_HREF = "/admin/marketing/messenger";
 const PAGE_SIZE = 10;
 
-type CategoryFilter = "ALL" | "certificates" | "security";
+type CategoryFilter = "ALL" | "learning" | "certificates" | "security";
 
 type ListResponse = { data: { items: SystemEmailDto[] } };
 
 const CATEGORY_CHIPS: ReadonlyArray<{ id: CategoryFilter; label: string }> = [
   { id: "ALL", label: "All" },
+  { id: "learning", label: "Courses and learning" },
   { id: "certificates", label: "Certificates" },
   { id: "security", label: "Security" },
 ];
@@ -69,21 +71,19 @@ function StatusCell({ enabled }: { enabled: boolean }) {
 }
 
 function CategoryPill({ category }: { category: SystemEmailDto["category"] }) {
-  const isCertificates = category === "certificates";
+  const tinted = category === "certificates" || category === "learning";
+  const Icon =
+    category === "learning" ? GraduationCap : category === "certificates" ? Award : Shield;
   return (
     <span
       className={[
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
-        isCertificates
+        tinted
           ? "bg-[color-mix(in_srgb,var(--admin-primary)_14%,var(--admin-surface))] text-[var(--admin-primary)]"
           : "bg-[var(--admin-surface-high)] text-[var(--admin-on-surface-variant)]",
       ].join(" ")}
     >
-      {isCertificates ? (
-        <Award className="h-3.5 w-3.5" aria-hidden="true" />
-      ) : (
-        <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-      )}
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       {formatSystemEmailCategory(category)}
     </span>
   );
@@ -172,8 +172,8 @@ export function SystemEmailListPanel() {
         <div className="space-y-2">
           <h1 className={managePageTitleClassName}>System Email</h1>
           <p className={`${managePageDescClassName} max-w-2xl`}>
-            Automated emails triggered by certificate and security events. Customize copy and
-            delivery - these templates cannot be deleted.
+            Emails sent automatically about courses, certificates and account security. Edit the
+            words or switch one off; they can't be deleted.
           </p>
         </div>
         <Link

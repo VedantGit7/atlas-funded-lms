@@ -47,6 +47,7 @@ const CONTENT_JSON_KEYS = new Set([
   "discussionPostId",
   "videoProvider",
   "videoUrl",
+  "learnersNotifiedAt",
 ]);
 
 function isLeakedLessonContent(parsed: Record<string, unknown>): boolean {

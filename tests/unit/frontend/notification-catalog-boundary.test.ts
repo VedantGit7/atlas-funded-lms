@@ -11,9 +11,10 @@ describe("notification display catalog", () => {
     const data =
       await import("../../../frontend/packages/contracts/src/membership/notification-preferences.data");
     expect(runtime.loads).toBe(0);
-    // S3.6 added live class reminders.
-    expect(data.NOTIFICATION_PREFERENCE_CATEGORIES).toHaveLength(10);
+    // S3.6 added live class reminders; S3.7 the rest of the learning set.
+    expect(data.NOTIFICATION_PREFERENCE_CATEGORIES).toHaveLength(14);
     expect(data.NOTIFICATION_PREFERENCE_CATEGORIES).toContain("live_class.reminder");
+    expect(data.NOTIFICATION_PREFERENCE_CATEGORIES).toContain("learning.work_graded");
     expect(Object.keys(data.NOTIFICATION_CATEGORY_LABELS)).toEqual([
       ...data.NOTIFICATION_PREFERENCE_CATEGORIES,
     ]);

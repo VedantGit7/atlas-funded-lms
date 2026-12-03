@@ -185,6 +185,26 @@ export const announcementsRepository = {
     return rows.map((row) => row.id);
   },
 
+  /**
+   * The members of `membershipIds` who still receive announcements: not those
+   * who turned them off, or turned off their inbox copy (they're never emailed).
+   */
+  async withoutAnnouncementOptOuts(
+    tx: TenantTx,
+    membershipIds: readonly string[],
+  ): Promise<string[]> {
+    if (membershipIds.length === 0) return [];
+    const rows = await tx.$queryRaw<Array<{ membership_id: string }>>`
+      select np.membership_id::text
+      from member_notification_preferences np
+      where np.membership_id = any(${[...membershipIds]}::uuid[])
+        and np.category_key = 'learning.announcement'
+        and (np.enabled = false or np.in_app_enabled = false)
+    `;
+    const optedOut = new Set(rows.map((row) => row.membership_id));
+    return membershipIds.filter((id) => !optedOut.has(id));
+  },
+
   async listBatchMembershipIds(tx: TenantTx, batchId: string, limit = 2000): Promise<string[]> {
     const rows = await tx.$queryRaw<Array<{ membership_id: string }>>`
       select bm.membership_id::text

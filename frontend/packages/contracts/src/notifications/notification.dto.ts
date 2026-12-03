@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toPlainText } from "../core/text/safe-text";
-import { NOTIFICATION_SOURCE_EVENT_KEYS } from "./notification.events";
+import { NOTIFICATION_TEMPLATE_KEYS } from "./notification.events";
 import { CHANNEL_TEST_EMAIL_TEMPLATE_KEY } from "./channel-test-email.contract";
 
 const rejectClientTenantFields = z
@@ -19,7 +19,8 @@ export const NOTIFICATION_CHANNELS = ["in_app", "email"] as const;
 
 export const notificationChannelSchema = z.enum(NOTIFICATION_CHANNELS);
 
-export const notificationSourceEventKeySchema = z.enum(NOTIFICATION_SOURCE_EVENT_KEYS);
+/** A notification template's key: a source event, or a learner notification (S3.7). */
+export const notificationSourceEventKeySchema = z.enum(NOTIFICATION_TEMPLATE_KEYS);
 
 export function sanitizePlainText(value: string): string {
   return toPlainText(value);
