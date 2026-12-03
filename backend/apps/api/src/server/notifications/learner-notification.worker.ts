@@ -94,23 +94,49 @@ async function notifyGraded(
   });
 }
 
+/**
+ * Events older than this send nothing. The worker gives a newly added
+ * destination every past event, so the first deploy of these notices
+ * replayed every enrolment and grading on staging (3 December 2026); and a
+ * "You're enrolled" a day late is no use to anyone.
+ */
+export const LEARNER_NOTICE_MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** When the event happened, if its row is still there. */
+async function eventOccurredAt(tx: TenantTx, eventId: string): Promise<Date | null> {
+  const rows = await tx.$queryRaw<Array<{ occurred_at: Date }>>`
+    select occurred_at from outbox_events where id = ${eventId}::uuid limit 1
+  `;
+  return rows[0]?.occurred_at ?? null;
+}
+
+async function isStale(tx: TenantTx, eventId: string, now: Date): Promise<boolean> {
+  const occurredAt = await eventOccurredAt(tx, eventId);
+  return (
+    occurredAt != null && now.getTime() - occurredAt.getTime() > LEARNER_NOTICE_MAX_EVENT_AGE_MS
+  );
+}
+
 export const handleLearnerNotificationOutboxEvent: OutboxHandler["handle"] = async (event) => {
   if (event.tenantId == null) return;
   const ctx = { tenantId: event.tenantId, requestId: event.requestId };
+  const now = new Date();
   if (event.eventType === "learning.enrollment.created") {
     const payload = enrollmentCreatedSchema.safeParse(event.payload);
     if (!payload.success) return;
-    await withTenantTx({ ...ctx, allowAnonymousTenantRead: true }, (tx) =>
-      notifyEnrolled(tx, ctx, payload.data),
-    );
+    await withTenantTx({ ...ctx, allowAnonymousTenantRead: true }, async (tx) => {
+      if (await isStale(tx, event.id, now)) return;
+      await notifyEnrolled(tx, ctx, payload.data);
+    });
     return;
   }
   if (event.eventType === "assessment.graded") {
     const payload = assessmentGradedSchema.safeParse(event.payload);
     if (!payload.success) return;
-    await withTenantTx({ ...ctx, allowAnonymousTenantRead: true }, (tx) =>
-      notifyGraded(tx, ctx, payload.data),
-    );
+    await withTenantTx({ ...ctx, allowAnonymousTenantRead: true }, async (tx) => {
+      if (await isStale(tx, event.id, now)) return;
+      await notifyGraded(tx, ctx, payload.data);
+    });
   }
 };
 
