@@ -356,3 +356,16 @@ export async function updateTenantSeoSettings(
   await writeTenantConfigRoot(tx, nextConfig);
   return input;
 }
+
+/** Go-live checklist items the academy chose to skip (S3.8). */
+export async function readGoLiveSkipped(tx: TenantTx): Promise<string[]> {
+  const section = readConfigSection(await readTenantConfigRoot(tx), "goLive");
+  const skipped = section["skipped"];
+  return Array.isArray(skipped)
+    ? skipped.filter((key): key is string => typeof key === "string")
+    : [];
+}
+
+export async function updateGoLiveSkipped(tx: TenantTx, keys: readonly string[]): Promise<void> {
+  await mergeConfigSection(tx, "goLive", { skipped: [...new Set(keys)].sort() });
+}

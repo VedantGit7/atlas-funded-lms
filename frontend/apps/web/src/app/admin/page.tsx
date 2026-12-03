@@ -30,6 +30,8 @@ import type { z } from "zod";
 
 import { AdminPageGate } from "../../components/patterns/AdminPageGate";
 import { AdminCommerceOverview } from "../../features/admin/overview/AdminCommerceOverview";
+import { GoLiveChecklist } from "../../features/admin/overview/GoLiveChecklist";
+import type { GoLiveChecklistResponse } from "@atlas/contracts/admin/go-live-checklist.contract";
 import { ADMIN_MODERATION_CASES_PATH } from "../../features/moderation/moderation-paths";
 import { ServerApiError, serverApi } from "../../lib/server-api";
 import { formatDateTime, formatNumber } from "../../lib/format/academy-format";
@@ -300,6 +302,7 @@ export default async function AdminDashboardPage() {
   let loadError: string | null = null;
   let commerceOverview: AdminOverviewResponse["data"] | null = null;
   let welcomeName: string | null = null;
+  let goLive: GoLiveChecklistResponse["data"] | null = null;
 
   try {
     const [
@@ -313,6 +316,7 @@ export default async function AdminDashboardPage() {
       courses,
       overview,
       me,
+      checklist,
     ] = await Promise.all([
       loadMemberActivation(),
       softGet(serverApi.get<RoleListResponse>("/api/v1/roles?limit=100")),
@@ -347,6 +351,8 @@ export default async function AdminDashboardPage() {
           };
         }>("/api/v1/me"),
       ),
+      // What's left before learners arrive (S3.8).
+      softGet(serverApi.get<GoLiveChecklistResponse>("/api/v1/admin/go-live-checklist")),
     ]);
 
     memberCount = activation.memberCount;
@@ -362,6 +368,7 @@ export default async function AdminDashboardPage() {
     openModerationCases = moderation ?? 0;
     commerceOverview = overview?.data ?? null;
     welcomeName = me?.data.identity.email ?? null;
+    goLive = checklist?.data ?? null;
 
     if (courses) {
       contentStatus = summarizeContentStatus(courses.data.items);
@@ -411,6 +418,8 @@ export default async function AdminDashboardPage() {
             {loadError}
           </p>
         ) : null}
+
+        {goLive ? <GoLiveChecklist initial={goLive} /> : null}
 
         {commerceOverview ? (
           <AdminCommerceOverview welcomeName={welcomeName} data={commerceOverview} />
