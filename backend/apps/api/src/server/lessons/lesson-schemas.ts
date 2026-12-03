@@ -3,6 +3,7 @@ import { isHttpUrl } from "@atlas/core/text/safe-text";
 import { mutationBodySchema } from "@atlas/membership/schemas/shared";
 import { publishStatusStudioSchema } from "../courses/course-authoring-schemas";
 import { tagSummarySchema } from "../tags/tag-schemas";
+import { LIVE_CLASS_PROVIDERS } from "./live-class.contract";
 
 export const videoProviderSchema = z.enum(["youtube", "vimeo", "bunny"]);
 
@@ -223,11 +224,19 @@ export const lessonPlayerContentSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("live"),
+    /** A live class (S3.6); see live-class.contract.ts. */
     live: z
       .object({
-        provider: z.enum(["custom", "zoom", "teams"]).nullable(),
+        provider: z.enum(LIVE_CLASS_PROVIDERS).nullable(),
         meetingUrl: z.string().nullable(),
-        scheduledAt: z.string().nullable(),
+        /** The start as an exact moment (ISO); null for an old class saved without a time. */
+        startsAt: z.string().nullable(),
+        endsAt: z.string().nullable(),
+        /** The class's own time zone (IANA), named next to the learner's time when they differ. */
+        timeZone: z.string(),
+        durationMinutes: z.number().int(),
+        /** Shown once the class has ended. */
+        recordingUrl: z.string().nullable(),
         instructions: z.string().nullable(),
       })
       .nullable(),

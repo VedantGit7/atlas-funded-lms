@@ -8,6 +8,7 @@ import { finalizeExpiredAttemptsForTenant } from "../server/attempts/attempt-dea
 import { tickDueReportSchedulesForTenant } from "../server/reports/reports-tick.service";
 import { expireDueCertificatesForTenant } from "../server/certificates/certificate-expiry.service";
 import { queueDueMarketingEventReminders } from "../server/marketing-events/marketing-events.service";
+import { queueDueLiveClassReminders } from "../server/lessons/live-class-reminders";
 import {
   createFxRateLoader,
   refreshFxRatesForTenantIfStale,
@@ -90,6 +91,8 @@ export type SweepResult = {
   membersErased: number;
   /** Event reminder emails queued this sweep (QA review 2 H29). */
   eventRemindersQueued: number;
+  /** Live class reminders queued this sweep, one per class and reminder (S3.6). */
+  liveClassRemindersQueued: number;
 };
 
 export async function listAllRetentionTenantIds(): Promise<string[]> {
@@ -144,6 +147,7 @@ const RETENTION_COUNTERS: Record<
   | "abandonedUploadsPurged"
   | "membersErased"
   | "eventRemindersQueued"
+  | "liveClassRemindersQueued"
 > = {
   "usage-meter-drain": "usageEventsProcessed",
   "usage-events-prune": "usageEventsPruned",
@@ -158,6 +162,7 @@ const RETENTION_COUNTERS: Record<
   "abandoned-upload-purge": "abandonedUploadsPurged",
   "member-erasure": "membersErased",
   "event-reminders": "eventRemindersQueued",
+  "live-class-reminders": "liveClassRemindersQueued",
 };
 
 /** Tasks whose full batch means a backlog, so the worker should sweep again soon. */
@@ -166,6 +171,7 @@ const SATURATING_TASKS = new Set([
   "usage-events-prune",
   "attempt-deadline-finalize",
   "event-reminders",
+  "live-class-reminders",
 ]);
 
 export function defaultRetentionTasks(batchLimit = 25): RetentionTask[] {
@@ -267,6 +273,19 @@ export function defaultRetentionTasks(batchLimit = 25): RetentionTask[] {
       run: async ({ tenantId, requestId }) =>
         withTenantTx({ tenantId, requestId, allowAnonymousTenantRead: true }, async (tx) =>
           queueDueMarketingEventReminders(
+            tx,
+            { tenantId, requestId: `${requestId}:${tenantId}` },
+            batchLimit,
+          ),
+        ),
+    },
+    {
+      // Live class lessons (S3.6): moves each class along by the clock and
+      // queues the reminders the author chose ("1 hour before") once they're due.
+      name: "live-class-reminders",
+      run: async ({ tenantId, requestId }) =>
+        withTenantTx({ tenantId, requestId, allowAnonymousTenantRead: true }, async (tx) =>
+          queueDueLiveClassReminders(
             tx,
             { tenantId, requestId: `${requestId}:${tenantId}` },
             batchLimit,
@@ -378,6 +397,7 @@ export async function runOutboxSweep(options: SweepOptions): Promise<SweepResult
     abandonedUploadsPurged: 0,
     membersErased: 0,
     eventRemindersQueued: 0,
+    liveClassRemindersQueued: 0,
   };
 
   const tenantIds = await listTenants();

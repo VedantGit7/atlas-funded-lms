@@ -6,10 +6,8 @@ import {
   parseArticleBlocks,
   safeHref,
 } from "../../../frontend/apps/web/src/features/lessons/article-markdown";
-import {
-  LessonBody,
-  LiveSessionCard,
-} from "../../../frontend/apps/web/src/features/lessons/lesson-body";
+import { LessonBody } from "../../../frontend/apps/web/src/features/lessons/lesson-body";
+import { LiveSessionCard } from "../../../frontend/apps/web/src/features/lessons/live-class-card";
 import { articleTextOf } from "../../../frontend/apps/web/src/features/studio/courses/inline-lesson-editor/lesson-article-workspace";
 
 /**
@@ -115,61 +113,87 @@ describe("lesson body by type", () => {
   });
 
   const classAt = Date.parse("2026-12-30T18:00:00Z");
-  const live = (now: number, overrides = {}) =>
+  const liveDetails = {
+    provider: "zoom" as const,
+    meetingUrl: "https://zoom.us/j/1",
+    startsAt: "2026-12-30T18:00:00.000Z",
+    endsAt: "2026-12-30T19:00:00.000Z",
+    timeZone: "Asia/Kolkata",
+    durationMinutes: 60,
+    recordingUrl: null as string | null,
+    instructions: "Bring a chart" as string | null,
+  };
+  const live = (now: number, overrides = {}, viewerZone = "Asia/Kolkata") =>
     renderToStaticMarkup(
       createElement(LiveSessionCard, {
         now,
-        live: {
-          provider: "zoom",
-          meetingUrl: "https://zoom.us/j/1",
-          scheduledAt: "2026-12-30T18:00:00Z",
-          instructions: "Bring a chart",
-          ...overrides,
-        },
+        title: "Risk live",
+        viewerZone,
+        live: { ...liveDetails, ...overrides },
       }),
     );
 
   it("shows the class time only in the browser, so locales never clash", () => {
-    const html = body({
-      kind: "live",
-      live: {
-        provider: "zoom",
-        meetingUrl: "https://zoom.us/j/1",
-        scheduledAt: "2026-12-30T18:00:00Z",
-        instructions: null,
-      },
-      body: null,
-    });
+    const html = body({ kind: "live", live: liveDetails, body: null });
     expect(html).toContain("Loading the class time");
     expect(html).not.toContain("2026");
     expect(html).not.toContain("Join live class");
   });
 
-  it("shows a live class with its time and a join link once open", () => {
-    const html = live(classAt - 10 * 60_000);
-    expect(html).toContain("Live class");
-    expect(html).toContain("2026");
+  it("shows an upcoming class in the learner's time, with a countdown and calendar links", () => {
+    const html = live(classAt - 2 * 24 * 60 * 60_000);
+    expect(html).toContain("Upcoming");
+    // 18:00 UTC is 11:30 pm in India.
+    expect(html).toMatch(/11:30/);
+    expect(html).toContain("Wednesday");
+    expect(html).toContain("Starts in 2 days");
+    expect(html).toContain("1 hr");
     expect(html).toContain("Zoom");
     expect(html).toContain("Bring a chart");
-    expect(html).toContain("Join live class");
-    expect(html).toContain('href="https://zoom.us/j/1"');
-  });
-
-  it("holds the join link until 15 minutes before the class", () => {
-    const html = live(classAt - 16 * 60_000, { provider: "teams" });
-    expect(html).toContain("Microsoft Teams");
+    expect(html).toContain("Add to calendar");
+    expect(html).toContain("calendar.google.com");
+    expect(html).toContain("outlook.live.com");
     expect(html).not.toContain("Join live class");
     expect(html).toContain("opens 15 minutes before");
   });
 
-  it("shows a time without a zone exactly as written", () => {
-    expect(live(classAt, { scheduledAt: "2026-12-30T18:00" })).toMatch(/6:00|18:00/);
+  it("names the class's own zone when the learner is elsewhere", () => {
+    const html = live(classAt - 60 * 60_000, {}, "Europe/London");
+    expect(html).toMatch(/6:00/);
+    expect(html).toContain("India Standard Time");
+    expect(html).toContain("the class&#x27;s time zone");
+  });
+
+  it("opens Join 15 minutes before, and shows Live now during the class", () => {
+    const open = live(classAt - 10 * 60_000);
+    expect(open).toContain("Starting soon");
+    expect(open).toContain("Starts in 10 minutes");
+    expect(open).toContain("Join live class");
+    expect(open).toContain('href="https://zoom.us/j/1"');
+
+    const during = live(classAt + 20 * 60_000);
+    expect(during).toContain("Live now");
+    expect(during).toContain("Ends in 40 minutes");
+    expect(during).toContain("Join live class");
+  });
+
+  it("offers the recording once the class has ended", () => {
+    const after = classAt + 2 * 60 * 60_000;
+    expect(live(after)).toContain("If a recording is shared, it will appear here.");
+    const html = live(after, { recordingUrl: "https://youtu.be/rec" });
+    expect(html).toContain("Ended");
+    expect(html).toContain("Watch the recording");
+    expect(html).toContain('href="https://youtu.be/rec"');
+    expect(html).not.toContain("Join live class");
   });
 
   it("says when the time or link is missing", () => {
-    const html = live(classAt, { scheduledAt: null, meetingUrl: null });
+    const html = live(classAt, { startsAt: null, endsAt: null, meetingUrl: null });
     expect(html).toContain("hasn&#x27;t been set yet");
     expect(html).toContain("The join link will appear here.");
+    expect(live(classAt - 2 * 60 * 60_000, { meetingUrl: null })).toContain(
+      "The join link will appear here.",
+    );
   });
 
   const file = {

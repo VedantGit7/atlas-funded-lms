@@ -1,5 +1,6 @@
 /** Product / learning notifications (tenant-scoped, per membership). */
 export const PRODUCT_NOTIFICATION_CATEGORIES = [
+  "live_class.reminder",
   "certificate.issued",
   "certificate.revoked",
 ] as const;
@@ -23,6 +24,7 @@ export const NOTIFICATION_PREFERENCE_CATEGORIES = [
 export type NotificationPreferenceCategory = (typeof NOTIFICATION_PREFERENCE_CATEGORIES)[number];
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationPreferenceCategory, string> = {
+  "live_class.reminder": "A live class in my course is about to start",
   "certificate.issued": "A certificate is issued to me",
   "certificate.revoked": "A certificate of mine is revoked",
   "security.password_changed": "My password was changed",

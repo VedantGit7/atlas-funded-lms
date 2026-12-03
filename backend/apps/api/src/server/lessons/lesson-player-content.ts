@@ -1,4 +1,5 @@
 import type { LessonPlayerContent, LessonPlayerFile } from "./lesson-schemas";
+import { liveClassEnd, readStoredLiveClass } from "./live-class.contract";
 
 /**
  * What a lesson shows, built from its stored `content_json`.
@@ -86,20 +87,18 @@ export function unwrapArticleBody(value: unknown): string | null {
 
 type LiveDetails = Extract<LessonPlayerContent, { kind: "live" }>["live"];
 
-function readLive(value: unknown): LiveDetails | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const live = value as Record<string, unknown>;
-  const text = (key: string): string | null =>
-    typeof live[key] === "string" && live[key].trim() ? live[key].trim() : null;
-  const meetingUrl = text("meetingUrl");
-  const safeMeetingUrl = meetingUrl && /^https?:\/\//i.test(meetingUrl) ? meetingUrl : null;
-  const provider = text("provider");
+function readLive(value: unknown, academyTimeZone: string): LiveDetails | null {
+  const live = readStoredLiveClass(value, academyTimeZone);
+  if (!live) return null;
   return {
-    provider:
-      provider === "zoom" || provider === "teams" || provider === "custom" ? provider : null,
-    meetingUrl: safeMeetingUrl,
-    scheduledAt: text("scheduledAt"),
-    instructions: text("instructions"),
+    provider: live.provider,
+    meetingUrl: live.meetingUrl,
+    startsAt: live.startsAt,
+    endsAt: liveClassEnd(live)?.toISOString() ?? null,
+    timeZone: live.timeZone,
+    durationMinutes: live.durationMinutes,
+    recordingUrl: live.recordingUrl,
+    instructions: live.instructions,
   };
 }
 
@@ -117,6 +116,8 @@ export function buildPlayerContent(args: {
   lessonType: string | null;
   contentJson: unknown;
   primaryFile: LessonPlayerFile | null;
+  /** The academy's time zone, for a live class saved before S3.6 with a bare local time. */
+  academyTimeZone?: string;
 }): LessonPlayerContent {
   const stored =
     args.contentJson && typeof args.contentJson === "object" && !Array.isArray(args.contentJson)
@@ -134,7 +135,7 @@ export function buildPlayerContent(args: {
   }
 
   if (type === "live") {
-    return { kind: "live", live: readLive(stored["live"]), body };
+    return { kind: "live", live: readLive(stored["live"], args.academyTimeZone ?? "UTC"), body };
   }
 
   if (FILE_KINDS.has(type)) {

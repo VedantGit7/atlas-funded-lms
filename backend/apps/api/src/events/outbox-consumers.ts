@@ -5,6 +5,10 @@ import {
   MARKETING_EVENT_EMAIL_REQUESTED_EVENT,
   marketingEventEmailOutboxHandlers,
 } from "../server/marketing-events/marketing-event-email";
+import {
+  LIVE_CLASS_EMAIL_REQUESTED_EVENT,
+  liveClassEmailOutboxHandlers,
+} from "../server/lessons/live-class-reminders";
 import { withPostHogProductHandlers } from "@atlas/observability/posthog/outbox-mapper";
 
 import {
@@ -305,6 +309,8 @@ export function createMarketingWorkflowOutboxConsumers(): Record<string, OutboxH
   );
   // Event registration confirmations and reminders (QA review 2 H29).
   appendHandlers(map, MARKETING_EVENT_EMAIL_REQUESTED_EVENT, marketingEventEmailOutboxHandlers);
+  // Live class reminder emails (S3.6).
+  appendHandlers(map, LIVE_CLASS_EMAIL_REQUESTED_EVENT, liveClassEmailOutboxHandlers);
 
   return map;
 }
