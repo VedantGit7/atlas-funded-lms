@@ -88,7 +88,7 @@ export async function findPaymentGatewayById(
 
 export type PaymentGatewayConfigUpdate = {
   id: string;
-  userId: string;
+  userId: string | null;
   publishableKey: string;
   /** New encrypted secret + last4, or null to leave the existing secret untouched. */
   secret: { ciphertext: string; last4: string } | null;

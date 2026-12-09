@@ -161,10 +161,11 @@ export function CommentTree({
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const viewerName = authorDisplayName(
-    { membershipId: viewer.membershipId, displayName: viewer.displayName, roleKey: null },
-    viewer.membershipId,
-  );
+  const viewerName = authorDisplayName({
+    membershipId: viewer.membershipId,
+    displayName: viewer.displayName,
+    roleKey: null,
+  });
 
   const tree = useMemo(() => buildCommentTree(comments), [comments]);
 
@@ -203,7 +204,7 @@ export function CommentTree({
   function renderNode(node: (typeof tree)[number], depth: number) {
     const isOwn = node.authorMembershipId === viewer.membershipId;
     const isPostAuthor = node.authorMembershipId === postAuthorMembershipId;
-    const name = authorDisplayName(node.author, node.authorMembershipId);
+    const name = authorDisplayName(node.author);
     const badge = roleBadge(node.author?.roleKey);
     const isEditing = editingId === node.id;
     const isReplying = replyingToId === node.id;

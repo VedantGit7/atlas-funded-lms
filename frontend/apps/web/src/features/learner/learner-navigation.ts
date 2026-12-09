@@ -12,6 +12,8 @@ export const LEARNER_PRIMARY_NAV: readonly LearnerNavItem[] = [
   { href: "/courses", label: "Courses", mobilePrimary: true },
   { href: "/roadmap", label: "Learning paths" },
   { href: "/practice", label: "Practice", mobilePrimary: true },
+  // The free trading tools: risk calculator, trade journal, habit tracker (D4).
+  { href: "/tools", label: "Trading tools" },
   { href: "/readiness", label: "Readiness" },
   { href: "/progress", label: "Progress" },
   { href: "/resources", label: "Resources" },

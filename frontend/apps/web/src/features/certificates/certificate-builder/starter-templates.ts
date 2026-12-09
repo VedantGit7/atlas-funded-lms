@@ -1,10 +1,7 @@
 /**
- * Certificate Studio starter templates.
- *
- * The built-in design presets were cleared — add your own templates to
- * `BASE_STARTERS` below, or (for artwork-backed designs) to
- * `starter-templates-imagebg.ts`. Only the "Blank Canvas" start-from-scratch
- * entry remains so the create-new flow always has a defined document.
+ * Certificate Studio starter templates: "Blank Canvas" plus the designs in
+ * `starter-templates-catalog.ts` (and any artwork-backed designs in
+ * `starter-templates-imagebg.ts`).
  */
 
 import type { CertificateDesignDocument } from "@atlas/contracts/certificates/certificate-design-document";
@@ -128,4 +125,25 @@ export function getGalleryStarters(category: GalleryCategory): StarterTemplate[]
 
 export function findStarterById(id: string): StarterTemplate | undefined {
   return STARTER_TEMPLATES.find((s) => s.id === id);
+}
+
+const ACADEMY_NAME_TOKEN = /\{\{\s*academy_name\s*\}\}/g;
+
+/**
+ * A starter's design with `{{academy_name}}` written in as the academy's own
+ * name. The gallery previews and the Studio open this copy, so a design saved
+ * from a starter prints the name without an issue-time value for it.
+ */
+export function starterDocument(
+  starter: StarterTemplate,
+  academyName: string,
+): CertificateDesignDocument {
+  return {
+    ...starter.document,
+    elements: starter.document.elements.map((element) =>
+      element.type === "text"
+        ? { ...element, text: element.text.replace(ACADEMY_NAME_TOKEN, academyName) }
+        : element,
+    ),
+  };
 }

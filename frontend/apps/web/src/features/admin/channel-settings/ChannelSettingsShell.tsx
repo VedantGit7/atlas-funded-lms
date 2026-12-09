@@ -15,13 +15,18 @@ import {
   generalSettingsSidebarHeaderClassName,
   generalSettingsSidebarTitleClassName,
 } from "../general-settings/general-settings-shared";
-import { CHANNEL_EMAIL_NAV_ITEMS } from "./channel-settings-nav";
+import { visibleChannelEmailNavItems } from "./channel-settings-nav";
 
 type ChannelSettingsShellProps = {
+  /** Lists Marketing Email only while the deployment sends it (D12). */
+  marketingEmailEnabled: boolean;
   children: ReactNode;
 };
 
-export function ChannelSettingsShell({ children }: ChannelSettingsShellProps) {
+export function ChannelSettingsShell({
+  marketingEmailEnabled,
+  children,
+}: ChannelSettingsShellProps) {
   const pathname = usePathname();
 
   return (
@@ -37,7 +42,7 @@ export function ChannelSettingsShell({ children }: ChannelSettingsShellProps) {
             <p className={generalSettingsSidebarTitleClassName}>Channels</p>
           </div>
           <nav className={generalSettingsNavClassName} aria-label="Channel email settings">
-            {CHANNEL_EMAIL_NAV_ITEMS.map((item) => {
+            {visibleChannelEmailNavItems(marketingEmailEnabled).map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link

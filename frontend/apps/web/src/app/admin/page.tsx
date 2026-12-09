@@ -298,6 +298,9 @@ export default async function AdminDashboardPage() {
   let entitlementCount = 0;
   let provisioningJobCount = 0;
   let openModerationCases = 0;
+  // Hide links to features this academy can't open (QA S2.1, review 1 M10/C14).
+  let moderationAvailable = false;
+  let exportsOnPlan = false;
   let contentStatus: ContentStatusSummary | null = null;
   let loadError: string | null = null;
   let commerceOverview: AdminOverviewResponse["data"] | null = null;
@@ -328,8 +331,8 @@ export default async function AdminDashboardPage() {
       ),
       softGet(
         serverApi
-          .get<{ data: Array<{ key: string }> }>("/api/v1/entitlements")
-          .then((response) => response.data.length),
+          .get<{ data: Array<{ key: string; enabled: boolean }> }>("/api/v1/entitlements")
+          .then((response) => response.data),
       ),
       softGet(
         serverApi
@@ -363,9 +366,12 @@ export default async function AdminDashboardPage() {
     auditAvailable = audit != null;
     recentAudit = audit?.data ?? [];
     pendingReviews = reviews ?? 0;
-    entitlementCount = entitlements ?? 0;
+    entitlementCount = entitlements?.length ?? 0;
+    exportsOnPlan =
+      entitlements?.some((entry) => entry.key === "data.export.enable" && entry.enabled) ?? false;
     provisioningJobCount = provisioning?.length ?? 0;
     openModerationCases = moderation ?? 0;
+    moderationAvailable = moderation != null;
     commerceOverview = overview?.data ?? null;
     welcomeName = me?.data.identity.email ?? null;
     goLive = checklist?.data ?? null;
@@ -494,7 +500,7 @@ export default async function AdminDashboardPage() {
 
         <section
           aria-label="Key metrics"
-          className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
+          className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${moderationAvailable ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
         >
           <MetricCard
             icon={Users}
@@ -512,14 +518,16 @@ export default async function AdminDashboardPage() {
             href="/admin/review"
             tone={pendingReviews > 0 ? "warning" : "neutral"}
           />
-          <MetricCard
-            icon={ShieldAlert}
-            label="Open moderation"
-            value={formatCount(openModerationCases)}
-            caption={openModerationCases > 0 ? "Open community cases" : "No open cases"}
-            href={ADMIN_MODERATION_CASES_PATH}
-            tone={openModerationCases > 0 ? "warning" : "neutral"}
-          />
+          {moderationAvailable ? (
+            <MetricCard
+              icon={ShieldAlert}
+              label="Open moderation"
+              value={formatCount(openModerationCases)}
+              caption={openModerationCases > 0 ? "Open community cases" : "No open cases"}
+              href={ADMIN_MODERATION_CASES_PATH}
+              tone={openModerationCases > 0 ? "warning" : "neutral"}
+            />
+          ) : null}
           <MetricCard
             icon={ScrollText}
             label="Audit events"
@@ -565,24 +573,28 @@ export default async function AdminDashboardPage() {
               caption="Author and publish courses"
               href="/studio/courses"
             />
-            <QuickLink
-              icon={MessagesSquare}
-              label="Community moderation"
-              caption="Review reported activity"
-              href={ADMIN_MODERATION_CASES_PATH}
-            />
+            {moderationAvailable ? (
+              <QuickLink
+                icon={MessagesSquare}
+                label="Community moderation"
+                caption="Review reported activity"
+                href={ADMIN_MODERATION_CASES_PATH}
+              />
+            ) : null}
             <QuickLink
               icon={Database}
               label="Provisioning"
               caption={`${formatCount(provisioningJobCount)} job record(s) on file`}
               href="/admin/audit"
             />
-            <QuickLink
-              icon={Download}
-              label="Data exports"
-              caption="Run approved data exports"
-              href="/admin/exports"
-            />
+            {exportsOnPlan ? (
+              <QuickLink
+                icon={Download}
+                label="Data exports"
+                caption="Run approved data exports"
+                href="/admin/exports"
+              />
+            ) : null}
             <QuickLink
               icon={Trash2}
               label="Data deletion"

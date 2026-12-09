@@ -27,6 +27,17 @@ export const courseUnpublishedPayloadSchema = z
   })
   .loose();
 
+/**
+ * A live course's details changed (title, description, price…); search
+ * re-reads it so results show the new details.
+ */
+export const courseUpdatedPayloadSchema = z
+  .object({
+    courseId: z.uuid(),
+    updatedAt: z.iso.datetime(),
+  })
+  .loose();
+
 export const communityPostCreatedPayloadSchema = z
   .object({
     postId: z.uuid(),

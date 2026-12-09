@@ -191,6 +191,10 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('learner_subscription_enrollments', n); END IF;
 
+  DELETE FROM public.learner_habits WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('learner_habits', n); END IF;
+
   DELETE FROM public.lesson_progress WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('lesson_progress', n); END IF;
@@ -297,6 +301,10 @@ BEGIN
   DELETE FROM public.tenant_active_days WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('tenant_active_days', n); END IF;
+
+  DELETE FROM public.trade_journal_entries WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('trade_journal_entries', n); END IF;
 
   DELETE FROM public.test_series_enrollments WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;

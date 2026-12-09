@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { PublicSiteShell } from "../components/shells/PublicSiteShell";
@@ -9,10 +10,27 @@ import { LearnerDashboardView } from "../features/learner/components/LearnerDash
 import { loadLearnerDashboardData } from "../features/learner/components/dashboard/dashboard-data.server";
 import { PublicLandingView } from "../features/public/components/PublicLandingView";
 import { publicLandingServerApi } from "../modules/public/public-landing.server-api";
+import { hasSignedInViewer } from "../lib/server/viewer-session";
+import { loadPublicBootstrap } from "../lib/server/bootstrap";
+import { resolveAcademyName } from "../lib/branding/document-title";
+import { loadPublicSiteExtras } from "../features/public/components/landing/public-site-extras.server";
 import { loadPublicTenantBranding } from "@atlas/tenant-branding";
 import { runTenantStateGate } from "@atlas/tenant-gate";
 import { ServerApiError, serverApi } from "../lib/server-api";
 import { AchievementToastListener } from "../features/gamification/components/AchievementToastListener";
+
+/**
+ * Visitors see the academy's own name in the tab, not the members' "Dashboard"
+ * title the root layout gives "/" (QA review 1 M7).
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  if (await hasSignedInViewer()) {
+    return {};
+  }
+  const bootstrap = await loadPublicBootstrap().catch(() => null);
+  const name = bootstrap ? resolveAcademyName(bootstrap) : null;
+  return name ? { title: { absolute: name } } : {};
+}
 
 /** Roles that run dedicated consoles and must not land on the learner dashboard. */
 const OPERATIONAL_ROLE_KEYS = ["owner", "admin", "instructor", "moderator"] as const;
@@ -54,11 +72,14 @@ export default async function HomePage({
     requestId: gate.tenant.requestId,
   });
 
-  const publicName = branding.publicName ?? "Academy";
+  const publicName = branding.academyName ?? "Academy";
   const requestId = gate.tenant.requestId;
 
   async function renderPublicLanding(authCta: { label: string; href: string } | null = null) {
-    const landing = await publicLandingServerApi.getLanding("home");
+    const [landing, extras] = await Promise.all([
+      publicLandingServerApi.getLanding("home"),
+      loadPublicSiteExtras(),
+    ]);
 
     return (
       <PublicSiteShell
@@ -68,10 +89,17 @@ export default async function HomePage({
         logoDarkUrl={branding.logoDarkUrl}
       >
         <PublicLandingView
-          landing={landing.data}
+          // An academy that hasn't published its name yet still gets one in the
+          // header and footer: the same name as the browser tab.
+          landing={{
+            ...landing.data,
+            publicName: landing.data.publicName ?? branding.academyName ?? null,
+          }}
           requestId={requestId}
           authCta={authCta}
           logoUrl={branding.logoLightUrl ?? branding.logoDarkUrl ?? null}
+          affiliateEnabled={extras.affiliateEnabled}
+          supportEmail={extras.supportEmail}
         />
       </PublicSiteShell>
     );

@@ -94,9 +94,11 @@ export async function maybeIssueCourseCertificate(
     return { status: "already_issued", certificateId: existing.id };
   }
 
-  const templateId =
-    settings.templateId ??
-    (await courseCertificateIssuanceRepository.findFirstPublishedTemplateId(tx, ctx.tenantId));
+  const templateId = await courseCertificateIssuanceRepository.resolveIssueTemplateId(
+    tx,
+    ctx.tenantId,
+    settings.templateId,
+  );
 
   const completionPercent = await courseCertificateIssuanceRepository.getCourseCompletionPercent({
     tx,

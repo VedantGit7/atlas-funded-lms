@@ -6,3 +6,22 @@ html:has(.fba-landing) {
   scroll-behavior: smooth;
   scroll-padding-top: 62px;
 }
+
+/* App screens shown inside the public site (the free tools for visitors) are
+   built on the app's colour names; here those names take the site's colours,
+   in light and dark. */
+.fba-scope .fba-app-tokens {
+  --background: var(--fba-bg);
+  --foreground: var(--fba-tx);
+  --card: var(--fba-surf);
+  --card-foreground: var(--fba-tx);
+  --border: var(--fba-bdr);
+  --input: var(--fba-bdr);
+  --ring: var(--fba-ind);
+  --muted: var(--fba-bg2);
+  --muted-foreground: var(--fba-tx2);
+  --primary: var(--fba-ind);
+  --primary-foreground: #ffffff;
+  --success-text: var(--fba-grn-tx);
+  --destructive-text: var(--fba-red-tx);
+}

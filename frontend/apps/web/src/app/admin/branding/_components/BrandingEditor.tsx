@@ -80,6 +80,10 @@ export function BrandingEditor({
   const [logoLightRef, setLogoLightRef] = useState(branding.logoLight?.storageRefId ?? null);
   const [logoDarkRef, setLogoDarkRef] = useState(branding.logoDark?.storageRefId ?? null);
   const [faviconRef, setFaviconRef] = useState(branding.favicon?.storageRefId ?? null);
+  // What each saved image looks like, so the admin sees their upload, not initials.
+  const [logoLightUrl, setLogoLightUrl] = useState(branding.logoLightUrl ?? null);
+  const [logoDarkUrl, setLogoDarkUrl] = useState(branding.logoDarkUrl ?? null);
+  const [faviconUrl, setFaviconUrl] = useState(branding.faviconUrl ?? null);
   const [pendingUploadVariant, setPendingUploadVariant] = useState<LogoVariant | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -143,6 +147,9 @@ export function BrandingEditor({
       ? { storageRefId: logoDarkRef, altText: publicName.trim() || null }
       : null,
     favicon: faviconRef ? { storageRefId: faviconRef, altText: publicName.trim() || null } : null,
+    logoLightUrl: logoLightRef ? logoLightUrl : null,
+    logoDarkUrl: logoDarkRef ? logoDarkUrl : null,
+    faviconUrl: faviconRef ? faviconUrl : null,
   };
 
   const previewTheme: ThemeView = { ...theme, tokens };
@@ -155,6 +162,9 @@ export function BrandingEditor({
     setLogoLightRef(branding.logoLight?.storageRefId ?? null);
     setLogoDarkRef(branding.logoDark?.storageRefId ?? null);
     setFaviconRef(branding.favicon?.storageRefId ?? null);
+    setLogoLightUrl(branding.logoLightUrl ?? null);
+    setLogoDarkUrl(branding.logoDarkUrl ?? null);
+    setFaviconUrl(branding.faviconUrl ?? null);
     setErrorMessage(null);
     setStatusMessage("Unsaved changes discarded.");
   }
@@ -247,7 +257,7 @@ export function BrandingEditor({
         return;
       }
 
-      const { assetId } = await uploadBrandingAsset({
+      const { assetId, url } = await uploadBrandingAsset({
         file,
         purpose: variant === "favicon" ? "branding.favicon" : "branding.logo",
         contentType,
@@ -256,12 +266,15 @@ export function BrandingEditor({
       });
       if (variant === "light") {
         setLogoLightRef(assetId);
+        setLogoLightUrl(url);
         await saveBrandingDraft({ logoLightRef: assetId });
       } else if (variant === "dark") {
         setLogoDarkRef(assetId);
+        setLogoDarkUrl(url);
         await saveBrandingDraft({ logoDarkRef: assetId });
       } else {
         setFaviconRef(assetId);
+        setFaviconUrl(url);
         await saveBrandingDraft({ faviconRef: assetId });
       }
     } catch (error) {
@@ -410,6 +423,7 @@ export function BrandingEditor({
                 title="Light mode logo"
                 subtitle="Recommended: SVG or 400×100px PNG"
                 configured={Boolean(logoLightRef)}
+                imageUrl={logoLightRef ? logoLightUrl : null}
                 monogram={publicName.trim().slice(0, 2).toUpperCase() || "FB"}
                 busy={busyAction === "upload-light"}
                 dashed={false}
@@ -421,6 +435,7 @@ export function BrandingEditor({
                 title="Dark mode logo"
                 subtitle={logoDarkRef ? "Configured" : "Not configured yet"}
                 configured={Boolean(logoDarkRef)}
+                imageUrl={logoDarkRef ? logoDarkUrl : null}
                 monogram={null}
                 busy={busyAction === "upload-dark"}
                 dashed={!logoDarkRef}
@@ -433,6 +448,7 @@ export function BrandingEditor({
                   title="Favicon"
                   subtitle="Configured"
                   configured
+                  imageUrl={faviconUrl}
                   monogram={publicName.trim().slice(0, 2).toUpperCase() || "FB"}
                   busy={busyAction === "upload-favicon"}
                   dashed={false}
@@ -441,6 +457,7 @@ export function BrandingEditor({
                   }}
                   onClear={() => {
                     setFaviconRef(null);
+                    setFaviconUrl(null);
                     void saveBrandingDraft({ faviconRef: null });
                   }}
                 />
@@ -603,6 +620,7 @@ function LogoAssetRow({
   title,
   subtitle,
   configured,
+  imageUrl = null,
   monogram,
   busy,
   dashed,
@@ -612,6 +630,7 @@ function LogoAssetRow({
   title: string;
   subtitle: string;
   configured: boolean;
+  imageUrl?: string | null;
   monogram: string | null;
   busy: boolean;
   dashed: boolean;
@@ -640,6 +659,9 @@ function LogoAssetRow({
               className="h-5 w-5 animate-spin text-[var(--admin-primary)]"
               aria-hidden="true"
             />
+          ) : configured && imageUrl ? (
+            // Branding images bypass the image optimizer, like TenantLogo.
+            <img src={imageUrl} alt="" className="h-full w-full object-contain p-1" />
           ) : configured && monogram ? (
             <span className="text-lg font-bold text-[var(--admin-primary)]">{monogram}</span>
           ) : (

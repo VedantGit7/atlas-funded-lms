@@ -84,7 +84,11 @@ export async function loadAdminShellContext(): Promise<AdminShellContext> {
       data: {
         membership: { id: string; status: string; roleKeys: string[] };
         profile: { displayName: string | null; avatarUrl: string | null } | null;
-        identity: { mfaEnabled: boolean };
+        identity: {
+          mfaEnabled: boolean;
+          email?: string | null;
+          emailNormalized?: string | null;
+        };
       };
     };
     try {
@@ -123,15 +127,18 @@ export async function loadAdminShellContext(): Promise<AdminShellContext> {
 
     // Navigation probes are best-effort. A failure loading entitlements or other
     // secondary data must not block admin shell access when /api/v1/me succeeded.
+    const viewerEmail = me.data.identity.emailNormalized ?? me.data.identity.email ?? null;
     let navigation: AdminNavigationProjection;
     try {
       navigation = await loadAdminNavigationProjection(me.data.identity.mfaEnabled, {
         actorHasOwnerRank: roleKeys.includes("owner"),
+        viewerEmail,
       });
     } catch {
       navigation = await loadAdminNavigationProjection(me.data.identity.mfaEnabled, {
         skipAuthenticatedProbes: true,
         actorHasOwnerRank: roleKeys.includes("owner"),
+        viewerEmail,
       });
     }
 

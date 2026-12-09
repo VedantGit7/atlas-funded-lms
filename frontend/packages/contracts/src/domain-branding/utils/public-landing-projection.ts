@@ -15,7 +15,8 @@ const DEFAULT_SECONDARY_CTAS = [
   PublicLandingCtaSchema.parse({ label: "Create account", href: "/signup" }),
 ];
 
-const DEFAULT_SUBHEADLINE =
+/** Shown until the academy writes its own; the homepage uses its own copy then. */
+export const DEFAULT_SUBHEADLINE =
   "Explore diagnostic assessment, sign in to continue learning, or create an account to join this academy.";
 
 export function resolvePublicLandingCopy(

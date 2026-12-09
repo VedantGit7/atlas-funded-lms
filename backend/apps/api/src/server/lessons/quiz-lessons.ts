@@ -16,14 +16,31 @@ import {
  * uses the quiz in courses the learner is enrolled in.
  */
 
-const QUIZ_TYPES = new Set(["section_quiz", "quiz"]);
+/**
+ * Lesson types whose content is an assessment: quizzes, and assignments (QA
+ * S1.12: one hand-marked question, completed once an instructor marks it).
+ */
+const QUIZ_TYPES = new Set(["section_quiz", "quiz", "assignment"]);
 
-/** The quiz a lesson asks for, or null when it is not a quiz lesson with one. */
-export function quizAssessmentIdOf(lesson: {
+type LessonTypeSource = {
   contentJson: unknown;
   videoUrl?: string | null;
   videoProvider?: string | null;
-}): string | null {
+};
+
+/** Whether the lesson is an assignment lesson. */
+export function isAssignmentLesson(lesson: LessonTypeSource): boolean {
+  return (
+    resolveLessonType({
+      contentJson: lesson.contentJson,
+      videoUrl: lesson.videoUrl,
+      videoProvider: lesson.videoProvider,
+    }) === "assignment"
+  );
+}
+
+/** The quiz (or assignment) a lesson asks for, or null when it has none. */
+export function quizAssessmentIdOf(lesson: LessonTypeSource): string | null {
   const type = resolveLessonType({
     contentJson: lesson.contentJson,
     videoUrl: lesson.videoUrl,
@@ -40,11 +57,14 @@ export function quizAssessmentIdOf(lesson: {
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 
-export function quizLessonNeedsPass(): AtlasHttpError {
+export function quizLessonNeedsPass(kind: "quiz" | "assignment" = "quiz"): AtlasHttpError {
   return new AtlasHttpError({
     code: "VALIDATION_ERROR",
     status: 409,
-    message: "Pass the quiz to complete this lesson.",
+    message:
+      kind === "assignment"
+        ? "This lesson completes once your assignment is submitted and marked."
+        : "Pass the quiz to complete this lesson.",
   });
 }
 

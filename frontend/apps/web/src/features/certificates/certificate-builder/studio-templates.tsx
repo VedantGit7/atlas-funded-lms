@@ -17,6 +17,7 @@ import {
   type StarterTemplate,
   getGalleryStarters,
   STARTER_TEMPLATES,
+  starterDocument,
 } from "./starter-templates";
 import { STUDIO_NAV_ITEMS } from "./studio-nav";
 import { StudioDocPreview } from "./studio-doc-preview";
@@ -170,13 +171,13 @@ export function CertificateStudioTemplates({
           })}
         </nav>
 
-        <Link href="/settings" className="cert-tpl__account" title="Account settings">
+        <Link href="/admin" className="cert-tpl__account" title="Back to admin">
           <span className="cert-tpl__account-avatar" aria-hidden>
             <User size={22} strokeWidth={1.75} />
           </span>
           <span>
-            <p className="cert-tpl__account-name">{publicName || "Academy admin"}</p>
-            <p className="cert-tpl__account-role">Team Admin</p>
+            <p className="cert-tpl__account-name">{publicName}</p>
+            <p className="cert-tpl__account-role">Back to admin</p>
           </span>
         </Link>
       </aside>
@@ -251,7 +252,7 @@ export function CertificateStudioTemplates({
                     }}
                   >
                     <div className="cert-tpl__preview">
-                      <StudioDocPreview document={starter.document} />
+                      <StudioDocPreview document={starterDocument(starter, publicName)} />
                     </div>
                     <button
                       type="button"

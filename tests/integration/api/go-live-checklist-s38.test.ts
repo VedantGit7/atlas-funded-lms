@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { withTenantTx, type TenantTx } from "@atlas/db";
 import {
+  publishTenantBrandingAndTheme,
+  readRuntimeBrandingProjection,
+} from "@atlas/domain-branding";
+import { upsertTenantBrandingDraft } from "@atlas/domain-branding/repositories/branding.repository";
+import {
   updateLearnerBillingHomeCurrency,
   updateLearnerBillingPricingModel,
 } from "@atlas/domain-config/services/learner-billing.service";
@@ -25,7 +30,8 @@ import {
  * QA remediation S3.8 (review 1 6.1; review 2 4.4): the go-live checklist
  * reads each setting live, so setting it turns the item done; a free academy
  * needs no gateway or invoices; items can be skipped and brought back, except
- * the one learners can't do without.
+ * the one learners can't do without. The academy name and logo count once
+ * they're published, and a later draft doesn't take them off the live site.
  */
 
 const describeWithDb =
@@ -92,6 +98,39 @@ describeWithDb("go-live checklist (S3.8)", () => {
     expect(checklist.status["seo"]).toBe("done");
     expect(checklist.status["home_currency"]).toBe("done");
     expect(checklist.status["courses_live"]).toBe("done");
+  });
+
+  it("counts the academy name once it's published, and keeps the live name while a draft is open", async () => {
+    const fixture = await createLessonEngineFixture();
+    const ctx = instructorCtx(fixture);
+    await run(fixture, (tx) => upsertTenantBrandingDraft(tx, { publicName: "Ridge Academy" }));
+
+    let checklist = await statusOf(fixture);
+    expect(checklist.status["academy_details"]).toBe("todo");
+    expect(checklist.detail["academy_details"]).toMatch(
+      /"Ridge Academy" is saved but not published/,
+    );
+
+    await run(fixture, (tx) => publishTenantBrandingAndTheme(tx, ctx));
+    checklist = await statusOf(fixture);
+    expect(checklist.status["academy_details"]).toBe("done");
+    expect(checklist.detail["academy_details"]).toMatch(/Learners see "Ridge Academy"/);
+
+    // Editing again marks the working copy DRAFT; learners keep the published name.
+    await run(fixture, (tx) => upsertTenantBrandingDraft(tx, { publicName: "Ridge Markets" }));
+    const live = await run(fixture, (tx) => readRuntimeBrandingProjection(tx));
+    expect(live.publicName).toBe("Ridge Academy");
+    expect(live.brandingVersion).toBe(1);
+    checklist = await statusOf(fixture);
+    expect(checklist.status["academy_details"]).toBe("todo");
+    expect(checklist.detail["academy_details"]).toMatch(
+      /"Ridge Markets" is saved but not published/,
+    );
+
+    await run(fixture, (tx) => publishTenantBrandingAndTheme(tx, instructorCtx(fixture)));
+    expect((await run(fixture, (tx) => readRuntimeBrandingProjection(tx))).publicName).toBe(
+      "Ridge Markets",
+    );
   });
 
   it("needs no gateway or invoices for a free academy", async () => {

@@ -65,6 +65,9 @@ export const SNIPPET_ALLOWED_ROOTS = [
   "resources",
   "search",
   "swipe",
+  // The free trading tools (S1.10) and Contact support (QA R2 H27): learner pages.
+  "support",
+  "tools",
 ] as const;
 
 const blocked = new Set<string>(SNIPPET_BLOCKED_ROOTS);

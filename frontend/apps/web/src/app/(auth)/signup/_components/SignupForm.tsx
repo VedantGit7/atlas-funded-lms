@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   captureUtmFromSearchParams,
   persistUtmAttribution,
@@ -74,8 +73,17 @@ const initialState: SignupActionState = {
   requestId: "",
 };
 
-export function SignupForm() {
-  const searchParams = useSearchParams();
+export type SignupPageQuery = Record<string, string | undefined>;
+
+/**
+ * The sign-up form. The page passes the address's query in, so the form is
+ * in the first HTML rather than behind a loading placeholder (QA review 1 m43).
+ */
+export function SignupForm({ query }: { query: SignupPageQuery }) {
+  const searchParams = new URLSearchParams(
+    Object.entries(query).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  const searchKey = searchParams.toString();
   const inviteToken = searchParams.get("inviteToken") ?? searchParams.get("token") ?? "";
   const referralCodeFromUrl = (searchParams.get("ref") ?? searchParams.get("referralCode") ?? "")
     .trim()
@@ -115,11 +123,11 @@ export function SignupForm() {
   // navigation, matching the sign-in flow) for "check your inbox" guidance and
   // a resend control.
   useEffect(() => {
-    const attribution = captureUtmFromSearchParams(searchParams);
+    const attribution = captureUtmFromSearchParams(new URLSearchParams(searchKey));
     if (attribution) {
       persistUtmAttribution(attribution);
     }
-  }, [searchParams]);
+  }, [searchKey]);
 
   useEffect(() => {
     if (state.verificationRequired) {
@@ -178,6 +186,8 @@ export function SignupForm() {
         aria-labelledby="signup-title"
         className="space-y-4"
         method="post"
+        // Our own messages under each field, not the browser's (QA review 1 m36).
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit((values) => {
@@ -192,6 +202,8 @@ export function SignupForm() {
               ...(typeof values.referralCode === "string"
                 ? { referralCode: values.referralCode }
                 : {}),
+              // The page to open once the emailed link finishes the sign-up.
+              ...(redirectTo ? { next: redirectTo } : {}),
             };
             formAction(valuesToFormData(formValues));
           })(event);
@@ -209,9 +221,10 @@ export function SignupForm() {
                 <input
                   {...field}
                   required
+                  aria-required="true"
                   type="text"
                   autoComplete="name"
-                  placeholder="Jordan Mensah"
+                  placeholder="Your full name"
                   className={fieldInputClass}
                 />
               </FormControl>
@@ -230,9 +243,10 @@ export function SignupForm() {
                 <input
                   {...field}
                   required
+                  aria-required="true"
                   type="email"
                   autoComplete="email"
-                  placeholder="name@company.com"
+                  placeholder="you@example.com"
                   className={fieldInputClass}
                 />
               </FormControl>

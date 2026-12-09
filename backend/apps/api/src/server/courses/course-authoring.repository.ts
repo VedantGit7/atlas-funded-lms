@@ -818,7 +818,9 @@ export async function insertWorkflowTransition(args: {
       ${args.actorMembershipId}::uuid,
       ${args.reason},
       ${args.metadata == null ? null : JSON.stringify(args.metadata)}::jsonb,
-      now()
+      -- Real time, not the transaction start: a course published straight away
+      -- gets its submit and approve steps in one transaction, in that order (S2.2).
+      clock_timestamp()
     )
   `;
 

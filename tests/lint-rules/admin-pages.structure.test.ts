@@ -168,6 +168,7 @@ const adminPages: Record<string, string> = {
   T98: "app/admin/marketing/newsfeed/[id]/page.tsx",
   T99: "app/admin/sales/coupons/create/page.tsx",
   T100: "app/admin/sales/coupons/[id]/page.tsx",
+  T101: "app/admin/admin-menu/page.tsx",
 };
 
 describe("admin page authorization patterns", () => {

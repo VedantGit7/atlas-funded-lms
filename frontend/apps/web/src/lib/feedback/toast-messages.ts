@@ -96,6 +96,7 @@ const IDEMPOTENCY_TOASTS: Record<string, ToastDefinition> = {
   "course-leaderboard-update": { label: "Leaderboard", action: "updated" },
   "course-certificates-update": { label: "Certificates", action: "updated" },
   "course-content-dripping-update": { label: "Content dripping", action: "updated" },
+  "course-lesson-completion-update": { label: "Lesson completion", action: "updated" },
   "course-remove-learners": { label: "Learners", action: "removed" },
   "course-learner-configurations-update": { label: "Learner configurations", action: "updated" },
   "course-learning-path-update": { label: "Learning path", action: "updated" },

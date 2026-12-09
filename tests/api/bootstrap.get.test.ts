@@ -75,6 +75,9 @@ vi.mock("@atlas/storage", async (importOriginal) => {
 vi.mock("../../backend/apps/api/src/server/tenant-settings/tenant-settings.service", () => ({
   readTenantEmailChannel: (...args: unknown[]) => mockReadTenantEmailChannel(...args),
   readTenantDefaultTimezone: () => Promise.resolve("Asia/Kolkata"),
+  // Settings › SEO feeds the public pages' description (QA review 1 M7).
+  readTenantSeoSettings: () =>
+    Promise.resolve({ metaDescription: " Learn to pass funded evaluations. ", metaKeywords: "" }),
 }));
 
 vi.mock("@atlas/domain-config/repositories/learner-billing.repository", () => ({
@@ -137,10 +140,14 @@ describe("GET /api/v1/public/bootstrap", () => {
         publicName: string | null;
         logoLightUrl: string | null;
         themeCssVars: Record<string, string> | null;
+        seoDescription: string | null;
+        seoKeywords: string | null;
       };
     };
 
     expect(response.status).toBe(200);
+    expect(body.data.seoDescription).toBe("Learn to pass funded evaluations.");
+    expect(body.data.seoKeywords).toBeNull();
     expect(body.data.publicName).toBe("Acme Academy");
     expect(body.data.logoLightUrl).toBe("https://cdn.example.com/acme-logo.png");
     expect(body.data.themeCssVars?.["--brand-primary"]).toBe("#224466");

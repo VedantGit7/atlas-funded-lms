@@ -181,7 +181,8 @@ async function copyLessonContent(
   });
   if (assessmentId) {
     const quiz = await courseCopyRepository.findAssessment(tx, assessmentId);
-    if (quiz?.assessmentType === "section_quiz") {
+    // An assignment lesson owns its assessment the same way (S1.12).
+    if (quiz?.assessmentType === "section_quiz" || quiz?.assessmentType === "assignment") {
       const config =
         quiz.configJson && typeof quiz.configJson === "object" && !Array.isArray(quiz.configJson)
           ? (quiz.configJson as Record<string, unknown>)
@@ -646,9 +647,10 @@ function hasText(value: unknown): boolean {
 }
 
 /**
- * Whether a lesson a layout added is still empty: an article or assignment
- * without text, a video without a video, a file lesson without its file, a
- * quiz without questions, a live class without a time.
+ * Whether a lesson a layout added is still empty: an article without text,
+ * a video without a video, a file lesson without its file, a quiz without
+ * questions, an assignment learners can't hand in yet, a live class without
+ * a time.
  */
 async function isEmptyLayoutLesson(
   tx: TenantTx,
@@ -671,7 +673,8 @@ async function isEmptyLayoutLesson(
     case "live":
       return !readStoredLiveClass(content["live"])?.startsAt;
     case "section_quiz":
-    case "quiz": {
+    case "quiz":
+    case "assignment": {
       const assessmentId = quizAssessmentIdOf(lesson);
       return (
         !assessmentId || (await courseCopyRepository.countAssessmentItems(tx, assessmentId)) === 0
@@ -716,7 +719,7 @@ export async function assertCourseReadyToSubmit(
     throw new AtlasHttpError({
       code: "VALIDATION_ERROR",
       status: 400,
-      message: `Fill in or delete the lessons the layout added before submitting: ${listTitles(empty)} ${empty.length === 1 ? "is" : "are"} still empty.`,
+      message: `Fill in or delete the lessons the layout added before publishing: ${listTitles(empty)} ${empty.length === 1 ? "is" : "are"} still empty.`,
     });
   }
 }

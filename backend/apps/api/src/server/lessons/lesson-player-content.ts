@@ -153,7 +153,21 @@ export function buildPlayerContent(args: {
   }
 
   if (type === "assignment") {
-    return { kind: "assignment", body };
+    // Instructions are the body; the work is handed in through the lesson's
+    // own assessment (lesson-assignment.service.ts, S1.12).
+    const assessmentId =
+      typeof stored["assessmentId"] === "string" && stored["assessmentId"].trim()
+        ? stored["assessmentId"].trim()
+        : null;
+    const settings =
+      stored["assignment"] &&
+      typeof stored["assignment"] === "object" &&
+      !Array.isArray(stored["assignment"])
+        ? (stored["assignment"] as Record<string, unknown>)
+        : {};
+    const dueAt =
+      typeof settings["dueAt"] === "string" && settings["dueAt"] ? settings["dueAt"] : null;
+    return { kind: "assignment", assessmentId, dueAt, body };
   }
 
   return { kind: "article", body };

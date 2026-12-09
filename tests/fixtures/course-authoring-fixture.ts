@@ -98,7 +98,9 @@ async function seedWorkflowDefinition(args: {
       ${args.tenantId}::uuid,
       'course.publish',
       'Course publish review',
-      '{"targetType":"course","fromState":"DRAFT","reviewState":"REVIEW","approvedState":"PUBLISHED","rejectedState":"DRAFT","actions":["approve","reject","return"]}'::jsonb,
+      -- This academy reviews courses before they go live, so tests can walk the
+      -- reviewer's steps. Academies don't by default (D11, S2.2).
+      '{"targetType":"course","fromState":"DRAFT","reviewState":"REVIEW","approvedState":"PUBLISHED","rejectedState":"DRAFT","actions":["approve","reject","return"],"requireReview":true}'::jsonb,
       'ACTIVE',
       now(),
       now()

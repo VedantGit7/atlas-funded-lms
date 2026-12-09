@@ -28,7 +28,12 @@ export type LearnerScreenId =
   | "L27"
   | "L28"
   | "L29"
-  | "L30";
+  | "L30"
+  | "L31"
+  | "L32"
+  | "L33"
+  | "L34"
+  | "L35";
 
 export type LearnerRouteEntitlement =
   | "certification.enable"
@@ -72,6 +77,14 @@ export const LEARNER_ROUTE_REGISTRY: readonly LearnerRouteContract[] = [
   { screenId: "L25", pathPattern: "/settings" },
   { screenId: "L29", pathPattern: "/newsfeed" },
   { screenId: "L30", pathPattern: "/newsfeed/:slug" },
+  // Contact support: a learner's messages to the academy (QA R2 H27).
+  { screenId: "L31", pathPattern: "/support" },
+  // The free trading tools (QA review 1 D4): the hub and the risk calculator
+  // are open to visitors too; the journal and habit tracker save to the account.
+  { screenId: "L32", pathPattern: "/tools" },
+  { screenId: "L33", pathPattern: "/tools/risk-calculator" },
+  { screenId: "L34", pathPattern: "/tools/journal" },
+  { screenId: "L35", pathPattern: "/tools/habits" },
 ] as const;
 
 export function getLearnerRouteByScreenId(screenId: LearnerScreenId): LearnerRouteContract {

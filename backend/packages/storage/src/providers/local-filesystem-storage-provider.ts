@@ -45,6 +45,47 @@ function signDownloadToken(
     .digest("hex");
 }
 
+/** Where the browser sends a signed local upload (served by the API, proxied by the web app). */
+export const LOCAL_STORAGE_UPLOAD_PATH = "/api/v1/storage/local/upload";
+
+export type LocalUploadGrant = {
+  bucket: string;
+  key: string;
+  expiresAtMs: number;
+  contentType: string;
+  contentDisposition: string | null;
+  sizeBytes: number;
+};
+
+/**
+ * Signs everything the upload may store: where, until when, its type,
+ * disposition and exact size. A different "upload" prefix keeps a download
+ * token from ever passing as an upload token.
+ */
+function signUploadToken(secret: string, grant: LocalUploadGrant): string {
+  return createHmac("sha256", secret)
+    .update(
+      [
+        "upload",
+        grant.bucket,
+        grant.key,
+        String(grant.expiresAtMs),
+        grant.contentType,
+        grant.contentDisposition ?? "",
+        String(grant.sizeBytes),
+      ].join("\n"),
+    )
+    .digest("hex");
+}
+
+function sameToken(expected: string, actual: string): boolean {
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  const actualBuffer = Buffer.from(actual, "utf8");
+  return (
+    expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer)
+  );
+}
+
 export class LocalFilesystemStorageProvider implements StorageProvider {
   private readonly root: string;
   private readonly uploadTtlSeconds: number;
@@ -102,18 +143,41 @@ export class LocalFilesystemStorageProvider implements StorageProvider {
   // The local-filesystem provider computes these synchronously; the interface
   // is async because the S3/R2 providers are. Promise.resolve keeps the shape
   // without pretending there is something to await.
+  // Local uploads used to be signed to a placeholder host the browser could
+  // never reach, so every direct upload (logos, lesson files) failed with
+  // "Failed to fetch". They now go to the app's own signed upload route.
   createSignedUploadUrl(input: CreateSignedUploadUrlInput) {
     const expiresAt = new Date(Date.now() + input.expiresInSeconds * 1000);
-    const encodedKey = encodeURIComponent(input.key);
+    const grant: LocalUploadGrant = {
+      bucket: input.bucket,
+      key: input.key,
+      expiresAtMs: expiresAt.getTime(),
+      contentType: input.contentType,
+      contentDisposition: input.contentDisposition ?? null,
+      sizeBytes: input.sizeBytes,
+    };
+    const params = new URLSearchParams({
+      bucket: grant.bucket,
+      key: grant.key,
+      expires: String(grant.expiresAtMs),
+      size: String(grant.sizeBytes),
+      token: signUploadToken(this.signingSecret, grant),
+    });
 
     return Promise.resolve({
-      url: `http://localhost.local-storage/upload/${input.bucket}/${encodedKey}?expires=${String(expiresAt.getTime())}`,
+      url: `${this.publicOrigin}${LOCAL_STORAGE_UPLOAD_PATH}?${params.toString()}`,
       expiresAt,
       requiredHeaders: {
         "content-type": input.contentType,
         ...(input.contentDisposition ? { "content-disposition": input.contentDisposition } : {}),
       },
     });
+  }
+
+  /** True when the upload link is unexpired and the request matches what was signed. */
+  verifyUploadToken(grant: LocalUploadGrant, token: string): boolean {
+    if (Date.now() > grant.expiresAtMs) return false;
+    return sameToken(signUploadToken(this.signingSecret, grant), token);
   }
 
   createSignedDownloadUrl(input: CreateSignedDownloadUrlInput) {

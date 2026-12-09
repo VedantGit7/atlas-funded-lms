@@ -67,6 +67,8 @@ export type Conversation = {
   status: string;
   messageCount: number;
   updatedAt: string;
+  /** The learner who wrote in from the app; null for staff-only threads. */
+  learnerName?: string | null;
 };
 
 export type Message = {
@@ -75,6 +77,7 @@ export type Message = {
   senderMembershipId: string;
   body: string;
   sentAt: string;
+  senderName?: string | null;
 };
 
 export type DeviceSession = {

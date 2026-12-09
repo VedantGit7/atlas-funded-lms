@@ -6,7 +6,7 @@ import { ClientApiError, clientApi } from "../../../lib/client-api";
 import { inlineExpandClassName } from "./admin-form-dropdown-shared";
 import { builderHelperClassName, primaryButtonClassName } from "./course-builder-shared";
 import { dialogLabelClassName, fieldClassName } from "./create-course-dialog-shared";
-import { LESSON_TITLE_MAX_LENGTH, LESSON_TYPE_OPTIONS } from "./lesson-type-options";
+import { ADDABLE_LESSON_TYPE_OPTIONS, LESSON_TITLE_MAX_LENGTH } from "./lesson-type-options";
 
 type AddLessonPanelProps = {
   moduleId: string;
@@ -115,8 +115,8 @@ export function AddLessonPanel({
 
           <fieldset>
             <legend className={`${dialogLabelClassName} mb-4`}>Select Lesson/Quiz Type</legend>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {LESSON_TYPE_OPTIONS.map((option) => {
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {ADDABLE_LESSON_TYPE_OPTIONS.map((option) => {
                 const Icon = option.icon;
                 const selected = lessonType === option.id;
                 return (

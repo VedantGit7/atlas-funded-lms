@@ -21,7 +21,13 @@ export const MODERATION_CASE_DECISION_KEYS = [
 
 export const APPEAL_REVIEW_OUTCOMES = ["uphold", "reject"] as const;
 
-export const REGISTERED_MODERATION_CONTENT_ACTIONS = ["delete"] as const;
+/**
+ * What a moderator can do to the reported content when they uphold a report
+ * (QA R2 H26): "delete" hides it from the community (a soft delete that an
+ * upheld appeal undoes); "warn" leaves it up and sends the author a warning.
+ * Suspending the author is a separate, member-level action.
+ */
+export const REGISTERED_MODERATION_CONTENT_ACTIONS = ["delete", "warn"] as const;
 
 export type ModerationCaseDecisionKey = (typeof MODERATION_CASE_DECISION_KEYS)[number];
 export type RegisteredModerationContentAction =
@@ -34,8 +40,10 @@ const CASE_TRANSITIONS: Record<
   { from: readonly ModerationStatus[]; to: ModerationStatus }
 > = {
   begin_review: { from: ["OPEN"], to: "REVIEWING" },
-  actioned: { from: ["REVIEWING"], to: "ACTIONED" },
-  rejected: { from: ["REVIEWING"], to: "REJECTED" },
+  // A moderator can decide straight from a new report; "begin review" is an
+  // optional claim, not a required step (QA R2 H26).
+  actioned: { from: ["OPEN", "REVIEWING"], to: "ACTIONED" },
+  rejected: { from: ["OPEN", "REVIEWING"], to: "REJECTED" },
   closed: { from: ["REVIEWING", "ACTIONED"], to: "CLOSED" },
 };
 

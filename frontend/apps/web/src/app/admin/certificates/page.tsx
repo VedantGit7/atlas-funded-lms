@@ -21,8 +21,14 @@ type CourseListResponse = {
   };
 };
 
+/** A recipient by name, else email; never a raw member id (QA S1.12, review 2 H24). */
 function memberLabel(member: MemberListItem): string {
-  return member.profile?.displayName ?? member.invitedEmail ?? member.id;
+  return (
+    member.profile?.displayName?.trim() ||
+    member.accountEmail ||
+    member.invitedEmail ||
+    "Unnamed member"
+  );
 }
 
 export default async function AdminCertificatesPage() {
@@ -30,7 +36,7 @@ export default async function AdminCertificatesPage() {
     const [certificates, templates, members, courses] = await Promise.all([
       serverApi.get<CertificateListResponse>("/api/v1/certificates?limit=50"),
       serverApi.get<CertificateTemplateListResponse>("/api/v1/certificate-templates"),
-      serverApi.get<MembersListResponse>("/api/v1/members?limit=25&status=ACTIVE"),
+      serverApi.get<MembersListResponse>("/api/v1/members?limit=100&status=ACTIVE"),
       serverApi
         .get<CourseListResponse>("/api/v1/courses?limit=25&status=PUBLISHED")
         .catch(() => ({ data: { items: [] as Array<{ id: string; title: string }> } })),

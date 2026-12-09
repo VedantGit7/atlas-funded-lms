@@ -15,7 +15,8 @@ export const ADMIN_MANAGE_SECTIONS = [
     slug: "ratings-and-reviews",
     label: "Ratings and Reviews",
     title: "Ratings and Reviews",
-    description: "Approve, edit, or remove learner ratings and reviews for your products.",
+    description:
+      "Approve, reject or delete the ratings and reviews learners leave on your courses.",
   },
   {
     slug: "answer-reviews",

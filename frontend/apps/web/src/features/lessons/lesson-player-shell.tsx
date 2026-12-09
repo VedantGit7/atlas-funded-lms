@@ -65,7 +65,13 @@ function LessonPlayerLayout({
   // when the learner comes back to a lesson they finished earlier.
   const [openedCompleted] = useState(() => lesson.progress?.status === "completed");
 
-  const completedByQuiz = lesson.content?.kind === "quiz" && Boolean(lesson.content.assessmentId);
+  // Quiz and assignment lessons complete themselves: a pass, or marked work (S1.12).
+  const completedBy =
+    lesson.content?.kind === "quiz" && lesson.content.assessmentId
+      ? ("quiz" as const)
+      : lesson.content?.kind === "assignment" && lesson.content.assessmentId
+        ? ("assignment" as const)
+        : null;
   const features = lesson.features ?? {
     allowComments: true,
     enableDownloads: true,
@@ -177,7 +183,7 @@ function LessonPlayerLayout({
 
           <div className="hidden space-y-3 border-t border-border pt-5 md:block">
             <div className="flex flex-wrap items-center gap-3">
-              <MarkCompleteButton completedByQuiz={completedByQuiz} />
+              <MarkCompleteButton completedBy={completedBy} />
               <LessonAutosaveIndicator />
             </div>
             <LessonNextAction courseId={lesson.courseId} previous={previous} next={next} />
@@ -193,7 +199,7 @@ function LessonPlayerLayout({
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-3xl flex-col gap-2">
-          {showUpNext ? null : <MarkCompleteButton compact completedByQuiz={completedByQuiz} />}
+          {showUpNext ? null : <MarkCompleteButton compact completedBy={completedBy} />}
           <LessonNextAction compact courseId={lesson.courseId} previous={previous} next={next} />
           <LessonAutosaveIndicator />
         </div>

@@ -1,7 +1,11 @@
 import type { MyCourse, MyCoursesResponse } from "@atlas/contracts/enrollments/my-courses.schemas";
+import type { z } from "zod";
+import type { courseListResponseSchema } from "@atlas/contracts/courses/schemas";
 import { serverApi } from "../../../../lib/server-api";
+import type { CourseCardData } from "../../../courses/course-card";
 import {
   homeAnnouncement,
+  pickExploreCourses,
   scoreBandLabel,
   scoreColor,
   type HomeAnnouncement,
@@ -43,6 +47,7 @@ type PathsResp = {
 type AnnouncementsResp = {
   data?: Array<{ id: string; title: string; body: string; actionPath: string; createdAt: string }>;
 };
+type CatalogResp = z.infer<typeof courseListResponseSchema>;
 type PolicyResp = { data: { legalCopy?: { disclaimer?: string | null } | null } };
 
 export type LearnerDashboardData = {
@@ -68,6 +73,11 @@ export type LearnerDashboardData = {
   }>;
   paths: Array<{ id: string; title: string }>;
   readinessNote: string | null;
+  /**
+   * Courses the learner hasn't joined yet, featured first (owner, 9 Dec).
+   * Empty when they're in every course or the catalogue couldn't be read.
+   */
+  exploreCourses: CourseCardData[];
 };
 
 function fulfilled<T>(result: PromiseSettledResult<T>): T | null {
@@ -97,17 +107,29 @@ function humanize(key: string): string {
 export async function loadLearnerDashboardData(
   displayName: string | null,
 ): Promise<LearnerDashboardData> {
-  const [courses, announcements, gamification, streaks, competency, certificates, paths, policy] =
-    await Promise.allSettled([
-      serverApi.get<MyCoursesResponse>("/api/v1/me/courses"),
-      serverApi.get<AnnouncementsResp>("/api/v1/me/notifications?kind=announcement&limit=1"),
-      serverApi.get<GamificationResp>("/api/v1/me/gamification"),
-      serverApi.get<StreaksResp>("/api/v1/me/streaks"),
-      serverApi.get<CompetencyResp>("/api/v1/me/competency"),
-      serverApi.get<CertsResp>("/api/v1/certificates?limit=3"),
-      serverApi.get<PathsResp>("/api/v1/learning-paths?type=roadmap&limit=3"),
-      serverApi.get<PolicyResp>("/api/v1/readiness/policy"),
-    ]);
+  const [
+    courses,
+    announcements,
+    gamification,
+    streaks,
+    competency,
+    certificates,
+    paths,
+    policy,
+    catalog,
+  ] = await Promise.allSettled([
+    serverApi.get<MyCoursesResponse>("/api/v1/me/courses"),
+    serverApi.get<AnnouncementsResp>("/api/v1/me/notifications?kind=announcement&limit=1"),
+    serverApi.get<GamificationResp>("/api/v1/me/gamification"),
+    serverApi.get<StreaksResp>("/api/v1/me/streaks"),
+    serverApi.get<CompetencyResp>("/api/v1/me/competency"),
+    serverApi.get<CertsResp>("/api/v1/certificates?limit=3"),
+    serverApi.get<PathsResp>("/api/v1/learning-paths?type=roadmap&limit=3"),
+    serverApi.get<PolicyResp>("/api/v1/readiness/policy"),
+    // Enough of the catalogue to still find six to suggest after leaving out
+    // the learner's own courses.
+    serverApi.get<CatalogResp>("/api/v1/courses?limit=30"),
+  ]);
 
   const game = fulfilled(gamification);
   const streakItems = fulfilled(streaks)?.data.items ?? [];
@@ -125,9 +147,11 @@ export async function loadLearnerDashboardData(
     .filter((item): item is { key: string; label: string; score: number } => item.score != null)
     .slice(0, 6);
 
+  const myCourses = fulfilled(courses)?.data.items ?? null;
+
   return {
     displayName,
-    courses: fulfilled(courses)?.data.items ?? null,
+    courses: myCourses,
     announcement: homeAnnouncement(fulfilled(announcements)?.data?.[0] ?? null),
     gamification: game
       ? {
@@ -158,5 +182,6 @@ export async function loadLearnerDashboardData(
       title: path.title ?? path.name ?? "Learning path",
     })),
     readinessNote: fulfilled(policy)?.data.legalCopy?.disclaimer ?? null,
+    exploreCourses: pickExploreCourses(fulfilled(catalog)?.data.items ?? [], myCourses),
   };
 }

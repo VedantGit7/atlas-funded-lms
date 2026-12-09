@@ -14,6 +14,10 @@ export type LessonProgressRow = {
   progressPct: number;
   lastSeenAt: Date | null;
   completedAt: Date | null;
+  /** Watched ranges, the player's length and the live-class join (migration 138). */
+  mediaProgress: unknown;
+  /** Where the learner stopped in the video or audio (migration 138). */
+  positionSeconds: number | null;
 };
 
 /** Serialize progress and course completion before reading possibly missing progress. */
@@ -49,6 +53,8 @@ export async function findLessonProgress(args: {
       progress_pct: number;
       last_seen_at: Date | null;
       completed_at: Date | null;
+      media_progress_json: unknown;
+      position_seconds: number | null;
     }>
   >`
     select
@@ -58,7 +64,9 @@ export async function findLessonProgress(args: {
       status,
       progress_pct,
       last_seen_at,
-      completed_at
+      completed_at,
+      media_progress_json,
+      position_seconds
     from lesson_progress
     where lesson_id = ${args.lessonId}::uuid
       and membership_id = ${args.membershipId}::uuid
@@ -76,6 +84,8 @@ export async function findLessonProgress(args: {
     progressPct: row.progress_pct,
     lastSeenAt: row.last_seen_at,
     completedAt: row.completed_at,
+    mediaProgress: row.media_progress_json,
+    positionSeconds: row.position_seconds,
   };
 }
 
@@ -93,8 +103,16 @@ export async function upsertLessonProgress(args: {
   progressPct: number;
   completedAt: Date | null;
   existing: LessonProgressRow | null;
+  /** Left as it is when undefined. */
+  mediaProgress?: Record<string, unknown> | undefined;
+  /** Left as it is when undefined. */
+  positionSeconds?: number | undefined;
 }): Promise<LessonProgressRow> {
   const { existing } = args;
+  const mediaJson = args.mediaProgress === undefined ? null : JSON.stringify(args.mediaProgress);
+  const setMedia = args.mediaProgress !== undefined;
+  const setPosition = args.positionSeconds !== undefined;
+  const position = args.positionSeconds ?? null;
 
   if (existing) {
     await args.tx.$executeRaw`
@@ -104,6 +122,8 @@ export async function upsertLessonProgress(args: {
         progress_pct = ${args.progressPct},
         last_seen_at = now(),
         completed_at = coalesce(${args.completedAt}, completed_at),
+        media_progress_json = case when ${setMedia} then ${mediaJson}::jsonb else media_progress_json end,
+        position_seconds = case when ${setPosition} then ${position}::int else position_seconds end,
         updated_at = now()
       where id = ${existing.id}::uuid
     `;
@@ -114,6 +134,8 @@ export async function upsertLessonProgress(args: {
       progressPct: args.progressPct,
       lastSeenAt: new Date(),
       completedAt: args.completedAt ?? existing.completedAt,
+      mediaProgress: setMedia ? args.mediaProgress : existing.mediaProgress,
+      positionSeconds: setPosition ? position : existing.positionSeconds,
     };
   }
 
@@ -129,6 +151,8 @@ export async function upsertLessonProgress(args: {
       progress_pct,
       last_seen_at,
       completed_at,
+      media_progress_json,
+      position_seconds,
       updated_at
     )
     values (
@@ -140,6 +164,8 @@ export async function upsertLessonProgress(args: {
       ${args.progressPct},
       now(),
       ${args.completedAt},
+      ${mediaJson}::jsonb,
+      ${position}::int,
       now()
     )
   `;
@@ -152,6 +178,8 @@ export async function upsertLessonProgress(args: {
     progressPct: args.progressPct,
     lastSeenAt: new Date(),
     completedAt: args.completedAt,
+    mediaProgress: args.mediaProgress ?? null,
+    positionSeconds: position,
   };
 }
 

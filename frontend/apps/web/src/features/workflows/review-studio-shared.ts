@@ -99,8 +99,10 @@ export function studioHrefForTarget(item: WorkflowQueueItem): string {
   return `/studio/learning-paths/${id}`;
 }
 
-export function submitterLabel(membershipId: string): string {
-  return `Reviewer ${membershipId.slice(0, 8)}`;
+/** Who submitted an item, by name (QA review 1 M27); never an ID. */
+export function submitterLabel(name: string | null | undefined): string {
+  const trimmed = name?.trim();
+  return trimmed ? trimmed : "A team member";
 }
 
 export function formatSubmittedAt(value: string): string {

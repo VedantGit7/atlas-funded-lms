@@ -31,12 +31,17 @@ export async function generateMetadata(): Promise<Metadata> {
   let title = resolveDocumentTitle({});
   let description = resolveDocumentDescription({});
   let faviconUrl: string | null = null;
+  let keywords: string | null = null;
 
   try {
     const bootstrap = await loadPublicBootstrap();
     title = resolveDocumentTitle(bootstrap);
     description = resolveDocumentDescription(bootstrap);
-    faviconUrl = bootstrap.faviconUrl;
+    // An academy with a logo but no separate favicon showed the browser's
+    // generic icon (QA review 1 M7): the logo stands in until one is set.
+    faviconUrl = bootstrap.faviconUrl ?? bootstrap.logoLightUrl ?? bootstrap.logoDarkUrl;
+    description = bootstrap.seoDescription ?? description;
+    keywords = bootstrap.seoKeywords ?? null;
   } catch {
     // No resolvable tenant (e.g. the base Atlas host): keep the product defaults.
   }
@@ -49,6 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s · ${title}`,
     },
     description,
+    ...(keywords ? { keywords } : {}),
     ...(faviconUrl ? { icons: { icon: faviconUrl } } : {}),
   };
 }

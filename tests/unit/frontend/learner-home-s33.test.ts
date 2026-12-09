@@ -15,8 +15,10 @@ import {
   homeSubtitle,
   levelProgressLabel,
   pickContinueCourse,
+  pickExploreCourses,
 } from "../../../frontend/apps/web/src/features/learner/components/dashboard/dashboard-model";
 import { loadLearnerDashboardData } from "../../../frontend/apps/web/src/features/learner/components/dashboard/dashboard-data.server";
+import type { CourseCardData } from "../../../frontend/apps/web/src/features/courses/course-card";
 
 function course(overrides: Partial<MyCourse> = {}): MyCourse {
   return {
@@ -190,5 +192,75 @@ describe("home data (M31, M35)", () => {
       weeklyXp: 10,
       streakDays: 2,
     });
+  });
+});
+
+function catalogCourse(id: string, overrides: Partial<CourseCardData> = {}): CourseCardData {
+  return {
+    id,
+    slug: id,
+    title: `Course ${id}`,
+    description: null,
+    accessTier: "FREE",
+    priceCents: null,
+    currency: null,
+    locked: false,
+    level: null,
+    category: null,
+    featured: false,
+    trending: false,
+    compareAtPriceCents: null,
+    durationSeconds: null,
+    lessonCount: 3,
+    studentCount: 0,
+    instructor: null,
+    progressPct: null,
+    ratingAverage: null,
+    ratingCount: 0,
+    enrollmentStatus: "not_enrolled",
+    coverKey: null,
+    ...overrides,
+  };
+}
+
+describe("explore more courses (owner, 9 Dec)", () => {
+  it("suggests courses not joined yet, featured then trending, then catalogue order", () => {
+    const catalog = [
+      catalogCourse("a"),
+      catalogCourse("b", { enrollmentStatus: "enrolled" }),
+      catalogCourse("c", { trending: true }),
+      catalogCourse("d"),
+      catalogCourse("e", { featured: true }),
+      catalogCourse("f"),
+    ];
+    const mine = [course({ courseId: "d" })];
+
+    expect(pickExploreCourses(catalog, mine).map((c) => c.id)).toEqual(["e", "c", "a", "f"]);
+    expect(pickExploreCourses(catalog, null, 2).map((c) => c.id)).toEqual(["e", "c"]);
+  });
+
+  it("suggests nothing once the learner is in every course", () => {
+    expect(pickExploreCourses([catalogCourse("a", { enrollmentStatus: "enrolled" })], [])).toEqual(
+      [],
+    );
+  });
+
+  it("reads the catalogue for the home, and shows none when it can't", async () => {
+    api.get.mockImplementation((path: string) => {
+      if (path === "/api/v1/courses?limit=30") {
+        return Promise.resolve({
+          data: {
+            items: [catalogCourse("x"), catalogCourse("y", { enrollmentStatus: "enrolled" })],
+            pageInfo: { nextCursor: null, hasMore: false },
+          },
+        });
+      }
+      return Promise.reject(new Error("unavailable"));
+    });
+    expect((await loadLearnerDashboardData(null)).exploreCourses.map((c) => c.id)).toEqual(["x"]);
+
+    api.get.mockReset();
+    api.get.mockRejectedValue(new Error("MEMBERSHIP_SUSPENDED"));
+    expect((await loadLearnerDashboardData(null)).exploreCourses).toEqual([]);
   });
 });

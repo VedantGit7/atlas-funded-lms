@@ -9,6 +9,7 @@ import { tickDueReportSchedulesForTenant } from "../server/reports/reports-tick.
 import { expireDueCertificatesForTenant } from "../server/certificates/certificate-expiry.service";
 import { queueDueMarketingEventReminders } from "../server/marketing-events/marketing-events.service";
 import { queueDueLiveClassReminders } from "../server/lessons/live-class-reminders";
+import { completeAttendedLiveClasses } from "../server/lessons/live-class-attendance";
 import {
   createFxRateLoader,
   refreshFxRatesForTenantIfStale,
@@ -93,6 +94,8 @@ export type SweepResult = {
   eventRemindersQueued: number;
   /** Live class reminders queued this sweep, one per class and reminder (S3.6). */
   liveClassRemindersQueued: number;
+  /** Live class lessons completed because the learner joined and the class ended. */
+  liveClassAttendanceCompleted: number;
 };
 
 export async function listAllRetentionTenantIds(): Promise<string[]> {
@@ -148,6 +151,7 @@ const RETENTION_COUNTERS: Record<
   | "membersErased"
   | "eventRemindersQueued"
   | "liveClassRemindersQueued"
+  | "liveClassAttendanceCompleted"
 > = {
   "usage-meter-drain": "usageEventsProcessed",
   "usage-events-prune": "usageEventsPruned",
@@ -163,6 +167,7 @@ const RETENTION_COUNTERS: Record<
   "member-erasure": "membersErased",
   "event-reminders": "eventRemindersQueued",
   "live-class-reminders": "liveClassRemindersQueued",
+  "live-class-attendance": "liveClassAttendanceCompleted",
 };
 
 /** Tasks whose full batch means a backlog, so the worker should sweep again soon. */
@@ -172,6 +177,7 @@ const SATURATING_TASKS = new Set([
   "attempt-deadline-finalize",
   "event-reminders",
   "live-class-reminders",
+  "live-class-attendance",
 ]);
 
 export function defaultRetentionTasks(batchLimit = 25): RetentionTask[] {
@@ -293,6 +299,19 @@ export function defaultRetentionTasks(batchLimit = 25): RetentionTask[] {
         ),
     },
     {
+      // A learner who joined a live class from its lesson completes it once
+      // the class is over, even if they never open the lesson again.
+      name: "live-class-attendance",
+      run: async ({ tenantId, requestId }) =>
+        withTenantTx({ tenantId, requestId, allowAnonymousTenantRead: true }, async (tx) =>
+          completeAttendedLiveClasses(
+            tx,
+            { tenantId, requestId: `${requestId}:${tenantId}` },
+            batchLimit,
+          ),
+        ),
+    },
+    {
       // Audit M5: was a daily cron that expired every tenant's certificates in
       // one HTTP request. Per tenant here, each failure isolated, and expiry is
       // now within a minute of the due time instead of up to a day late.
@@ -398,6 +417,7 @@ export async function runOutboxSweep(options: SweepOptions): Promise<SweepResult
     membersErased: 0,
     eventRemindersQueued: 0,
     liveClassRemindersQueued: 0,
+    liveClassAttendanceCompleted: 0,
   };
 
   const tenantIds = await listTenants();

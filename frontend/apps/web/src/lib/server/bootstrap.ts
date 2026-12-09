@@ -23,6 +23,9 @@ export type PublicBootstrapData = {
   timeZone?: string | null;
   fxBase: string | null;
   fxRates: Record<string, number> | null;
+  /** Settings › SEO (QA review 1 M7); absent from older API builds. */
+  seoDescription?: string | null;
+  seoKeywords?: string | null;
 };
 
 type BootstrapResponse = { data: PublicBootstrapData };

@@ -292,7 +292,9 @@ export const ModelName = {
   PaymentRefundIntent: 'PaymentRefundIntent',
   OutboxDeliveryJob: 'OutboxDeliveryJob',
   ReportDeliveryEffect: 'ReportDeliveryEffect',
-  ExportFileCleanupRequest: 'ExportFileCleanupRequest'
+  ExportFileCleanupRequest: 'ExportFileCleanupRequest',
+  TradeJournalEntry: 'TradeJournalEntry',
+  LearnerHabit: 'LearnerHabit'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1313,7 +1315,9 @@ export const LessonProgressScalarFieldEnum = {
   progress_pct: 'progress_pct',
   last_seen_at: 'last_seen_at',
   completed_at: 'completed_at',
-  updated_at: 'updated_at'
+  updated_at: 'updated_at',
+  media_progress_json: 'media_progress_json',
+  position_seconds: 'position_seconds'
 } as const
 
 export type LessonProgressScalarFieldEnum = (typeof LessonProgressScalarFieldEnum)[keyof typeof LessonProgressScalarFieldEnum]
@@ -4225,6 +4229,42 @@ export const ExportFileCleanupRequestScalarFieldEnum = {
 } as const
 
 export type ExportFileCleanupRequestScalarFieldEnum = (typeof ExportFileCleanupRequestScalarFieldEnum)[keyof typeof ExportFileCleanupRequestScalarFieldEnum]
+
+
+export const TradeJournalEntryScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  traded_on: 'traded_on',
+  instrument: 'instrument',
+  direction: 'direction',
+  entry_price: 'entry_price',
+  exit_price: 'exit_price',
+  quantity: 'quantity',
+  profit_loss: 'profit_loss',
+  setup: 'setup',
+  notes: 'notes',
+  followed_plan: 'followed_plan',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type TradeJournalEntryScalarFieldEnum = (typeof TradeJournalEntryScalarFieldEnum)[keyof typeof TradeJournalEntryScalarFieldEnum]
+
+
+export const LearnerHabitScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  name: 'name',
+  position: 'position',
+  checked_on: 'checked_on',
+  archived_at: 'archived_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LearnerHabitScalarFieldEnum = (typeof LearnerHabitScalarFieldEnum)[keyof typeof LearnerHabitScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -126,13 +126,13 @@ export function HelpCenterHome({ academyName }: HelpCenterHomeProps) {
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-2xl font-semibold text-primary">Still need help?</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Review account and security settings, or browse troubleshooting articles for sign-in and
-            playback issues.
+            Write to the academy team and they&apos;ll reply here in the app, or browse
+            troubleshooting articles for sign-in and playback issues.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <Link href="/settings" className={helpPrimaryButtonClassName}>
+            <Link href="/support" className={helpPrimaryButtonClassName}>
               <Headphones className="h-4 w-4" aria-hidden="true" />
-              Account &amp; support settings
+              Contact support
             </Link>
             <Link href="/help/category/troubleshooting" className={helpOutlineButtonClassName}>
               Troubleshooting guides

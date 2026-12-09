@@ -20,6 +20,7 @@ function toConversationDto(row: ConversationRow) {
     status: row.status,
     messageCount: row.message_count,
     updatedAt: row.updated_at.toISOString(),
+    learnerName: row.learner_name,
   };
 }
 
@@ -30,6 +31,7 @@ function toMessageDto(row: MessageRow) {
     senderMembershipId: row.sender_membership_id,
     body: row.body,
     sentAt: row.sent_at.toISOString(),
+    senderName: row.sender_name,
   };
 }
 

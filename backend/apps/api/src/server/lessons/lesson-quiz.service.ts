@@ -219,7 +219,33 @@ export async function putLessonQuiz(
 ): Promise<{ data: LessonQuiz }> {
   const lesson = await requireQuizLesson(tx, ctx, lessonId);
   if (!canEditCourseContent(lesson.courseStatus)) throw courseLocked();
+  const saved = await saveLessonAssessment(tx, ctx, lesson, {
+    assessmentType: "section_quiz",
+    settings: input.settings,
+    questions: input.questions,
+    auditSource: "course_quiz_lesson",
+  });
+  const refreshed = (await findLessonWithModuleAndCourse({ tx, lessonId })) ?? lesson;
+  return { data: await describeQuiz(tx, refreshed, saved) };
+}
 
+/**
+ * Creates or updates the assessment a lesson points at (`assessmentId` in
+ * its content): settings, questions in order, named after the lesson, live
+ * with the lesson. Shared by quiz lessons and assignment lessons (S1.12).
+ * The caller checks the lesson's type and that the course can be edited.
+ */
+export async function saveLessonAssessment(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  lesson: LessonRow,
+  input: {
+    assessmentType: "section_quiz" | "assignment";
+    settings: LessonQuizSettings;
+    questions: Array<{ itemId: string; points: number }>;
+    auditSource: string;
+  },
+): Promise<AssessmentRow> {
   const settings = input.settings;
   const config = AssessmentConfigSchema.parse({
     attemptsAllowed: settings.attemptsAllowed,
@@ -257,7 +283,7 @@ export async function putLessonQuiz(
     assessment = await assessmentsRepository.insertAssessment(tx, {
       tenantId: ctx.tenantId,
       title: lesson.title,
-      assessmentType: "section_quiz",
+      assessmentType: input.assessmentType,
       slug: await lessonQuizSlug(tx, lesson.id),
       configJson: buildAssessmentConfigJson({
         createdByMembershipId: ctx.actorMembershipId,
@@ -327,10 +353,9 @@ export async function putLessonQuiz(
         items.map(({ itemId, position, points }) => ({ itemId, position, points })),
       ),
       reason: null,
-      metadata: { lessonId: lesson.id, courseId: lesson.courseId, source: "course_quiz_lesson" },
+      metadata: { lessonId: lesson.id, courseId: lesson.courseId, source: input.auditSource },
     },
   );
 
-  const refreshed = (await findLessonWithModuleAndCourse({ tx, lessonId })) ?? lesson;
-  return { data: await describeQuiz(tx, refreshed, saved) };
+  return saved;
 }

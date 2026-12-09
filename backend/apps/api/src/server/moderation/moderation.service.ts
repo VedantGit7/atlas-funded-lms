@@ -5,6 +5,7 @@ import {
   assertRegisteredContentAction,
   resolveCaseStatusAfterAppealUphold,
   resolveCaseStatusAfterDecision,
+  type RegisteredModerationContentAction,
 } from "./moderation.contract";
 import type {
   CreateAppealBody,
@@ -39,6 +40,7 @@ import {
   applyRegisteredContentAction,
   loadSafeTargetProjection,
   resolveTargetAuthorMembershipId,
+  restoreModeratedContent,
 } from "./moderation.target-port";
 import type {
   AppealRow,
@@ -112,7 +114,7 @@ async function writeModerationDecidedOutbox(
     caseId: string;
     decisionKey: string;
     caseStatus: ModerationStatus;
-    contentAction?: "delete" | null;
+    contentAction?: RegisteredModerationContentAction | "restore" | null;
     appealId?: string | null;
     appealOutcome?: "uphold" | "reject" | null;
   },
@@ -158,10 +160,38 @@ async function buildModerationAppealActionPath(
   return `/community/posts/${comment.post_id}?appealCase=${moderationCase.id}`;
 }
 
+function describeTarget(moderationCase: ModerationCaseRow): string {
+  return moderationCase.target_type === "post" ? "post" : "comment";
+}
+
+/**
+ * What the author is told (QA R2 H26): a hidden post and a warning read
+ * differently, and the moderator's note, when they wrote one, is included.
+ */
+function authorNoticeFor(
+  moderationCase: ModerationCaseRow,
+  contentAction: RegisteredModerationContentAction | null,
+  note: string | null,
+): { title: string; body: string } {
+  const what = describeTarget(moderationCase);
+  const noteLine = note ? ` Moderator's note: ${note}` : "";
+  if (contentAction === "delete") {
+    return {
+      title: `Your ${what} was hidden`,
+      body: `A moderator hid your ${what} because it breaks the community guidelines.${noteLine} If you think this was a mistake, you can appeal.`,
+    };
+  }
+  return {
+    title: `A warning about your ${what}`,
+    body: `A moderator reviewed a report about your ${what} and is warning you about it. It is still visible.${noteLine} If you think this was a mistake, you can appeal.`,
+  };
+}
+
 async function notifyAuthorOfModerationAction(
   tx: TenantTx,
   ctx: ServiceCtx,
   moderationCase: ModerationCaseRow,
+  decision: { contentAction: RegisteredModerationContentAction | null; note: string | null },
 ): Promise<void> {
   const authorMembershipId = await resolveTargetAuthorMembershipId(tx, {
     targetType: moderationCase.target_type as "post" | "comment",
@@ -188,8 +218,7 @@ async function notifyAuthorOfModerationAction(
     idempotencyKey,
     status: "SENT",
     payloadJson: buildSafeInboxPayload({
-      title: "Moderation action on your content",
-      body: "A moderator took action on your post or comment. You can review it and submit an appeal.",
+      ...authorNoticeFor(moderationCase, decision.contentAction, decision.note),
       actionPath,
     }),
     sentAt: new Date(),
@@ -339,7 +368,7 @@ export async function decideModerationCase(
     throw moderationInvalidTransition("This decision is not allowed for the current case status.");
   }
 
-  let contentAction: "delete" | null = null;
+  let contentAction: RegisteredModerationContentAction | null = null;
   if (input.contentAction != null) {
     try {
       contentAction = assertRegisteredContentAction(input.contentAction);
@@ -404,7 +433,10 @@ export async function decideModerationCase(
   });
 
   if (updated.status === "ACTIONED") {
-    await notifyAuthorOfModerationAction(tx, ctx, moderationCase);
+    await notifyAuthorOfModerationAction(tx, ctx, moderationCase, {
+      contentAction,
+      note: input.reason ?? null,
+    });
   }
 
   return { data: await mapCaseDto(tx, updated, { includeAppeals: true }) };
@@ -472,6 +504,63 @@ export async function createAppeal(tx: TenantTx, ctx: ServiceCtx, input: CreateA
   };
 }
 
+/** The content action of the decision that actioned the case, if any. */
+async function actionedContentAction(
+  tx: TenantTx,
+  caseId: string,
+): Promise<RegisteredModerationContentAction | null> {
+  const decisions = await moderationRepository.listDecisionsForCase(tx, caseId);
+  const actioned = decisions.filter((decision) => decision.decision_key === "actioned").at(-1);
+  const json = actioned?.decision_json;
+  if (!json || typeof json !== "object" || Array.isArray(json)) return null;
+  const action = (json as Record<string, unknown>)["contentAction"];
+  return action === "delete" || action === "warn" ? action : null;
+}
+
+/** Tell the author how their appeal went (QA R2 H26). */
+async function notifyAuthorOfAppealOutcome(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  args: {
+    moderationCase: ModerationCaseRow;
+    appealId: string;
+    authorMembershipId: string;
+    upheld: boolean;
+    restored: boolean;
+  },
+): Promise<void> {
+  const idempotencyKey = `moderation-appeal-notify:${args.appealId}`;
+  const existing = await notificationRepository.findDispatchByIdempotencyKey(tx, {
+    tenantId: ctx.tenantId,
+    idempotencyKey,
+  });
+  if (existing) return;
+
+  const what = describeTarget(args.moderationCase);
+  let body = `A moderator reviewed your appeal and kept the original decision about your ${what}.`;
+  if (args.upheld) {
+    body = args.restored
+      ? `Your appeal was accepted and your ${what} is visible again.`
+      : `Your appeal was accepted and the moderation decision about your ${what} was withdrawn.`;
+  }
+
+  await notificationRepository.insertDispatch(tx, {
+    tenantId: ctx.tenantId,
+    membershipId: args.authorMembershipId,
+    channel: "in_app",
+    templateKey: "moderation.decided",
+    destination: null,
+    idempotencyKey,
+    status: "SENT",
+    payloadJson: buildSafeInboxPayload({
+      title: args.upheld ? "Your appeal was accepted" : "Your appeal was not accepted",
+      body,
+      actionPath: await buildModerationAppealActionPath(tx, args.moderationCase),
+    }),
+    sentAt: new Date(),
+  });
+}
+
 export async function reviewAppeal(
   tx: TenantTx,
   ctx: ServiceCtx,
@@ -506,6 +595,7 @@ export async function reviewAppeal(
   }
 
   let updatedCase = moderationCase;
+  let restored = false;
 
   if (input.outcome === "uphold") {
     const nextCaseStatus = resolveCaseStatusAfterAppealUphold({
@@ -525,6 +615,15 @@ export async function reviewAppeal(
       throw moderationCaseNotFound();
     }
     updatedCase = caseUpdate;
+
+    // An upheld appeal undoes the hide (QA R2 H26): before, the content stayed
+    // deleted even when the moderator agreed the decision was wrong.
+    if ((await actionedContentAction(tx, moderationCase.id)) === "delete") {
+      restored = await restoreModeratedContent(tx, {
+        targetType: moderationCase.target_type as "post" | "comment",
+        targetId: moderationCase.target_id,
+      });
+    }
   }
 
   await moderationRepository.insertDecision(tx, {
@@ -535,6 +634,7 @@ export async function reviewAppeal(
       appealId,
       reason: input.reason ?? null,
       nextCaseStatus: input.nextCaseStatus ?? null,
+      restored,
     },
   });
 
@@ -550,7 +650,7 @@ export async function reviewAppeal(
       action: MODERATION_DECIDED_AUDIT,
       target: { type: "moderation_case", id: moderationCase.id },
       before: { caseStatus: moderationCase.status, appealStatus: appeal.status },
-      after: { caseStatus: updatedCase.status, appealStatus: updatedAppeal.status },
+      after: { caseStatus: updatedCase.status, appealStatus: updatedAppeal.status, restored },
       reason: input.reason ?? null,
       metadata: { appealId, outcome: input.outcome },
     },
@@ -562,6 +662,15 @@ export async function reviewAppeal(
     caseStatus: updatedCase.status,
     appealId,
     appealOutcome: input.outcome,
+    ...(restored ? { contentAction: "restore" as const } : {}),
+  });
+
+  await notifyAuthorOfAppealOutcome(tx, ctx, {
+    moderationCase,
+    appealId,
+    authorMembershipId: appeal.submitted_by_membership_id,
+    upheld: input.outcome === "uphold",
+    restored,
   });
 
   return {

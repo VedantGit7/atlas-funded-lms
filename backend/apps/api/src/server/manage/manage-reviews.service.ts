@@ -2,7 +2,6 @@ import { AtlasHttpError } from "@atlas/core/http/errors";
 import type { TenantTx } from "@atlas/db";
 import type { ServiceCtx } from "@atlas/domain/shared/domain.types";
 import {
-  createManageReviewBodySchema,
   manageReviewResponseSchema,
   manageReviewsListResponseSchema,
   manageReviewsQuerySchema,
@@ -82,32 +81,4 @@ export async function deleteManageReview(tx: TenantTx, _ctx: ServiceCtx, reviewI
   const deleted = await manageReviewsRepository.deleteReview(tx, reviewId);
   if (!deleted) throw reviewNotFound();
   return deleteManageReviewResponseSchema.parse({ data: { id: reviewId, deleted: true } });
-}
-
-/**
- * The academy's own review of a course (owner decision D8: keep, labelled).
- * It is written under the admin's membership and marked, so learners see it
- * as "Added by the academy" and it stays out of the star average. Choosing a
- * learner to write as is no longer possible: it replaced their real review.
- */
-export async function createManageReview(tx: TenantTx, ctx: ServiceCtx, rawBody: unknown) {
-  const body = createManageReviewBodySchema.parse(rawBody);
-  const written = await manageReviewsRepository.insertAdminReview(tx, {
-    courseId: body.courseId,
-    membershipId: ctx.actorMembershipId,
-    rating: body.rating,
-    comment: body.comment ?? null,
-    status: body.status,
-  });
-  if ("conflict" in written) {
-    throw new AtlasHttpError({
-      code: "VALIDATION_ERROR",
-      status: 409,
-      message:
-        "You've reviewed this course yourself as a learner, so an academy review can't be added from your account.",
-    });
-  }
-  const row = await manageReviewsRepository.findById(tx, written.id);
-  if (!row) throw reviewNotFound();
-  return manageReviewResponseSchema.parse({ data: toDto(row) });
 }

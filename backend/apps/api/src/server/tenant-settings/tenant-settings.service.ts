@@ -1,5 +1,5 @@
 import type { TenantTx } from "@atlas/db";
-import type { TenantSeoSettings, VideoQuality } from "./tenant-settings.contract";
+import type { AdminMenuLayout, TenantSeoSettings, VideoQuality } from "./tenant-settings.contract";
 
 // The tenants table has no row-level security, so these must name the academy:
 // without the filter, the read returned whichever academy came first and the
@@ -185,6 +185,22 @@ export async function updateTenantFastCheckout(
 
   await writeTenantConfigRoot(tx, nextConfig);
   return { enabled };
+}
+
+export async function readTenantAdminMenu(tx: TenantTx): Promise<{ layout: AdminMenuLayout }> {
+  const adminMenu = readConfigSection(await readTenantConfigRoot(tx), "adminMenu");
+  // Unset means the trimmed menu; "full" is only stored when an academy asks for it.
+  return { layout: adminMenu["layout"] === "full" ? "full" : "simple" };
+}
+
+export async function updateTenantAdminMenu(
+  tx: TenantTx,
+  layout: AdminMenuLayout,
+): Promise<{ layout: AdminMenuLayout }> {
+  const existing = await readTenantConfigRoot(tx);
+  const adminMenu = readConfigSection(existing, "adminMenu");
+  await writeTenantConfigRoot(tx, { ...existing, adminMenu: { ...adminMenu, layout } });
+  return { layout };
 }
 
 function readIntField(section: Record<string, unknown>, key: string, fallback: number): number {

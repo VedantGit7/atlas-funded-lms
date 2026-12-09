@@ -6,11 +6,11 @@ import {
 } from "../../../frontend/apps/web/src/features/learner/learner-route-registry";
 
 describe("learner route registry", () => {
-  it("defines exact L1-L30 contract registry", () => {
+  it("defines exact L1-L35 contract registry", () => {
     const screenIds = listLearnerScreenIds();
-    expect(screenIds).toHaveLength(30);
+    expect(screenIds).toHaveLength(35);
     expect(screenIds[0]).toBe("L1");
-    expect(screenIds[29]).toBe("L30");
+    expect(screenIds[34]).toBe("L35");
   });
 
   it("maps known screens to approved paths", () => {
@@ -20,6 +20,12 @@ describe("learner route registry", () => {
     expect(getLearnerRouteByScreenId("L25").pathPattern).toBe("/settings");
     expect(getLearnerRouteByScreenId("L29").pathPattern).toBe("/newsfeed");
     expect(getLearnerRouteByScreenId("L30").pathPattern).toBe("/newsfeed/:slug");
+    expect(getLearnerRouteByScreenId("L31").pathPattern).toBe("/support");
+    // The free trading tools (QA review 1 D4).
+    expect(getLearnerRouteByScreenId("L32").pathPattern).toBe("/tools");
+    expect(getLearnerRouteByScreenId("L33").pathPattern).toBe("/tools/risk-calculator");
+    expect(getLearnerRouteByScreenId("L34").pathPattern).toBe("/tools/journal");
+    expect(getLearnerRouteByScreenId("L35").pathPattern).toBe("/tools/habits");
   });
 
   it("declares route-level entitlements only for approved screens", () => {

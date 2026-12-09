@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Share2 } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, FileImage, Loader2, Share2 } from "lucide-react";
+import { toast } from "../../../lib/client-api";
+import { downloadCertificate, type CertificateDownloadFormat } from "../certificate-download";
 import { cn } from "@atlas/design-system";
 import {
   type CertificateDto,
@@ -27,6 +29,19 @@ export function CertificateCard({
   index = 0,
 }: CertificateCardProps) {
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState<CertificateDownloadFormat | null>(null);
+
+  async function download(format: CertificateDownloadFormat) {
+    if (downloading) return;
+    setDownloading(format);
+    try {
+      await downloadCertificate(certificate.id, format);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The certificate didn't download.");
+    } finally {
+      setDownloading(null);
+    }
+  }
   const resolvedVerifyUrl = verifyUrl ?? certificate.verificationUrl;
   const Icon = certificateIcon(certificate.templateId || certificate.credentialId || String(index));
   const status = statusMeta(certificate.status);
@@ -143,6 +158,37 @@ export function CertificateCard({
             Share
           </button>
         ) : null}
+      </div>
+
+      {/* QA S1.12 (review 2 C10): the certificate itself, to keep or post. */}
+      <div className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ["pdf", Download, "Download PDF"],
+            ["image", FileImage, "Download image"],
+          ] as const
+        ).map(([format, FormatIcon, label]) => (
+          <button
+            key={format}
+            type="button"
+            disabled={isRevoked || downloading !== null}
+            aria-busy={downloading === format}
+            onClick={() => {
+              void download(format);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+          >
+            {downloading === format ? (
+              <Loader2
+                className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <FormatIcon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            )}
+            {label}
+          </button>
+        ))}
       </div>
     </article>
   );

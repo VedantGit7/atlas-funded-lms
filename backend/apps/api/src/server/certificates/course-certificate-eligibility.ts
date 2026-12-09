@@ -143,12 +143,17 @@ export function selectAttemptScore(
   return sorted[sorted.length - 1] ?? null;
 }
 
+/**
+ * Whether enough of the course is done for its certificate. With no
+ * percentage set the whole course is needed (owner, 9 Dec): before, an empty
+ * Studio field let the certificate go out with the first completed lesson,
+ * since issuing is checked on every `lesson.completed`.
+ */
 export function meetsCompletionCriteria(
   completionPercent: number,
   criteriaPercent: number | null,
 ): boolean {
-  if (criteriaPercent == null) return true;
-  return completionPercent >= criteriaPercent;
+  return completionPercent >= (criteriaPercent ?? 100);
 }
 
 export function meetsTestPassingMarks(scorePercent: number | null, passingMarks: number): boolean {

@@ -1,6 +1,7 @@
 import { AdminPageGate } from "../../../../components/patterns/AdminPageGate";
 import { EmailChannelPanel } from "../../../../features/admin/channel-settings/EmailChannelPanel";
 import { ServerApiError, serverApi } from "../../../../lib/server-api";
+import { isMarketingEmailEnabled } from "../../../../lib/server/marketing-email";
 
 type Response = { data: { fromName: string; fromEmail: string; replyToEmail: string | null } };
 
@@ -16,6 +17,7 @@ export default async function TransactionalEmailPageRoute() {
           endpoint="/api/v1/tenant-settings/transactional-email"
           idempotencyPrefix="transactional-email-update"
           initial={response.data}
+          marketingEmailEnabled={isMarketingEmailEnabled()}
           showTestEmail
         />
       </AdminPageGate>

@@ -53,29 +53,43 @@ async function resolveDiscussionSpaceId(tx: TenantTx): Promise<string> {
     return first.id;
   }
 
+  // Unlisted: it only holds lessons' comment threads, which learners reach
+  // from the lesson, so it never shows as an empty space (S1.13).
   const created = await communityRepository.insertSpace(tx, {
     slug: "lesson-discussions",
     name: "Lesson discussions",
-    visibility: "TENANT",
+    visibility: "UNLISTED",
   });
 
   return created.id;
 }
 
+/** The lesson's comment thread, if anyone has commented yet. */
+async function existingDiscussionPostId(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  lesson: { contentJson: Record<string, unknown> | null },
+): Promise<string | null> {
+  const metadata = parseContentMetadata(lesson.contentJson);
+  if (!metadata.discussionPostId) return null;
+  const post = await communityRepository.findPostById(tx, metadata.discussionPostId);
+  return post && post.tenant_id === ctx.tenantId ? metadata.discussionPostId : null;
+}
+
+/**
+ * The lesson's comment thread, made on the first comment. It used to be made
+ * the first time anyone opened the lesson, as a "Discussion: Lesson X" post
+ * by that learner, so the community filled with one per lesson (QA R2 H25).
+ * The community never lists these threads (community.repository).
+ */
 async function ensureDiscussionPostId(
   tx: TenantTx,
   ctx: ServiceCtx,
   lessonId: string,
 ): Promise<string> {
   const lesson = await requireLearnerLesson(tx, ctx, lessonId);
-  const metadata = parseContentMetadata(lesson.contentJson);
-
-  if (metadata.discussionPostId) {
-    const post = await communityRepository.findPostById(tx, metadata.discussionPostId);
-    if (post && post.tenant_id === ctx.tenantId) {
-      return metadata.discussionPostId;
-    }
-  }
+  const existing = await existingDiscussionPostId(tx, ctx, lesson);
+  if (existing) return existing;
 
   const spaceId = await resolveDiscussionSpaceId(tx);
   const post = await communityRepository.insertPost(tx, {
@@ -115,7 +129,9 @@ export async function listLessonComments(tx: TenantTx, ctx: ServiceCtx, lessonId
     });
   }
 
-  const postId = await ensureDiscussionPostId(tx, ctx, lessonId);
+  // Reading never creates the thread: no comments yet is an empty list.
+  const postId = await existingDiscussionPostId(tx, ctx, lesson);
+  if (!postId) return { data: { items: [] } };
   return listCommentsForPost(tx, ctx, postId);
 }
 

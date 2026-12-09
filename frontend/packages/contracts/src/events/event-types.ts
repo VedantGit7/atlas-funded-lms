@@ -13,6 +13,7 @@ export const APPROVED_EVENT_TYPES = new Set<string>([
   "course.submitted_for_review",
   "course.published",
   "course.unpublished",
+  "course.updated",
   "course.module.scorm_processing_requested",
   "workflow.transitioned",
   "learning.enrollment.created",

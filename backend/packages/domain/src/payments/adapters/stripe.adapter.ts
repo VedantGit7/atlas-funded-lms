@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { AtlasHttpError } from "@atlas/core/http/errors";
 import type {
   CreateCheckoutInput,
   CreateCheckoutResult,
@@ -111,11 +112,17 @@ export function createStripePaymentProvider(config: StripeAdapterConfig): Paymen
       if (!config.webhookSecret) {
         throw new Error("STRIPE_WEBHOOK_SECRET is not configured for webhook verification.");
       }
-      const event = stripe.webhooks.constructEvent(
-        args.rawBody,
-        args.signature,
-        config.webhookSecret,
-      );
+      let event: Stripe.Event;
+      try {
+        event = stripe.webhooks.constructEvent(args.rawBody, args.signature, config.webhookSecret);
+      } catch {
+        // A forged or mangled request, not a server fault: answer 400, not 500.
+        throw new AtlasHttpError({
+          code: "VALIDATION_ERROR",
+          status: 400,
+          message: "Invalid Stripe webhook signature.",
+        });
+      }
 
       if (
         event.type === "refund.created" ||

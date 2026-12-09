@@ -18,6 +18,7 @@ import {
   type CertificateDesignDocument,
   type CertificateDesignPage,
 } from "./certificate-design-document";
+import { issuedCertificateMergeData, type IssuedCertificateFields } from "./certificate-merge-data";
 
 export class CertificatePdfUnavailableError extends Error {
   constructor(message = "PLAYWRIGHT_UNAVAILABLE") {
@@ -32,25 +33,12 @@ export type RenderCertificatePdfInput = {
   verificationUrl?: string;
 };
 
-/**
- * Merge data for an issued certificate's PDF: the design's sample values,
- * overridden by the recipient, course, credential id and verification path.
- * Shared by the PDF worker and the re-render backfill so both print the same.
- */
+/** Merge data for an issued certificate's PDF; see issuedCertificateMergeData. */
 export function certificatePdfMergeData(
   design: CertificateDesignDocument,
-  certificate: {
-    recipient_name: string | null;
-    course_title: string | null;
-    credential_id: string;
-  },
+  certificate: IssuedCertificateFields,
 ): Record<string, string> {
-  const mergeData = sampleDataFromVariables(design);
-  if (certificate.recipient_name) mergeData["recipient_name"] = certificate.recipient_name;
-  if (certificate.course_title) mergeData["course_title"] = certificate.course_title;
-  mergeData["credential_id"] = certificate.credential_id;
-  mergeData["verification_url"] = `/verify/${certificate.credential_id}`;
-  return mergeData;
+  return issuedCertificateMergeData(design, certificate);
 }
 
 /**
@@ -75,6 +63,35 @@ export async function renderCertificatePdfBuffer(
   return htmlToPdfBuffer(html, doc.page);
 }
 
+export type CertificateArtifacts = { pdf: Buffer; png: Buffer };
+
+/**
+ * The PDF and a PNG image of the same certificate, from one browser session
+ * (QA S1.12, review 2 C10: learners download both). The image is the
+ * certificate page at twice its CSS size, sharp enough to post or print.
+ */
+export async function renderCertificateArtifacts(
+  input: RenderCertificatePdfInput,
+): Promise<CertificateArtifacts> {
+  const doc = certificateDesignDocumentSchema.parse(input.designSnapshotJson);
+  const data = {
+    ...sampleDataFromVariables(doc),
+    ...(input.mergeData ?? {}),
+  };
+  const html = await designDocumentToHtmlAsync(doc, data, {
+    watermark: false,
+    ...(input.verificationUrl ? { verificationUrl: input.verificationUrl } : {}),
+  });
+  return withChromiumPage(async (page) => {
+    await page.setContent(html, { waitUntil: "networkidle" });
+    const pdf = Buffer.from(await page.pdf(certificatePdfOptions(doc.page)));
+    const png = Buffer.from(
+      await page.locator(".cert-page").first().screenshot({ type: "png", scale: "device" }),
+    );
+    return { pdf, png };
+  }, 2);
+}
+
 /**
  * page.pdf options matching the HTML page box. Elements are absolutely
  * positioned against `.cert-page`, so margins must be zero or content shifts
@@ -96,6 +113,17 @@ function certificatePdfOptions(page: CertificateDesignPage): Parameters<Page["pd
 }
 
 async function htmlToPdfBuffer(html: string, designPage: CertificateDesignPage): Promise<Buffer> {
+  return withChromiumPage(async (page) => {
+    await page.setContent(html, { waitUntil: "networkidle" });
+    return Buffer.from(await page.pdf(certificatePdfOptions(designPage)));
+  });
+}
+
+/** Runs `work` on a fresh headless Chromium page; no Chromium means PLAYWRIGHT_UNAVAILABLE. */
+async function withChromiumPage<T>(
+  work: (page: Page) => Promise<T>,
+  deviceScaleFactor = 1,
+): Promise<T> {
   try {
     const { chromium } = await import("playwright-core");
     const browser = await chromium.launch({
@@ -103,10 +131,8 @@ async function htmlToPdfBuffer(html: string, designPage: CertificateDesignPage):
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     });
     try {
-      const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: "networkidle" });
-      const pdf = await page.pdf(certificatePdfOptions(designPage));
-      return Buffer.from(pdf);
+      const page = await browser.newPage({ deviceScaleFactor });
+      return await work(page);
     } finally {
       await browser.close().catch(() => undefined);
     }

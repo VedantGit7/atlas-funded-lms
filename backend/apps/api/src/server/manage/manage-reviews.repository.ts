@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { TenantTx } from "@atlas/db";
 
 export type ManageReviewRow = {
@@ -128,46 +127,5 @@ export const manageReviewsRepository = {
       delete from course_reviews where id = ${reviewId}::uuid returning id::text
     `;
     return rows.length > 0;
-  },
-
-  async insertAdminReview(
-    tx: TenantTx,
-    args: {
-      courseId: string;
-      membershipId: string;
-      rating: number;
-      comment: string | null;
-      status: string;
-    },
-  ): Promise<{ id: string } | { conflict: "own_learner_review" }> {
-    const id = randomUUID();
-    const written = await tx.$queryRaw<Array<{ id: string }>>`
-      insert into course_reviews (
-        id, tenant_id, course_id, membership_id, rating, comment, status, added_by_academy,
-        created_at, updated_at
-      )
-      values (
-        ${id}::uuid,
-        current_setting('app.tenant_id', true)::uuid,
-        ${args.courseId}::uuid,
-        ${args.membershipId}::uuid,
-        ${args.rating},
-        ${args.comment},
-        ${args.status},
-        true,
-        now(),
-        now()
-      )
-      on conflict (tenant_id, course_id, membership_id)
-      do update set
-        rating = excluded.rating,
-        comment = excluded.comment,
-        status = excluded.status,
-        updated_at = now()
-      where course_reviews.added_by_academy
-      returning id::text
-    `;
-    const row = written[0];
-    return row ? { id: row.id } : { conflict: "own_learner_review" };
   },
 };

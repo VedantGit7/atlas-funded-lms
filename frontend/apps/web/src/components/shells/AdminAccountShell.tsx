@@ -6,6 +6,7 @@ import { loadAdminNavigationProjection } from "../../lib/server/admin-navigation
 import { buildTenantUnavailableUrl } from "../../lib/tenant-unavailable-redirect";
 import { redirectUnauthenticatedToLogin } from "../../lib/server/shell-auth-redirect";
 import { ServerApiError, serverApi } from "../../lib/server-api";
+import { isMarketingEmailEnabled } from "../../lib/server/marketing-email";
 import { TenantAdminShellClient } from "./TenantAdminShellClient";
 
 type AdminAccountShellProps = {
@@ -39,21 +40,28 @@ export async function AdminAccountShell({ children }: AdminAccountShellProps) {
       data: {
         membership: { id: string; roleKeys?: string[] };
         profile: { displayName: string | null; avatarUrl: string | null } | null;
-        identity: { mfaEnabled: boolean };
+        identity: {
+          mfaEnabled: boolean;
+          email?: string | null;
+          emailNormalized?: string | null;
+        };
       };
     }>("/api/v1/me");
 
     const actorHasOwnerRank = (me.data.membership.roleKeys ?? []).includes("owner");
+    const viewerEmail = me.data.identity.emailNormalized ?? me.data.identity.email ?? null;
 
     let navigation;
     try {
       navigation = await loadAdminNavigationProjection(me.data.identity.mfaEnabled, {
         actorHasOwnerRank,
+        viewerEmail,
       });
     } catch {
       navigation = await loadAdminNavigationProjection(me.data.identity.mfaEnabled, {
         skipAuthenticatedProbes: true,
         actorHasOwnerRank,
+        viewerEmail,
       });
     }
 
@@ -69,6 +77,7 @@ export async function AdminAccountShell({ children }: AdminAccountShellProps) {
         navigationItems={navigation.items}
         pendingReviewCount={navigation.pendingReviewCount}
         mfaEnabled={navigation.mfaEnabled}
+        marketingEmailEnabled={isMarketingEmailEnabled()}
       >
         {children}
       </TenantAdminShellClient>

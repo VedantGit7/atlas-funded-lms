@@ -46,7 +46,7 @@ export function ReviewDetailPanel({ item }: ReviewDetailPanelProps) {
   }
 
   const typeConfig = TARGET_TYPE_CONFIG[item.target.type];
-  const submitterName = submitterLabel(item.submittedByMembershipId);
+  const submitterName = submitterLabel(item.submittedByName);
 
   return (
     <section aria-label="Review detail">

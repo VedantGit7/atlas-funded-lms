@@ -17,6 +17,8 @@ export type LessonTypeOption = {
   label: string;
   icon: LucideIcon;
   accentToken: string;
+  /** Kept for naming existing lessons, but not offered when adding one. */
+  hiddenWhenAdding?: true;
 };
 
 export const LESSON_TYPE_OPTIONS: LessonTypeOption[] = [
@@ -26,7 +28,15 @@ export const LESSON_TYPE_OPTIONS: LessonTypeOption[] = [
   { id: "slides", label: "Slides", icon: Presentation, accentToken: "--admin-lesson-slides" },
   { id: "live", label: "Live", icon: MonitorPlay, accentToken: "--admin-lesson-live" },
   { id: "article", label: "Article", icon: BookOpen, accentToken: "--admin-lesson-article" },
-  { id: "scorm", label: "Scorm/Tincan", icon: Package, accentToken: "--admin-lesson-scorm" },
+  // Switched off (owner decision D10, S1.11): no editor, and learners only get
+  // the zip. SCORM sections work; add one of those instead.
+  {
+    id: "scorm",
+    label: "Scorm/Tincan",
+    icon: Package,
+    accentToken: "--admin-lesson-scorm",
+    hiddenWhenAdding: true,
+  },
   {
     id: "section_quiz",
     label: "Section Quiz",
@@ -40,5 +50,10 @@ export const LESSON_TYPE_OPTIONS: LessonTypeOption[] = [
     accentToken: "--admin-lesson-assignment",
   },
 ];
+
+/** The lesson types an author can pick when adding a lesson. */
+export const ADDABLE_LESSON_TYPE_OPTIONS = LESSON_TYPE_OPTIONS.filter(
+  (option) => !option.hiddenWhenAdding,
+);
 
 export const LESSON_TITLE_MAX_LENGTH = 60;

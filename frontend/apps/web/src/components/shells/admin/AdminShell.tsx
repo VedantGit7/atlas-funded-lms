@@ -80,6 +80,8 @@ type AdminShellProps = {
   navigationItems: AdminNavItem[];
   pendingReviewCount: number | null;
   mfaEnabled: boolean;
+  /** MARKETING_EMAIL_ENABLED, for the header search's settings pages (D12). */
+  marketingEmailEnabled: boolean;
   children: ReactNode;
 };
 
@@ -344,6 +346,7 @@ export function AdminShell({
   navigationItems,
   pendingReviewCount,
   mfaEnabled,
+  marketingEmailEnabled,
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
@@ -482,7 +485,10 @@ export function AdminShell({
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <AdminHeaderSearch navigationItems={navigationItems} />
+          <AdminHeaderSearch
+            navigationItems={navigationItems}
+            marketingEmailEnabled={marketingEmailEnabled}
+          />
 
           <div className="ml-auto flex items-center gap-4">
             <Link

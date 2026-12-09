@@ -10,9 +10,13 @@ import { isCertificateFeatureEnabled } from "./certificate-feature-flags";
 import {
   CertificatePdfUnavailableError,
   certificatePdfMergeData,
-  renderCertificatePdfBuffer,
+  renderCertificateArtifacts,
+  type CertificateArtifacts,
 } from "./certificate-pdf.service";
-import { storeCertificatePdfArtifact } from "./certificate-pdf-store";
+import {
+  storeCertificateImageArtifact,
+  storeCertificatePdfArtifact,
+} from "./certificate-pdf-store";
 import { certificateDesignDocumentSchema } from "./certificate-design-document";
 import type { CertificateDesignDocument } from "./certificate-design-document";
 
@@ -70,7 +74,7 @@ async function prepareCertificatePdfRender(
 }
 
 /**
- * Render PDF for an issued certificate and upload to R2.
+ * Render the PDF and PNG image of an issued certificate and upload them.
  * No-op when CERTIFICATE_PDF_WORKER is not enabled.
  * Playwright runs outside the DB transaction.
  */
@@ -100,9 +104,9 @@ export async function processCertificateIssuedPdf(args: {
     return;
   }
 
-  let pdf: Buffer;
+  let artifacts: CertificateArtifacts;
   try {
-    pdf = await renderCertificatePdfBuffer({
+    artifacts = await renderCertificateArtifacts({
       designSnapshotJson: prepared.design,
       mergeData: prepared.mergeData,
       ...(prepared.mergeData["verification_url"]
@@ -140,7 +144,12 @@ export async function processCertificateIssuedPdf(args: {
     const stored = await storeCertificatePdfArtifact({
       tenantId: args.tenantId,
       certificateId: prepared.certificateId,
-      content: pdf,
+      content: artifacts.pdf,
+    });
+    // The image sits beside the PDF; the PDF key is the one the row records.
+    await storeCertificateImageArtifact({
+      pdfObjectKey: stored.objectKey,
+      content: artifacts.png,
     });
 
     await withTenantTx(

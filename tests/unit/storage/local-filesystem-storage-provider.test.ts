@@ -55,8 +55,12 @@ describe("LocalFilesystemStorageProvider", () => {
     expect(head?.sizeBytes).toBe(3);
   });
 
-  it("returns localhost.local-storage upload marker", async () => {
-    const provider = new LocalFilesystemStorageProvider(createEnv(root));
+  it("signs uploads to the app's own upload route, bound to type, size and expiry", async () => {
+    const env = {
+      ...createEnv(root),
+      STORAGE_LOCAL_PUBLIC_ORIGIN: "http://academy.localhost:3100",
+    };
+    const provider = new LocalFilesystemStorageProvider(env);
     const upload = await provider.createSignedUploadUrl({
       bucket: "atlas-assets",
       key: "tenants/t1/test.png",
@@ -65,7 +69,40 @@ describe("LocalFilesystemStorageProvider", () => {
       expiresInSeconds: 300,
     });
 
-    expect(upload.url).toContain("localhost.local-storage/upload/");
+    const url = new URL(upload.url);
+    expect(`${url.origin}${url.pathname}`).toBe(
+      "http://academy.localhost:3100/api/v1/storage/local/upload",
+    );
+    expect(upload.requiredHeaders).toEqual({ "content-type": "image/png" });
+    const token = url.searchParams.get("token") ?? "";
+    const grant = {
+      bucket: "atlas-assets",
+      key: "tenants/t1/test.png",
+      expiresAtMs: Number(url.searchParams.get("expires")),
+      contentType: "image/png",
+      contentDisposition: null,
+      sizeBytes: Number(url.searchParams.get("size")),
+    };
+    expect(grant.sizeBytes).toBe(10);
+    expect(provider.verifyUploadToken(grant, token)).toBe(true);
+    // Anything other than what was signed is refused.
+    expect(provider.verifyUploadToken({ ...grant, contentType: "text/html" }, token)).toBe(false);
+    expect(provider.verifyUploadToken({ ...grant, sizeBytes: 11 }, token)).toBe(false);
+    expect(provider.verifyUploadToken({ ...grant, key: "tenants/t2/test.png" }, token)).toBe(false);
+    expect(provider.verifyUploadToken({ ...grant, expiresAtMs: Date.now() - 1 }, token)).toBe(
+      false,
+    );
+    // A download token for the same object never passes as an upload token.
+    const download = new URL(
+      (
+        await provider.createSignedDownloadUrl({
+          bucket: "atlas-assets",
+          key: "tenants/t1/test.png",
+          expiresInSeconds: 300,
+        })
+      ).url,
+    );
+    expect(provider.verifyUploadToken(grant, download.searchParams.get("token") ?? "")).toBe(false);
   });
 
   it("issues signed download URLs and verifies token", async () => {

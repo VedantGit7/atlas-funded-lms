@@ -2,8 +2,10 @@ import type { EntitlementView } from "@atlas/domain-config/schemas/entitlements"
 import {
   ADMIN_PRIMARY_NAV,
   filterAdminNavigation,
+  type AdminMenuLayout,
   type AdminNavItem,
 } from "../../features/admin/admin-navigation";
+import { isDeveloperEmail } from "./developer-access";
 import { projectAdminOwnerCapabilities } from "../../features/admin/admin-owner-projection";
 import type { AdminOwnerCapabilityProjection } from "../../features/admin/admin-owner-projection";
 import { ServerApiError, serverApi } from "../server-api";
@@ -18,6 +20,10 @@ export type AdminNavigationProjection = {
   pendingReviewCount: number | null;
   ownerCapabilities: AdminOwnerCapabilityProjection;
   mfaEnabled: boolean;
+  /** The academy's Settings › Admin menu choice (QA S2.3). */
+  menuLayout: AdminMenuLayout;
+  /** On the server's DEVELOPER_EMAILS list. */
+  isDeveloper: boolean;
 };
 
 function collectEnabledEntitlements(entitlements: EntitlementView[]): Set<string> {
@@ -95,9 +101,40 @@ async function loadEntitlements(): Promise<EntitlementView[]> {
   }
 }
 
+async function loadAdminMenuLayout(): Promise<AdminMenuLayout> {
+  try {
+    const response = await serverApi.get<{ data: { layout: AdminMenuLayout } }>(
+      "/api/v1/tenant-settings/admin-menu",
+    );
+    return response.data.layout === "full" ? "full" : "simple";
+  } catch (error) {
+    if (error instanceof ServerApiError && error.status === 401) {
+      throw error;
+    }
+    // Unreadable setting: the trimmed menu, which is the default.
+    return "simple";
+  }
+}
+
+async function loadViewerEmail(): Promise<string | null> {
+  try {
+    const me = await serverApi.get<{
+      data: { identity: { email?: string | null; emailNormalized?: string | null } };
+    }>("/api/v1/me");
+    return me.data.identity.emailNormalized ?? me.data.identity.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadAdminNavigationProjection(
   mfaEnabled = false,
-  options?: { skipAuthenticatedProbes?: boolean; actorHasOwnerRank?: boolean },
+  options?: {
+    skipAuthenticatedProbes?: boolean;
+    actorHasOwnerRank?: boolean;
+    /** The signed-in account's email, when the caller already has /me. */
+    viewerEmail?: string | null;
+  },
 ): Promise<AdminNavigationProjection> {
   let enabledEntitlements = new Set<string>();
   let canAccessWorkflowReview = false;
@@ -105,16 +142,21 @@ export async function loadAdminNavigationProjection(
   let canAccessModeration = false;
   let canAccessAppealsReview = false;
   let pendingReviewCount: number | null = null;
+  let menuLayout: AdminMenuLayout = "simple";
+  const isDeveloper = isDeveloperEmail(
+    options?.viewerEmail !== undefined ? options.viewerEmail : await loadViewerEmail(),
+  );
 
   if (!options?.skipAuthenticatedProbes) {
     try {
-      const [entitlements, workflowProbe, studioAccess, moderationAccess, appealsAccess] =
+      const [entitlements, workflowProbe, studioAccess, moderationAccess, appealsAccess, layout] =
         await Promise.all([
           loadEntitlements(),
           probeWorkflowReviewAccess(),
           probeStudioAccess(),
           probeModerationAccess(),
           probeAppealsReviewAccess(),
+          loadAdminMenuLayout(),
         ]);
 
       enabledEntitlements = collectEnabledEntitlements(entitlements);
@@ -123,6 +165,7 @@ export async function loadAdminNavigationProjection(
       canAccessStudio = studioAccess;
       canAccessModeration = moderationAccess;
       canAccessAppealsReview = appealsAccess;
+      menuLayout = layout;
     } catch (error) {
       if (error instanceof ServerApiError && error.status === 401) {
         throw error;
@@ -136,10 +179,18 @@ export async function loadAdminNavigationProjection(
     canAccessStudio,
     canAccessModeration,
     canAccessAppealsReview,
+    menuLayout,
+    isDeveloper,
   };
 
+  const items = filterAdminNavigation(ADMIN_PRIMARY_NAV, capabilities).map((item) =>
+    menuLayout === "simple"
+      ? { ...item, simpleMenu: true, ...(item.developer ? { inDeveloperArea: true } : {}) }
+      : item,
+  );
+
   return {
-    items: filterAdminNavigation(ADMIN_PRIMARY_NAV, capabilities),
+    items,
     enabledEntitlements,
     canAccessWorkflowReview,
     canAccessStudio,
@@ -147,6 +198,8 @@ export async function loadAdminNavigationProjection(
     canAccessAppealsReview,
     pendingReviewCount,
     mfaEnabled,
+    menuLayout,
+    isDeveloper,
     ownerCapabilities: projectAdminOwnerCapabilities({
       actorHasOwnerRank: options?.actorHasOwnerRank === true,
     }),

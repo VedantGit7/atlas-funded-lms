@@ -70,6 +70,10 @@
       "reason": "Signed download URL opened directly by the browser on the local-fs dev provider; it is a navigation target, never fetched."
     },
     {
+      "path": "/api/v1/storage/local/upload",
+      "reason": "Signed upload URL the local-fs dev provider hands out in place of an R2 presigned PUT; the browser PUTs the file to the URL it was given, never a literal path."
+    },
+    {
       "path": "/api/v1/usage/snapshot",
       "reason": "Scheduler-triggered metering snapshot, same shape as the internal report tick. Nothing in-app should trigger billing metering."
     }

@@ -51,6 +51,7 @@ type Row = {
   credential_id: string;
   recipient_name: string | null;
   course_title: string | null;
+  issued_at: Date | null;
   design: unknown;
 };
 
@@ -169,6 +170,7 @@ export async function backfillCertificatePdfs(options: {
     // Same design the worker renders: the issue-time snapshot, else the template.
     const { rows } = await client.query<Row>(
       `select id::text, tenant_id::text, r2_object_key, credential_id, recipient_name, course_title,
+              issued_at,
               coalesce(
                 design_snapshot_json,
                 (select t.template_json

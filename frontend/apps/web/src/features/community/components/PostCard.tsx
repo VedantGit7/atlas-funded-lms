@@ -59,7 +59,7 @@ export function PostCard({
   );
 
   const isOwn = post.authorMembershipId === viewer.membershipId;
-  const name = authorDisplayName(post.author, post.authorMembershipId);
+  const name = authorDisplayName(post.author);
   const badge = roleBadge(post.author?.roleKey);
   const verifyLinks = collectVerifyLinks(post.bodyJson);
 

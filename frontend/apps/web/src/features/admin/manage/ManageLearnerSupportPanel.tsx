@@ -83,8 +83,9 @@ export function ManageLearnerSupportPanel() {
     const normalized = inboxQuery.trim().toLowerCase();
     if (!normalized) return true;
     const subject = (conversation.subject ?? "").toLowerCase();
+    const learner = (conversation.learnerName ?? "").toLowerCase();
     const id = conversation.id.toLowerCase();
-    return subject.includes(normalized) || id.includes(normalized);
+    return subject.includes(normalized) || learner.includes(normalized) || id.includes(normalized);
   });
 
   async function handleSend(event: React.SyntheticEvent) {
@@ -201,6 +202,11 @@ export function ManageLearnerSupportPanel() {
                           {conversation.subject ?? `Conversation ${conversation.id.slice(0, 8)}`}
                         </span>
                         <span className="mt-0.5 flex items-center gap-2 text-xs text-[var(--admin-on-surface-variant)]">
+                          {conversation.learnerName ? (
+                            <span className="truncate font-medium text-[var(--admin-on-surface)]">
+                              {conversation.learnerName}
+                            </span>
+                          ) : null}
                           <span>{conversation.messageCount} messages</span>
                           <span className={manageStatusChipClassName("neutral")}>
                             {conversation.status}
@@ -222,6 +228,9 @@ export function ManageLearnerSupportPanel() {
             </h2>
             {selectedConversation ? (
               <p className="mt-0.5 text-xs text-[var(--admin-on-surface-variant)]">
+                {selectedConversation.learnerName
+                  ? `From ${selectedConversation.learnerName} · `
+                  : ""}
                 Updated {formatDateTime(new Date(selectedConversation.updatedAt))}
               </p>
             ) : null}
@@ -248,6 +257,7 @@ export function ManageLearnerSupportPanel() {
                     <thead>
                       <tr className={manageTableHeadClassName}>
                         <th className={manageTableThClassName}>Sent</th>
+                        <th className={manageTableThClassName}>From</th>
                         <th className={manageTableThClassName}>Message</th>
                       </tr>
                     </thead>
@@ -260,7 +270,12 @@ export function ManageLearnerSupportPanel() {
                           <td className={`${manageTableTdClassName} whitespace-nowrap align-top`}>
                             {formatDateTime(new Date(message.sentAt))}
                           </td>
-                          <td className={`${manageTableTdClassName} align-top`}>{message.body}</td>
+                          <td className={`${manageTableTdClassName} whitespace-nowrap align-top`}>
+                            {message.senderName ?? "Member"}
+                          </td>
+                          <td className={`${manageTableTdClassName} whitespace-pre-wrap align-top`}>
+                            {message.body}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

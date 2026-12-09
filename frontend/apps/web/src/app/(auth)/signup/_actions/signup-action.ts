@@ -6,6 +6,7 @@ import { PublicSignupRequestSchema } from "@atlas/contracts/domain-identity/sche
 import { GENERIC_SIGNUP_ERROR_MESSAGE } from "../../../../lib/auth-messages";
 import { readFormString } from "../../../../lib/server/form";
 import { serverPublicApi, ServerPublicApiError } from "../../../../lib/server/public-auth-fetch";
+import { rememberSignupReturn } from "../../../../lib/server/signup-return";
 
 export type SignupActionState = {
   ok: boolean;
@@ -38,7 +39,7 @@ export async function signupAction(
       ok: false,
       message: termsMissing
         ? "Tick the box to agree to the Terms and Privacy Policy."
-        : "Check your details and try again.",
+        : (parsed.error.issues[0]?.message ?? "Check your details and try again."),
       requestId,
     };
   }
@@ -56,6 +57,8 @@ export async function signupAction(
     });
 
     if (body.data.status === "EMAIL_VERIFICATION_REQUIRED") {
+      // The emailed link finishes the sign-up; it then opens this page.
+      await rememberSignupReturn(readFormString(formData.get("next")).trim() || null);
       return {
         ok: true,
         message: "Check your email for the link to finish creating your account.",

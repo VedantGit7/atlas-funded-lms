@@ -3,7 +3,7 @@ import { LESSON_TYPE_OPTIONS } from "../lesson-type-options";
 
 export type InlineLessonEditorType = Extract<
   StudioLessonTypeCreate,
-  "video" | "audio" | "pdf" | "slides" | "live" | "article" | "section_quiz"
+  "video" | "audio" | "pdf" | "slides" | "live" | "article" | "section_quiz" | "assignment"
 >;
 
 export const INLINE_LESSON_EDITOR_TYPES = new Set<InlineLessonEditorType>([
@@ -14,6 +14,7 @@ export const INLINE_LESSON_EDITOR_TYPES = new Set<InlineLessonEditorType>([
   "live",
   "article",
   "section_quiz",
+  "assignment",
 ]);
 
 export function isInlineLessonEditorType(
@@ -36,50 +37,43 @@ export function resolveLessonAccentToken(lessonType: string | null | undefined):
   return match?.accentToken ?? "--admin-primary";
 }
 
+/** Lesson types whose content is one uploaded file (video lessons use a link instead). */
+export type InlineLessonFileType = Extract<InlineLessonEditorType, "audio" | "pdf" | "slides">;
+
+export function isInlineLessonFileType(
+  lessonType: InlineLessonEditorType | "unsupported",
+): lessonType is InlineLessonFileType {
+  return lessonType === "audio" || lessonType === "pdf" || lessonType === "slides";
+}
+
 type UploadWorkspaceMeta = {
   panelTitle: string;
-  accept?: string;
-  showCloudStorage: boolean;
-  showEmbedVideo: boolean;
+  accept: string;
+  /** The files that fit, as the drop zone says it. */
+  formats: string;
 };
 
-export function uploadWorkspaceMeta(
-  lessonType: InlineLessonEditorType,
-): UploadWorkspaceMeta | null {
-  if (lessonType === "video") {
-    return {
-      panelTitle: "Upload Video lesson",
-      accept: "video/*",
-      showCloudStorage: true,
-      showEmbedVideo: true,
-    };
-  }
+export function uploadWorkspaceMeta(lessonType: InlineLessonFileType): UploadWorkspaceMeta {
   if (lessonType === "audio") {
     return {
-      panelTitle: "Upload Audio lesson",
-      accept: "audio/*",
-      showCloudStorage: true,
-      showEmbedVideo: false,
+      panelTitle: "Audio file",
+      accept: "audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac",
+      formats: "MP3, M4A, WAV, OGG, AAC or FLAC",
     };
   }
   if (lessonType === "pdf") {
     return {
-      panelTitle: "Upload PDF lesson",
+      panelTitle: "PDF file",
       accept: "application/pdf,.pdf",
-      showCloudStorage: true,
-      showEmbedVideo: false,
+      formats: "PDF",
     };
   }
-  if (lessonType === "slides") {
-    return {
-      panelTitle: "Upload Slide lesson",
-      accept:
-        ".ppt,.pptx,.pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      showCloudStorage: true,
-      showEmbedVideo: true,
-    };
-  }
-  return null;
+  return {
+    panelTitle: "Slides file",
+    accept:
+      ".ppt,.pptx,.pdf,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    formats: "PowerPoint (.ppt or .pptx) or PDF. A PDF opens in the lesson; PowerPoint downloads.",
+  };
 }
 
 export function normalizeLessonTypeForEditor(

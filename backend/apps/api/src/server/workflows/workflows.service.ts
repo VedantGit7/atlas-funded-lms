@@ -173,6 +173,7 @@ function mapQueueItem(row: {
   targetTitle: string;
   targetStatus: string;
   targetOwnerMembershipId: string | null;
+  submitterName?: string | null;
 }) {
   return {
     id: row.id,
@@ -187,6 +188,7 @@ function mapQueueItem(row: {
     fromState: row.fromState,
     toState: row.toState,
     submittedByMembershipId: row.actorMembershipId,
+    submittedByName: row.submitterName ?? null,
     submittedAt: row.occurredAt.toISOString(),
     comment: row.reason,
     availableActions: ["approve", "reject", "return"] as Array<"approve" | "reject" | "return">,

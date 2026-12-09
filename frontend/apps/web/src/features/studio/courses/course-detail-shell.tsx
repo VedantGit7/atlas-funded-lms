@@ -7,7 +7,7 @@ import { Copy, LayoutTemplate, MoreHorizontal, Plus } from "lucide-react";
 import { DropdownMenu, type DropdownMenuItem } from "@atlas/design-system";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
-import { ClientApiError, clientApi } from "../../../lib/client-api";
+import { ClientApiError, clientApi, toast } from "../../../lib/client-api";
 import type { studioCourseDetailSchema } from "@atlas/contracts/courses/course-authoring-schemas";
 import {
   outlineButtonClassName,
@@ -20,6 +20,11 @@ import { EnrollStudentDialog } from "./enroll-student-dialog";
 import { CourseStatusBadge } from "./course-status-badge";
 import { CourseCopyDialog, type CourseCopyMode } from "./course-copy-dialog";
 import { CreateCourseDialog } from "./create-course-dialog";
+import {
+  publishButtonLabel,
+  publishedMessage,
+  useReviewBeforePublishing,
+} from "./course-publish-settings";
 
 type CourseDetail = z.infer<typeof studioCourseDetailSchema>;
 
@@ -51,6 +56,7 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
   const [useTemplateOpen, setUseTemplateOpen] = useState(false);
   const isTemplate = currentCourse.isTemplate === true;
   const activeTab = resolveActiveCourseTab(pathname, currentCourse.id);
+  const reviewBeforePublishing = useReviewBeforePublishing();
   // Templates are never published or taken by learners (S3.9).
   const showPublish = !isTemplate && currentCourse.status === "DRAFT" && canPublish;
   const showEnroll = !isTemplate && activeTab === "dashboard";
@@ -91,7 +97,7 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
         `/api/v1/courses/${currentCourse.id}/publish`,
         {},
         "course-publish",
-        { successMessage: "Course submitted for review" },
+        { silent: true },
       );
       return response.data.status;
     },
@@ -99,6 +105,7 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
       setPublishError(null);
     },
     onSuccess: (status) => {
+      toast.success(publishedMessage(status));
       setCurrentCourse((value) => ({ ...value, status }));
       router.refresh();
     },
@@ -160,7 +167,7 @@ function CourseDetailShellInner({ course, canPublish, children }: CourseDetailSh
                 }}
                 className={primaryButtonClassName}
               >
-                {publishMutation.isPending ? "Publishing…" : "Publish"}
+                {publishButtonLabel(reviewBeforePublishing, publishMutation.isPending)}
               </button>
             ) : !showEnroll && !isTemplate ? (
               <CourseStatusBadge status={currentCourse.status} />

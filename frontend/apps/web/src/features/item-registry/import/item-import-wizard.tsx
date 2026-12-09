@@ -168,9 +168,19 @@ function ProgressBar({ progress, label }: { progress: ImportProgress; label: str
 export function ItemImportWizard({
   itemTypes,
   initialType,
+  onImported,
+  onBusyChange,
 }: {
   itemTypes: ItemTypeDto[];
   initialType: string | null;
+  /**
+   * Set where the import is for something else, such as a quiz in the course
+   * editor: called with the finished import instead of showing the bank's
+   * "imported" screen (publish, review in the bank, import another).
+   */
+  onImported?: (outcome: ImportOutcome) => void;
+  /** Told when reading, checking or importing starts and stops. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const importable = useMemo(
     () => itemTypes.filter((type) => isImportableItemType(type.key)),
@@ -200,6 +210,10 @@ export function ItemImportWizard({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const busy = step.kind === "reading" || step.kind === "checking" || step.kind === "importing";
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   // Leaving mid-import would stop it part way; the browser asks first.
   useEffect(() => {
@@ -299,6 +313,7 @@ export function ItemImportWizard({
       );
       setStep({ kind: "done", outcome });
       announceImportsChanged();
+      onImported?.(outcome);
     } catch (err) {
       // Rows already imported stay imported, and sending them again never
       // duplicates them, so Import picks up where this stopped.
@@ -335,7 +350,7 @@ export function ItemImportWizard({
         ? `Each tag can be up to ${String(ITEM_IMPORT_TAG_MAX_LENGTH)} characters.`
         : null;
 
-  if (step.kind === "done") {
+  if (step.kind === "done" && !onImported) {
     const batchId = step.outcome.batch.id;
     const summary = itemImportBatchSummary(step.outcome.batch);
     return (

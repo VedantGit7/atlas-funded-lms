@@ -2,7 +2,7 @@ import type { TenantTx } from "@atlas/db";
 import { auditWriter } from "@atlas/audit";
 import { AtlasHttpError } from "@atlas/core/http/errors";
 import { getTenantBranding } from "@atlas/domain-branding/repositories/branding.repository";
-import { getAboutSchoolData } from "@atlas/domain-branding/services/about-school.service";
+import { readRuntimeBrandingProjection } from "@atlas/domain-branding";
 import { readTenantDomains } from "@atlas/domain-branding/services/domain-admin.service";
 import { isValidGstin } from "@atlas/domain-config/schemas/learner-billing";
 import { readLearnerBillingConfig } from "@atlas/domain-config/services/learner-billing.service";
@@ -88,47 +88,65 @@ export async function buildGoLiveChecklist(tx: TenantTx): Promise<GoLiveItem[]> 
     .then((response) => response.data)
     .catch(() => null);
   const isFree = billing?.pricingModel === "free";
+  // The published branding, read once for the name and logo items.
+  let published: ReturnType<typeof readRuntimeBrandingProjection> | null = null;
+  const publishedBranding = () => (published ??= readRuntimeBrandingProjection(tx));
 
   const items = await Promise.all([
     safely(
       "academy_details",
       async () => {
-        const about = await getAboutSchoolData(tx);
-        const done = Boolean(about.schoolName?.trim() && about.browserTitle?.trim());
+        // What learners see is the *published* name (tab title, header,
+        // emails, certificates); a name saved but not published isn't live.
+        const [live, draft] = await Promise.all([publishedBranding(), getTenantBranding(tx)]);
+        const liveName = live.publicName?.trim() ?? "";
+        const draftName = draft?.public_name?.trim() ?? "";
+        const done = liveName !== "";
+        const unpublished = draftName !== "" && draftName !== liveName;
         return item({
           key: "academy_details",
           group: "academy",
-          title: "Academy name and details",
-          status: done ? "done" : "todo",
-          detail: done
-            ? `Learners see "${about.schoolName?.trim() ?? ""}".`
-            : "Add your academy's name, the title shown in browser tabs and a short description.",
-          href: "/admin/branding/about-school",
-          actionLabel: done ? "Edit details" : "Add details",
+          title: "Academy name",
+          status: done && !unpublished ? "done" : "todo",
+          detail: unpublished
+            ? `"${draftName}" is saved but not published, so learners don't see it yet. Publish your branding.`
+            : done
+              ? `Learners see "${liveName}" in the browser tab, the site header and emails.`
+              : "Add your academy's name. It's shown in the browser tab, the site header and emails.",
+          href: "/admin/branding",
+          actionLabel: unpublished ? "Publish" : done ? "Change name" : "Add name",
         });
       },
       {
         group: "academy",
-        title: "Academy name and details",
-        href: "/admin/branding/about-school",
+        title: "Academy name",
+        href: "/admin/branding",
         actionLabel: "Open",
       },
     ),
     safely(
       "logo",
       async () => {
-        const branding = await getTenantBranding(tx);
-        const done = Boolean(branding?.logo_light_ref_id || branding?.logo_dark_ref_id);
+        const [live, draft] = await Promise.all([publishedBranding(), getTenantBranding(tx)]);
+        const liveLogo = Boolean(live.logoLightRefId || live.logoDarkRefId);
+        const draftLogo = Boolean(draft?.logo_light_ref_id || draft?.logo_dark_ref_id);
+        const unpublished =
+          draftLogo &&
+          ((draft?.logo_light_ref_id ?? null) !== live.logoLightRefId ||
+            (draft?.logo_dark_ref_id ?? null) !== live.logoDarkRefId);
+        const done = liveLogo && !unpublished;
         return item({
           key: "logo",
           group: "academy",
           title: "Logo",
           status: done ? "done" : "todo",
-          detail: done
-            ? "Your logo is on your academy's pages and emails."
-            : "Upload your logo so learners see your brand instead of a placeholder.",
+          detail: unpublished
+            ? "Your new logo is saved but not published, so learners don't see it yet. Publish your branding."
+            : done
+              ? "Your logo is on your academy's pages and emails."
+              : "Upload your logo so learners see your brand instead of a placeholder.",
           href: "/admin/branding",
-          actionLabel: done ? "Change logo" : "Upload logo",
+          actionLabel: unpublished ? "Publish" : done ? "Change logo" : "Upload logo",
         });
       },
       { group: "academy", title: "Logo", href: "/admin/branding", actionLabel: "Open" },

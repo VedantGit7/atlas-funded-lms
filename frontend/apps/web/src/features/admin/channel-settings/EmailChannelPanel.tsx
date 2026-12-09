@@ -20,6 +20,7 @@ export function EmailChannelPanel({
   endpoint,
   idempotencyPrefix,
   initial,
+  marketingEmailEnabled,
   showTestEmail = false,
 }: {
   title: string;
@@ -27,6 +28,8 @@ export function EmailChannelPanel({
   endpoint: string;
   idempotencyPrefix: string;
   initial: Data;
+  /** Whether the Channels menu lists Marketing Email (MARKETING_EMAIL_ENABLED, D12). */
+  marketingEmailEnabled: boolean;
   /** Shows "Send a test email" (Transactional Email only). */
   showTestEmail?: boolean;
 }) {
@@ -85,7 +88,7 @@ export function EmailChannelPanel({
   }
 
   return (
-    <ChannelSettingsShell>
+    <ChannelSettingsShell marketingEmailEnabled={marketingEmailEnabled}>
       <header>
         <h1 className={generalSettingsPageTitleClassName}>{title}</h1>
         <p className={generalSettingsPageDescClassName}>{description}</p>

@@ -11,10 +11,11 @@ import {
   Zap,
 } from "lucide-react";
 import type { MyCourse } from "@atlas/contracts/enrollments/my-courses.schemas";
-import { CoverArt } from "../../../courses/course-card";
+import { CourseCard, CoverArt, type CourseCardData } from "../../../courses/course-card";
 import { LessonStatusTrack, lessonsDoneLabel } from "../../../lessons/lesson-track";
 import { formatDate, formatNumber } from "../../../../lib/format/academy-format";
 import {
+  MY_COURSES_PREVIEW,
   courseActionHref,
   courseActionLabel,
   homeGreeting,
@@ -26,6 +27,7 @@ import {
 } from "./dashboard-model";
 import { RadialProgress, Reveal } from "./dashboard-ui";
 import { MyCourseRow } from "./my-course-row";
+import { CollapsibleSection, ShowMoreList } from "./home-sections";
 import { LearnerPromoSliderCarousel } from "./LearnerPromoSliderCarousel";
 import { LearnerEventsCountdown } from "./LearnerEventsCountdown";
 import type { LearnerDashboardData } from "./dashboard-data.server";
@@ -33,7 +35,6 @@ import type { LearnerDashboardData } from "./dashboard-data.server";
 export type { LearnerDashboardData };
 
 const cardClass = "rounded-2xl border border-border bg-card shadow-sm";
-const sectionTitleClass = "text-lg font-bold tracking-tight text-foreground";
 const primaryButtonClass =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const quietLinkClass =
@@ -82,6 +83,13 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
         </div>
       </Reveal>
 
+      {/* Nothing to continue: what they could take next comes first. */}
+      {!continueCourse && data.exploreCourses.length > 0 ? (
+        <Reveal>
+          <ExploreCourses courses={data.exploreCourses} />
+        </Reveal>
+      ) : null}
+
       <Reveal>
         <LearnerPromoSliderCarousel />
       </Reveal>
@@ -92,39 +100,50 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
 
       {otherCourses.length > 0 ? (
         <Reveal>
-          <section aria-labelledby="my-courses-heading">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 id="my-courses-heading" className={sectionTitleClass}>
-                Your courses
-              </h2>
-              <Link href="/courses" className={quietLinkClass}>
-                Browse courses
+          <CollapsibleSection
+            id="my-courses"
+            title="Your courses"
+            closedSummary={countLabel(otherCourses.length, "more course", "more courses")}
+            action={
+              <Link href="/progress" className={quietLinkClass}>
+                Progress
               </Link>
-            </div>
-            <ul className={`${cardClass} divide-y divide-border`}>
-              {otherCourses.slice(0, 6).map((course) => (
+            }
+          >
+            <ShowMoreList
+              items={otherCourses.map((course) => (
                 <MyCourseRow key={course.courseId} course={course} />
               ))}
-            </ul>
-            {otherCourses.length > 6 ? (
-              <p className="mt-3">
-                <Link href="/progress" className={quietLinkClass}>
-                  See all {(data.courses ?? []).length} courses in Progress
-                </Link>
-              </p>
-            ) : null}
-          </section>
+              initialCount={MY_COURSES_PREVIEW}
+              noun="courses"
+              listClassName={`${cardClass} divide-y divide-border`}
+            />
+          </CollapsibleSection>
+        </Reveal>
+      ) : null}
+
+      {/* Already learning: suggestions come after their own courses. */}
+      {continueCourse && data.exploreCourses.length > 0 ? (
+        <Reveal>
+          <ExploreCourses courses={data.exploreCourses} />
         </Reveal>
       ) : null}
 
       {data.paths.length > 0 || data.certificates.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {data.paths.length > 0 ? (
             <Reveal>
-              <section className={`${cardClass} h-full p-5`} aria-labelledby="paths-heading">
-                <h2 id="paths-heading" className={`${sectionTitleClass} mb-3`}>
-                  Learning paths
-                </h2>
+              <CollapsibleSection
+                id="paths"
+                variant="card"
+                title="Learning paths"
+                closedSummary={countLabel(data.paths.length, "path", "paths")}
+                action={
+                  <Link href="/roadmap" className={quietLinkClass}>
+                    See all
+                  </Link>
+                }
+              >
                 <ul className="space-y-2">
                   {data.paths.map((path) => (
                     <li key={path.id}>
@@ -142,20 +161,26 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </CollapsibleSection>
             </Reveal>
           ) : null}
           {data.certificates.length > 0 ? (
             <Reveal>
-              <section className={`${cardClass} h-full p-5`} aria-labelledby="certificates-heading">
-                <div className="mb-3 flex items-baseline justify-between gap-3">
-                  <h2 id="certificates-heading" className={sectionTitleClass}>
-                    Certificates
-                  </h2>
+              <CollapsibleSection
+                id="certificates"
+                variant="card"
+                title="Certificates"
+                closedSummary={countLabel(
+                  data.certificates.length,
+                  "recent certificate",
+                  "recent certificates",
+                )}
+                action={
                   <Link href="/certificates" className={quietLinkClass}>
                     See all
                   </Link>
-                </div>
+                }
+              >
                 <ul className="space-y-2">
                   {data.certificates.map((cert) => (
                     <li key={cert.id}>
@@ -183,7 +208,7 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </CollapsibleSection>
             </Reveal>
           ) : null}
         </div>
@@ -191,25 +216,22 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
 
       {data.mastery.length > 0 ? (
         <Reveal>
-          <section className={`${cardClass} p-6`} aria-labelledby="skills-heading">
-            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <h2 id="skills-heading" className={sectionTitleClass}>
-                  Your skills
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {data.readinessNote ?? "From your lessons, quizzes and diagnostics."}
-                </p>
-              </div>
-              {data.readiness ? (
+          <CollapsibleSection
+            id="skills"
+            variant="card"
+            title="Your skills"
+            description={data.readinessNote ?? "From your lessons, quizzes and diagnostics."}
+            action={
+              data.readiness ? (
                 <p className="text-sm text-muted-foreground">
                   Overall{" "}
                   <span className="font-bold text-foreground">{data.readiness.scorePercent}%</span>{" "}
                   · {data.readiness.label}
                 </p>
-              ) : null}
-            </div>
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              ) : null
+            }
+          >
+            <ul className="grid grid-cols-2 gap-4 pt-2 sm:grid-cols-3">
               {data.mastery.map((skill) => {
                 const color = scoreColor(skill.score);
                 return (
@@ -230,10 +252,46 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
                 );
               })}
             </ul>
-          </section>
+          </CollapsibleSection>
         </Reveal>
       ) : null}
     </div>
+  );
+}
+
+function countLabel(count: number, one: string, many: string): string {
+  return `${String(count)} ${count === 1 ? one : many}`;
+}
+
+/**
+ * Courses the learner hasn't joined (owner, 9 Dec), with the catalogue's own
+ * cards. Each opens the course page, where they see the outline and price and
+ * enrol, so paid courses and plans go through one place.
+ */
+function ExploreCourses({ courses }: { courses: CourseCardData[] }) {
+  return (
+    <CollapsibleSection
+      id="explore-courses"
+      title="Explore more courses"
+      description="Courses you haven't joined yet."
+      closedSummary={countLabel(courses.length, "course to look at", "courses to look at")}
+      action={
+        <Link href="/courses" className={quietLinkClass}>
+          {/* Short on phones so the section title keeps its room. */}
+          <span className="sm:hidden">See all</span>
+          <span className="hidden sm:inline">See all courses</span>
+        </Link>
+      }
+    >
+      {/* Phones get the first three; a full stack of six is a long scroll. */}
+      <ul className="grid grid-cols-1 gap-4 max-sm:[&>li:nth-child(n+4)]:hidden sm:grid-cols-2 lg:grid-cols-3">
+        {courses.map((course) => (
+          <li key={course.id} className="grid">
+            <CourseCard course={course} viewLabel="View course" />
+          </li>
+        ))}
+      </ul>
+    </CollapsibleSection>
   );
 }
 

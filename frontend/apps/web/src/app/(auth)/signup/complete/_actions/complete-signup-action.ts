@@ -6,6 +6,7 @@ import { withSignupCompleteMarker } from "../../../../../features/marketing/snip
 import { resolvePostAuthRedirect } from "../../../../../lib/auth/safe-redirect";
 import { readFormString } from "../../../../../lib/server/form";
 import { ServerPublicApiError, serverPublicApi } from "../../../../../lib/server/public-auth-fetch";
+import { takeSignupReturn } from "../../../../../lib/server/signup-return";
 
 export type CompleteSignupActionState = {
   ok: boolean;
@@ -59,7 +60,16 @@ export async function completeSignupAction(
     return { ok: false, message: COMPLETE_FAILED_MESSAGE, requestId };
   }
 
-  const target = resolvePostAuthRedirect(null, body.data.redirectTo, "/") ?? "/";
+  // Back to the page they signed up from, such as the course they chose
+  // (QA review 1 M4); an invitation still opens the invitation.
+  const remembered = await takeSignupReturn();
+  const apiRedirect = body.data.redirectTo ?? null;
+  const target =
+    resolvePostAuthRedirect(
+      apiRedirect?.startsWith("/invite/") ? null : remembered,
+      apiRedirect,
+      "/",
+    ) ?? "/";
   // A finished sign-up: tag the destination so the academy's signup-tracking
   // snippet fires there, not on this page. An invitation opens untagged.
   const destination = target.startsWith("/invite/") ? target : withSignupCompleteMarker(target);

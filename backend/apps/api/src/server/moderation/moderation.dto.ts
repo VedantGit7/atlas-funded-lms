@@ -173,6 +173,7 @@ export const moderationCaseViewSchema = z.object({
       targetType: z.enum(MODERATION_TARGET_TYPES),
       targetId: z.uuid(),
       authorMembershipId: z.uuid(),
+      authorName: z.string().nullable(),
       previewText: z.string(),
       title: z.string().nullable(),
       deleted: z.boolean(),

@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Circle, MinusCircle, Rocket } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Circle, MinusCircle, Rocket } from "lucide-react";
 import {
   GO_LIVE_GROUPS,
   type GoLiveChecklistResponse,
@@ -11,6 +11,26 @@ import {
 import { ClientApiError, clientApi } from "../../../lib/client-api";
 
 type Checklist = GoLiveChecklistResponse["data"];
+
+/** Open or closed, remembered on this browser. */
+const OPEN_STORAGE_KEY = "atlas.admin.go-live-checklist.open";
+
+function readStoredOpen(): boolean | null {
+  try {
+    const stored = window.localStorage.getItem(OPEN_STORAGE_KEY);
+    return stored === "1" ? true : stored === "0" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeOpen(open: boolean): void {
+  try {
+    window.localStorage.setItem(OPEN_STORAGE_KEY, open ? "1" : "0");
+  } catch {
+    // Private mode or storage full: the choice just isn't remembered.
+  }
+}
 
 function StatusIcon({ status }: { status: GoLiveItem["status"] }) {
   if (status === "done") {
@@ -108,10 +128,13 @@ function ItemRow({
  * "Get ready to launch" on the admin dashboard (QA review 1 6.1; review 2
  * 4.4; S3.8): every setting an academy needs before learners arrive, read
  * live, each linking to where it's set. Items that don't apply can be
- * skipped. Once everything is done it folds into one line.
+ * skipped. It opens and closes like a drawer from its header; closed, it
+ * keeps the progress and names the next step. The choice is remembered on
+ * this browser; until then it starts open while steps are left.
  */
 export function GoLiveChecklist({ initial }: { initial: Checklist }) {
   const headingId = useId();
+  const panelId = useId();
   const [checklist, setChecklist] = useState<Checklist>(initial);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +142,20 @@ export function GoLiveChecklist({ initial }: { initial: Checklist }) {
   const [open, setOpen] = useState(!ready);
   const percent =
     checklist.total === 0 ? 100 : Math.round((checklist.completed / checklist.total) * 100);
+  const nextStep = checklist.items.find((entry) => entry.status === "todo") ?? null;
+
+  // The server render can't see the stored choice; apply it once mounted.
+  useEffect(() => {
+    const stored = readStoredOpen();
+    if (stored !== null) setOpen(stored);
+  }, []);
+
+  function toggle() {
+    setOpen((current) => {
+      storeOpen(!current);
+      return !current;
+    });
+  }
 
   async function setSkipped(key: GoLiveItem["key"], skipped: boolean) {
     setBusyKey(key);
@@ -142,40 +179,47 @@ export function GoLiveChecklist({ initial }: { initial: Checklist }) {
       aria-labelledby={headingId}
       className="overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-lg"
     >
-      <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between md:px-6">
-        <div className="flex items-start gap-3">
+      <h2 className="m-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={toggle}
+          className="group flex w-full items-start gap-3 px-5 pt-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-primary)]/40 md:px-6"
+        >
           <span
             aria-hidden="true"
             className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--admin-primary)_14%,var(--admin-surface))] text-[var(--admin-primary)]"
           >
             <Rocket className="h-5 w-5" />
           </span>
-          <div>
-            <h2 id={headingId} className="text-lg font-bold text-[var(--admin-on-surface)]">
+          <span className="min-w-0 flex-1">
+            <span id={headingId} className="block text-lg font-bold text-[var(--admin-on-surface)]">
               {ready ? "Your academy is ready to launch" : "Get ready to launch"}
-            </h2>
-            <p className="text-sm text-[var(--admin-on-surface-variant)]">
+            </span>
+            <span className="block text-sm text-[var(--admin-on-surface-variant)]">
               {ready
                 ? "Everything learners need is set up."
                 : `${String(checklist.completed)} of ${String(checklist.total)} done. Finish these before learners arrive.`}
-            </p>
-          </div>
-        </div>
-        {ready ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => {
-              setOpen((current) => !current);
-            }}
-            className="self-start rounded-lg border border-[var(--admin-border)] px-3.5 py-2 text-sm font-medium text-[var(--admin-on-surface)] hover:bg-[var(--admin-surface-high)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--admin-primary)]/40 sm:self-auto"
-          >
-            {open ? "Hide checklist" : "Show checklist"}
-          </button>
-        ) : null}
-      </div>
+            </span>
+            {!open && nextStep ? (
+              <span className="mt-1 block truncate text-sm font-medium text-[var(--admin-on-surface)]">
+                Next: {nextStep.title}
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-1.5 flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-[var(--admin-on-surface-variant)] group-hover:bg-[var(--admin-surface-high)] group-hover:text-[var(--admin-on-surface)]">
+            <span className="hidden sm:inline">{open ? "Hide" : "Show"}</span>
+            <span className="sr-only sm:hidden">{open ? "Hide checklist" : "Show checklist"}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+            />
+          </span>
+        </button>
+      </h2>
 
-      <div className="px-5 pb-5 md:px-6">
+      <div className="px-5 pb-5 pt-4 md:px-6">
         <div
           className="h-2 w-full overflow-hidden rounded-full bg-[var(--admin-surface-high)]"
           role="progressbar"
@@ -200,33 +244,40 @@ export function GoLiveChecklist({ initial }: { initial: Checklist }) {
         </p>
       ) : null}
 
-      {open ? (
-        <div className="border-t border-[var(--admin-border)]">
-          {GO_LIVE_GROUPS.map((group) => {
-            const items = checklist.items.filter((entry) => entry.group === group.key);
-            if (items.length === 0) return null;
-            return (
-              <div key={group.key}>
-                <h3 className="bg-[var(--admin-surface-high)]/40 px-5 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-on-surface-variant)] md:px-6">
-                  {group.title}
-                </h3>
-                <ul className="divide-y divide-[var(--admin-border)]">
-                  {items.map((entry) => (
-                    <ItemRow
-                      key={entry.key}
-                      item={entry}
-                      busy={busyKey === entry.key}
-                      onSkip={(skipped) => {
-                        void setSkipped(entry.key, skipped);
-                      }}
-                    />
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
+      {/* Rows 0fr -> 1fr slides the list open; closed, it's inert (out of the tab order). */}
+      <div
+        id={panelId}
+        inert={!open}
+        className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="border-t border-[var(--admin-border)]">
+            {GO_LIVE_GROUPS.map((group) => {
+              const items = checklist.items.filter((entry) => entry.group === group.key);
+              if (items.length === 0) return null;
+              return (
+                <div key={group.key}>
+                  <h3 className="bg-[var(--admin-surface-high)]/40 px-5 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--admin-on-surface-variant)] md:px-6">
+                    {group.title}
+                  </h3>
+                  <ul className="divide-y divide-[var(--admin-border)]">
+                    {items.map((entry) => (
+                      <ItemRow
+                        key={entry.key}
+                        item={entry}
+                        busy={busyKey === entry.key}
+                        onSkip={(skipped) => {
+                          void setSkipped(entry.key, skipped);
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      ) : null}
+      </div>
     </section>
   );
 }

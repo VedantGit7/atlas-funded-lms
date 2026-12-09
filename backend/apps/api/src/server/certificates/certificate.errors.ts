@@ -64,6 +64,15 @@ export function certificateDownloadNotReady(): AtlasHttpError {
   });
 }
 
+/** The PNG image is made with the PDF, a moment after the certificate is issued. */
+export function certificateImageNotReady(): AtlasHttpError {
+  return new AtlasHttpError({
+    code: "VALIDATION_ERROR",
+    status: 409,
+    message: "The certificate image isn't ready yet. Try again in a minute, or download the PDF.",
+  });
+}
+
 export function certificateWorkflowNotConfigured(): AtlasHttpError {
   return new AtlasHttpError({
     code: "VALIDATION_ERROR",

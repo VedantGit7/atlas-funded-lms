@@ -9,6 +9,7 @@ import {
   type WorkflowQueueItem,
 } from "./api";
 import { ReviewDetailPanel } from "./components/review-detail-panel";
+import { ReviewBeforePublishingSetting } from "./components/review-before-publishing-setting";
 import { ReviewQueue } from "./components/review-queue";
 import { WorkflowDecisionControls } from "./components/workflow-decision-controls";
 import { WorkflowHistoryPanel } from "./components/workflow-history-panel";
@@ -120,6 +121,8 @@ export function ReviewApprovalsClient({ initialItems = [] }: ReviewApprovalsClie
           Review pending courses, assessments, and learning paths awaiting publish approval.
         </p>
       </header>
+
+      <ReviewBeforePublishingSetting />
 
       {error ? (
         <div

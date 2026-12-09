@@ -18,6 +18,8 @@ export type PendingWorkflowRow = {
   targetTitle: string;
   targetStatus: string;
   targetOwnerMembershipId: string | null;
+  /** The submitter's display name, else their email (QA review 1 M27). */
+  submitterName: string | null;
 };
 
 export type WorkflowTransitionRow = {
@@ -102,7 +104,9 @@ export async function appendWorkflowTransition(args: {
       ${args.actorMembershipId}::uuid,
       ${args.reason},
       ${args.metadata == null ? null : JSON.stringify(args.metadata)}::jsonb,
-      now()
+      -- Real time, not the transaction start: a course published straight away
+      -- gets its submit and approve steps in one transaction, in that order (S2.2).
+      clock_timestamp()
     )
   `;
 
@@ -454,6 +458,7 @@ export async function listPendingWorkflowItems(args: {
       target_title: string;
       target_status: string;
       target_owner_membership_id: string | null;
+      submitter_name: string | null;
     }>
   >`
     with latest_transitions as (
@@ -525,8 +530,12 @@ export async function listPendingWorkflowItems(args: {
       p.occurred_at,
       p.target_title,
       p.target_status,
-      p.target_owner_membership_id::text
+      p.target_owner_membership_id::text,
+      coalesce(nullif(trim(mp.display_name), ''), ap.email) as submitter_name
     from pending p
+    left join member_profiles mp on mp.membership_id = p.actor_membership_id
+    left join memberships m on m.id = p.actor_membership_id
+    left join auth_principals ap on ap.id = m.auth_principal_id
     where (${targetTypeFilter}::text is null or p.target_type = ${targetTypeFilter})
       and (${cursorOccurredAt}::timestamptz is null or p.occurred_at < ${cursorOccurredAt})
     order by p.occurred_at desc
@@ -550,6 +559,7 @@ export async function listPendingWorkflowItems(args: {
       targetTitle: row.target_title,
       targetStatus: row.target_status,
       targetOwnerMembershipId: row.target_owner_membership_id,
+      submitterName: row.submitter_name,
     })),
     hasMore,
   };

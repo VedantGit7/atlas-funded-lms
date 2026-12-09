@@ -169,13 +169,13 @@ describe("the course page's one action (m40)", () => {
 describe("course video links", () => {
   it("plays YouTube and Vimeo links from hosts the site allows", () => {
     expect(promoVideoEmbedUrl("https://www.youtube.com/watch?v=abc123def45")).toBe(
-      "https://www.youtube.com/embed/abc123def45",
+      "https://www.youtube.com/embed/abc123def45?rel=0",
     );
     expect(promoVideoEmbedUrl("https://youtu.be/abc123def45?t=10")).toBe(
-      "https://www.youtube.com/embed/abc123def45",
+      "https://www.youtube.com/embed/abc123def45?rel=0",
     );
     expect(promoVideoEmbedUrl("https://youtube.com/shorts/abc123def45")).toBe(
-      "https://www.youtube.com/embed/abc123def45",
+      "https://www.youtube.com/embed/abc123def45?rel=0",
     );
     expect(promoVideoEmbedUrl("https://vimeo.com/76979871")).toBe(
       "https://player.vimeo.com/video/76979871",

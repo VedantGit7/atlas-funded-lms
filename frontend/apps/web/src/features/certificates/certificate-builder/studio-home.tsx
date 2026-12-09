@@ -14,6 +14,7 @@ import {
   type StarterTemplate,
   getGalleryStarters,
   getHomeStarters,
+  starterDocument,
 } from "./starter-templates";
 import {
   deleteTemplateDesign,
@@ -442,7 +443,7 @@ export function CertificateStudioHome({ publicName, onOpenStudio }: CertificateS
                 }}
               >
                 <div className="cert-home__paper">
-                  <StudioDocPreview document={starter.document} />
+                  <StudioDocPreview document={starterDocument(starter, publicName)} />
                 </div>
                 <div className="cert-home__paper-label">{starter.name}</div>
               </button>
@@ -573,7 +574,7 @@ export function CertificateStudioHome({ publicName, onOpenStudio }: CertificateS
                 }}
               >
                 <div className="cert-home__paper">
-                  <StudioDocPreview document={starter.document} />
+                  <StudioDocPreview document={starterDocument(starter, publicName)} />
                 </div>
               </button>
             ))}

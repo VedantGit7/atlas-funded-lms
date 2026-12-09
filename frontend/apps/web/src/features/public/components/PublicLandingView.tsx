@@ -17,17 +17,27 @@ type PublicLandingViewProps = {
   authCta?: LandingAuthCta | null;
   /** The tenant's own logo; without one the nav shows their initials mark. */
   logoUrl?: string | null;
+  affiliateEnabled?: boolean;
+  supportEmail?: string | null;
 };
 
 export function PublicLandingView({
   landing,
   authCta = null,
   logoUrl = null,
+  affiliateEnabled = false,
+  supportEmail = null,
 }: PublicLandingViewProps) {
   return (
     <>
       <LandingVisitAttribution />
-      <TenantPublicLanding landing={landing} authCta={authCta} logoUrl={logoUrl} />
+      <TenantPublicLanding
+        landing={landing}
+        authCta={authCta}
+        logoUrl={logoUrl}
+        affiliateEnabled={affiliateEnabled}
+        supportEmail={supportEmail}
+      />
     </>
   );
 }
