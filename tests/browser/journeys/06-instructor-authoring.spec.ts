@@ -95,7 +95,8 @@ test.describe("J06 instructor authoring and independent review", () => {
       await page
         .getByRole("radiogroup", { name: "Course visibility" })
         .locator("..")
-        .getByRole("button", { name: "Publish", exact: true })
+        // With review on, the panel's button sends the course for review.
+        .getByRole("button", { name: "Submit for review", exact: true })
         .click();
       const submitted = await submission;
       expect(submitted.status()).toBe(200);
