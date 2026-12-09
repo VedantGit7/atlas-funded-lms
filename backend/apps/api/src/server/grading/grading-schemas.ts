@@ -61,6 +61,10 @@ export const gradingAnswerItemSchema = z.object({
   learnerAnswer: z.unknown().nullable(),
   possiblePoints: z.number(),
   pointsAwarded: z.number().nullable(),
+  /** The question's rubric and model answer, for the grader only (QA S1.12). */
+  guidance: z
+    .object({ rubric: z.string().nullable(), modelAnswer: z.string().nullable() })
+    .optional(),
 });
 
 export const gradingProctoringEventSchema = z.object({

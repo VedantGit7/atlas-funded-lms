@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { z } from "zod";
 import { PageGate } from "../../../components/patterns/PageGate";
 import {
@@ -8,6 +9,11 @@ import { CourseDetail } from "../../../features/courses/course-detail";
 import { CourseCouponChecker } from "../../../features/courses/CourseCouponChecker";
 import { CourseStorePricing } from "../../../features/courses/CourseStorePricing";
 import { ServerApiError, serverApi } from "../../../lib/server-api";
+import { hasSignedInViewer } from "../../../lib/server/viewer-session";
+import {
+  loadPublicCourse,
+  PublicCoursePage,
+} from "../../../features/public/components/catalog/public-catalog.server";
 import type {
   courseDetailResponseSchema,
   courseModulesResponseSchema,
@@ -21,12 +27,31 @@ type LearnerCourseOutlineResponse = z.infer<typeof learnerCourseOutlineResponseS
 
 type CourseDetailPageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tagId?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/** Visitors see the course's own name and summary in the tab and in link previews. */
+export async function generateMetadata({ params }: CourseDetailPageProps): Promise<Metadata> {
+  if (await hasSignedInViewer()) {
+    return {};
+  }
+  const { id } = await params;
+  const course = await loadPublicCourse(id).catch(() => null);
+  if (!course) {
+    return {};
+  }
+  const description = course.shortDescription?.trim() || course.description?.trim().slice(0, 160);
+  return { title: course.title, ...(description ? { description } : {}) };
+}
 
 export default async function CourseDetailPage({ params, searchParams }: CourseDetailPageProps) {
   const { id } = await params;
-  const { tagId } = await searchParams;
+  const query = await searchParams;
+  // Visitors see the public course page (QA review 1 M3, D7).
+  if (!(await hasSignedInViewer())) {
+    return <PublicCoursePage courseId={id} params={query} />;
+  }
+  const tagId = typeof query["tagId"] === "string" ? query["tagId"] : undefined;
 
   try {
     const [course, modules] = await Promise.all([

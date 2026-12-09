@@ -4,6 +4,8 @@ import { CourseCatalog } from "../../features/courses/course-catalog";
 import { LearningPathCards } from "../../features/learning-paths/components/LearningPathCards";
 import type { CourseFilterValues } from "../../features/courses/course-filters";
 import { ServerApiError, serverApi } from "../../lib/server-api";
+import { hasSignedInViewer } from "../../lib/server/viewer-session";
+import { PublicCatalogPage } from "../../features/public/components/catalog/public-catalog.server";
 import type { courseListResponseSchema } from "@atlas/contracts/courses/schemas";
 import type { learningPathListResponseSchema } from "@atlas/contracts/learning-paths/learning-path.schemas";
 
@@ -46,6 +48,10 @@ function buildInitialFilters(
 
 export default async function CoursesPage({ searchParams }: CoursesPageProps) {
   const params = await searchParams;
+  // Visitors browse the public catalogue (QA review 1 M3, D7).
+  if (!(await hasSignedInViewer())) {
+    return <PublicCatalogPage params={params} />;
+  }
   const query = new URLSearchParams();
 
   for (const key of [

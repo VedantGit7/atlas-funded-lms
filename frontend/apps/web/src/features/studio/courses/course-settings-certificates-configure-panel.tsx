@@ -522,7 +522,7 @@ export function CourseSettingsCertificatesConfigurePanel({
                   min={0}
                   max={100}
                   inputMode="numeric"
-                  placeholder="Enter completion criteria % to issue certificates"
+                  placeholder="100"
                   className={`${fieldClassName} min-w-0 flex-1 rounded-none border-0 bg-[var(--admin-surface-low)] shadow-none focus:ring-0`}
                   value={completionValue}
                   disabled={disabled}
@@ -548,7 +548,10 @@ export function CourseSettingsCertificatesConfigurePanel({
                   className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--admin-primary)]"
                   aria-hidden="true"
                 />
-                <span>Certificates will be issued on % of course completion</span>
+                <span>
+                  Certificates are issued once learners finish this much of the course. Leave it
+                  empty to require the whole course (100%).
+                </span>
               </p>
             </div>
           </section>

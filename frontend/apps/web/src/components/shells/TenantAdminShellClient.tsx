@@ -18,6 +18,8 @@ type TenantAdminShellClientProps = {
   navigationItems: AdminNavItem[];
   pendingReviewCount: number | null;
   mfaEnabled: boolean;
+  /** MARKETING_EMAIL_ENABLED, read on the server (owner decision D12). */
+  marketingEmailEnabled: boolean;
   children: ReactNode;
 };
 
@@ -28,6 +30,7 @@ export function TenantAdminShellClient({
   navigationItems,
   pendingReviewCount,
   mfaEnabled,
+  marketingEmailEnabled,
   children,
 }: TenantAdminShellClientProps) {
   return (
@@ -38,6 +41,7 @@ export function TenantAdminShellClient({
       navigationItems={navigationItems}
       pendingReviewCount={pendingReviewCount}
       mfaEnabled={mfaEnabled}
+      marketingEmailEnabled={marketingEmailEnabled}
     >
       {children}
     </AdminShell>

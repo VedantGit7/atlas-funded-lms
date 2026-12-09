@@ -7,6 +7,7 @@ import { readRuntimeBrandingProjection } from "@atlas/domain-branding";
 import {
   readTenantDefaultTimezone,
   readTenantEmailChannel,
+  readTenantSeoSettings,
 } from "../../../../../server/tenant-settings/tenant-settings.service";
 import { buildThemeCssVars, mapTenantThemeToSemanticPayload } from "@atlas/domain-branding";
 import { resolveBrandingAssetUrl } from "@atlas/storage";
@@ -44,6 +45,12 @@ const bootstrapResponseSchema = z.object({
     timeZone: z.string().nullable(),
     fxBase: z.string().nullable(),
     fxRates: z.record(z.string(), z.number()).nullable(),
+    /**
+     * Settings › SEO, for the public pages' description and keywords (QA
+     * review 1 M7). Saved before, but nothing on the site read them.
+     */
+    seoDescription: z.string().nullable(),
+    seoKeywords: z.string().nullable(),
   }),
 });
 
@@ -77,6 +84,8 @@ export const GET = createPublicRouteHandler(routeMetadata, async ({ req, request
           timeZone: null,
           fxBase: null,
           fxRates: null,
+          seoDescription: null,
+          seoKeywords: null,
         },
       }),
       { status: 200, headers: { "cache-control": "public, max-age=60" } },
@@ -93,6 +102,8 @@ export const GET = createPublicRouteHandler(routeMetadata, async ({ req, request
     timeZone,
     fxBase,
     fxRates,
+    seoDescription,
+    seoKeywords,
   } = await withTenantTx(
     {
       tenantId: tenant.tenantId,
@@ -101,15 +112,18 @@ export const GET = createPublicRouteHandler(routeMetadata, async ({ req, request
     },
     async (tx) => {
       const projection = await readRuntimeBrandingProjection(tx);
-      const [lightUrl, darkUrl, iconUrl, billingConfig, fx, support, zone] = await Promise.all([
-        resolveBrandingAssetUrl(tx, { tenantId: tenant.tenantId }, projection.logoLightRefId),
-        resolveBrandingAssetUrl(tx, { tenantId: tenant.tenantId }, projection.logoDarkRefId),
-        resolveBrandingAssetUrl(tx, { tenantId: tenant.tenantId }, projection.faviconRefId),
-        getLearnerBillingConfigRow(tx),
-        getCachedFxRates(tx),
-        readTenantEmailChannel(tx, "supportEmail"),
-        readTenantDefaultTimezone(tx),
-      ]);
+      const [lightUrl, darkUrl, iconUrl, billingConfig, fx, support, zone, seo] = await Promise.all(
+        [
+          resolveBrandingAssetUrl(tx, { tenantId: tenant.tenantId }, projection.logoLightRefId),
+          resolveBrandingAssetUrl(tx, { tenantId: tenant.tenantId }, projection.logoDarkRefId),
+          resolveBrandingAssetUrl(tx, { tenantId: tenant.tenantId }, projection.faviconRefId),
+          getLearnerBillingConfigRow(tx),
+          getCachedFxRates(tx),
+          readTenantEmailChannel(tx, "supportEmail"),
+          readTenantDefaultTimezone(tx),
+          readTenantSeoSettings(tx),
+        ],
+      );
 
       return {
         branding: projection,
@@ -129,6 +143,8 @@ export const GET = createPublicRouteHandler(routeMetadata, async ({ req, request
         timeZone: zone,
         fxBase: fx.data.base,
         fxRates: Object.keys(fx.data.rates).length > 0 ? fx.data.rates : null,
+        seoDescription: seo.metaDescription.trim() || null,
+        seoKeywords: seo.metaKeywords.trim() || null,
       };
     },
   );
@@ -158,6 +174,8 @@ export const GET = createPublicRouteHandler(routeMetadata, async ({ req, request
       timeZone,
       fxBase,
       fxRates,
+      seoDescription,
+      seoKeywords,
     },
   });
 

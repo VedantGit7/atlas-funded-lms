@@ -32,6 +32,7 @@ import {
 import {
   certificateBrandKitNotFound,
   certificateDownloadNotReady,
+  certificateImageNotReady,
   certificateIssueConflict,
   certificateNotFound,
   certificateRevokeConflict,
@@ -66,7 +67,8 @@ import type {
   CertificateTemplateRow,
   ServiceCtx,
 } from "./certificate.types";
-import { designDocumentToHtmlAsync, sampleDataFromVariables } from "./certificate-design-to-html";
+import { designDocumentToHtmlAsync } from "./certificate-design-to-html";
+import { issuedCertificateMergeData } from "./certificate-merge-data";
 
 function resolveIssuerDid(): string {
   return process.env["CERTIFICATE_ISSUER_DID"] ?? "did:web:atlas-funded-lms";
@@ -555,12 +557,8 @@ export async function planCertificateDownload(
   const parsed = certificateDesignDocumentSchema.safeParse(snapshot);
   let html: CertificateDownloadPlan["html"] = null;
   if (parsed.success) {
-    const data = sampleDataFromVariables(parsed.data);
-    if (certificate.recipient_name) data["recipient_name"] = certificate.recipient_name;
-    if (certificate.course_title) data["course_title"] = certificate.course_title;
     const verificationUrl = buildVerificationPath(certificate.credential_id);
-    data["credential_id"] = certificate.credential_id;
-    data["verification_url"] = verificationUrl;
+    const data = issuedCertificateMergeData(parsed.data, certificate, verificationUrl);
     html = { design: parsed.data, data, verificationUrl };
   }
 
@@ -577,7 +575,22 @@ export async function planCertificateDownload(
  */
 export async function materializeCertificateDownload(
   plan: CertificateDownloadPlan,
+  format: "document" | "image" = "document",
 ): Promise<CertificateDownload> {
+  if (format === "image") {
+    const { certificateImageObjectKey, loadCertificatePdfArtifact } =
+      await import("./certificate-pdf-store");
+    const imageKey = plan.r2ObjectKey ? certificateImageObjectKey(plan.r2ObjectKey) : null;
+    const image = imageKey ? await loadCertificatePdfArtifact(imageKey) : null;
+    if (!image) throw certificateImageNotReady();
+    return {
+      filename: `${plan.baseName}.png`,
+      contentType: "image/png",
+      body: image,
+      fromStorage: true,
+    };
+  }
+
   if (plan.r2ObjectKey) {
     const { loadCertificatePdfArtifact } = await import("./certificate-pdf-store");
     const pdf = await loadCertificatePdfArtifact(plan.r2ObjectKey);
@@ -1293,15 +1306,12 @@ export async function getPublicCredentialDownload(args: {
     throw certificateDownloadNotReady();
   }
 
-  const data = sampleDataFromVariables(parsed.data);
-  if (certificate.recipient_name) data["recipient_name"] = certificate.recipient_name;
-  if (certificate.course_title) data["course_title"] = certificate.course_title;
-  data["credential_id"] = certificate.credential_id;
-  data["verification_url"] = buildVerificationPath(certificate.credential_id);
+  const verificationUrl = buildVerificationPath(certificate.credential_id);
+  const data = issuedCertificateMergeData(parsed.data, certificate, verificationUrl);
 
   const html = await designDocumentToHtmlAsync(parsed.data, data, {
     watermark: false,
-    verificationUrl: data["verification_url"],
+    verificationUrl,
   });
 
   return {

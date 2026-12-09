@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { z } from "zod";
-import { ClientApiError, clientApi } from "../../../lib/client-api";
+import { ClientApiError, clientApi, toast } from "../../../lib/client-api";
 import { ConfirmDialog } from "../../../components/patterns/ConfirmDialog";
 import type {
   courseUnpublishPreviewResponseSchema,
@@ -16,6 +16,11 @@ import { inlineExpandClassName } from "./admin-form-dropdown-shared";
 import { unpublishWarning } from "./content-visibility";
 import { builderHelperClassName, statusBannerClassName } from "./course-builder-shared";
 import { CourseSettingsFormFooter } from "./course-settings-shared";
+import {
+  publishButtonLabel,
+  publishedMessage,
+  useReviewBeforePublishing,
+} from "./course-publish-settings";
 
 type CourseDetail = z.infer<typeof studioCourseDetailSchema>;
 type PublishVisibility = "live" | "unpublished";
@@ -71,15 +76,25 @@ function formatError(error: unknown): string {
   return "Failed to update course visibility.";
 }
 
-/** What publishing or unpublishing does from the course's current status. */
-export function publishNote(status: CourseDetail["status"]): string {
+/**
+ * What publishing or unpublishing does from the course's current status, and
+ * whether the academy reviews courses before they go live (D11).
+ */
+export function publishNote(
+  status: CourseDetail["status"],
+  reviewBeforePublishing = false,
+): string {
   switch (status) {
     case "DRAFT":
-      return "Publishing sends the course for review. It goes live for learners once a reviewer approves it.";
+      return reviewBeforePublishing
+        ? "Publishing sends the course for review. It goes live for learners once a reviewer approves it."
+        : "Publishing puts the course live for learners straight away.";
     case "REVIEW":
       return "This course is in review. It goes live for learners once a reviewer approves it.";
     case "PUBLISHED":
-      return "Unpublishing takes a live course back to draft. Enrolled learners keep their enrollment and progress, but see that the course is being updated until it is approved again.";
+      return reviewBeforePublishing
+        ? "Unpublishing takes a live course back to draft. Enrolled learners keep their enrollment and progress, but see that the course is being updated until it is approved again."
+        : "Unpublishing takes a live course back to draft. Enrolled learners keep their enrollment and progress, but see that the course is being updated until you publish it again.";
     default:
       return "This course is archived, so it can't be published or unpublished.";
   }
@@ -204,6 +219,7 @@ export function CourseSettingsPublishCoursePanel({
   onCourseChange,
 }: CourseSettingsPublishCoursePanelProps) {
   const router = useRouter();
+  const reviewBeforePublishing = useReviewBeforePublishing();
   const savedVisibility = useMemo(() => visibilityFromStatus(course.status), [course.status]);
   const [visibility, setVisibility] = useState<PublishVisibility>(savedVisibility);
   const [error, setError] = useState<string | null>(null);
@@ -246,7 +262,7 @@ export function CourseSettingsPublishCoursePanel({
           `/api/v1/courses/${course.id}/publish`,
           {},
           "course-publish",
-          { successMessage: "Course submitted for review" },
+          { silent: true },
         );
         return response.data.status;
       }
@@ -263,6 +279,7 @@ export function CourseSettingsPublishCoursePanel({
     },
     onSuccess: (status) => {
       setConfirmUnpublish(null);
+      if (course.status === "DRAFT" && status !== "DRAFT") toast.success(publishedMessage(status));
       if (status !== course.status) {
         onCourseChange({ ...course, status });
       }
@@ -297,9 +314,7 @@ export function CourseSettingsPublishCoursePanel({
   const saveDisabled = !isDirty || busy;
   const saveLabel =
     visibility === "live"
-      ? saveMutation.isPending
-        ? "Publishing…"
-        : "Publish"
+      ? publishButtonLabel(reviewBeforePublishing, saveMutation.isPending)
       : previewMutation.isPending
         ? "Checking…"
         : saveMutation.isPending
@@ -339,8 +354,8 @@ export function CourseSettingsPublishCoursePanel({
       />
 
       <p className={`${builderHelperClassName} mt-6 leading-relaxed`}>
-        {publishNote(course.status)} To add, change, publish or hide sections and lessons while
-        learners keep access, use the{" "}
+        {publishNote(course.status, reviewBeforePublishing)} To add, change, publish or hide
+        sections and lessons while learners keep access, use the{" "}
         <Link
           href={`/studio/courses/${courseId}/editor`}
           prefetch={false}

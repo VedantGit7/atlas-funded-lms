@@ -10,10 +10,12 @@ import {
   ClipboardList,
   Crown,
   Dumbbell,
+  Calculator,
   Gauge,
   GraduationCap,
   Home,
   LifeBuoy,
+  MessageCircleQuestionMark,
   Library,
   LogOut,
   Menu,
@@ -60,6 +62,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   "/courses": GraduationCap,
   "/roadmap": RouteIcon,
   "/practice": Dumbbell,
+  "/tools": Calculator,
   "/readiness": Gauge,
   "/progress": TrendingUp,
   "/resources": Library,
@@ -181,6 +184,19 @@ function Sidebar({
           >
             <LifeBuoy className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
             Help Center
+          </Link>
+          <Link
+            href="/support"
+            prefetch={false}
+            onClick={onNavigate}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <MessageCircleQuestionMark
+              className="h-[18px] w-[18px]"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            Contact support
           </Link>
           <button
             type="button"

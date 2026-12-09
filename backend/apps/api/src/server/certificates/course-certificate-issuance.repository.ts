@@ -1,6 +1,8 @@
 import type { TenantTx } from "@atlas/db";
 import type { AttemptScoreSnapshot } from "./course-certificate-eligibility";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type CourseCertificateContextRow = {
   courseId: string;
   status: string;
@@ -193,6 +195,31 @@ export const courseCertificateIssuanceRepository = {
       limit 1
     `;
     return rows[0] ?? null;
+  },
+
+  /**
+   * The design a course certificate is issued with: the course's own pick
+   * while it is still published, otherwise the academy's newest published
+   * design (QA S1.12). Null when the academy has none published.
+   */
+  async resolveIssueTemplateId(
+    tx: TenantTx,
+    tenantId: string,
+    preferredTemplateId: string | null,
+  ): Promise<string | null> {
+    if (preferredTemplateId && UUID_PATTERN.test(preferredTemplateId)) {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        select id::text
+        from certificate_templates
+        where tenant_id = ${tenantId}::uuid
+          and id = ${preferredTemplateId}::uuid
+          and status = 'PUBLISHED'
+          and deleted_at is null
+        limit 1
+      `;
+      if (rows[0]) return rows[0].id;
+    }
+    return this.findFirstPublishedTemplateId(tx, tenantId);
   },
 
   async findFirstPublishedTemplateId(tx: TenantTx, tenantId: string): Promise<string | null> {

@@ -135,7 +135,7 @@ export function CourseSettingsForm({
         <p
           className={`${statusBannerClassName} border-[var(--admin-warning)]/30 bg-[var(--admin-warning)]/10 text-[var(--admin-warning)]`}
         >
-          This course is locked while in review or published.
+          Settings can’t be changed while this course is in review or archived.
         </p>
       ) : null}
 

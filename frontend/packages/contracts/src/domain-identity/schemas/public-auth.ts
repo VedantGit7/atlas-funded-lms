@@ -68,10 +68,23 @@ export const NEW_PASSWORD_MIN_LENGTH = 10;
  * page the emailed link opens, once the address is proven (security review
  * 5.3, finding 1).
  */
+/** The sign-up form shows these under its fields (QA review 1 m36). */
+export const SIGNUP_EMAIL_MESSAGE = "Enter your email address, like you@example.com.";
+export const SIGNUP_NAME_MESSAGE = "Enter your full name.";
+export const SIGNUP_REFERRAL_MESSAGE = "A referral code is 4 to 32 letters or numbers.";
+
 export const PublicSignupRequestSchema = z
   .object({
-    email: z.string().trim().toLowerCase().pipe(z.email()),
-    displayName: z.string().trim().min(2).max(120),
+    email: z
+      .string({ error: SIGNUP_EMAIL_MESSAGE })
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: SIGNUP_EMAIL_MESSAGE })),
+    displayName: z
+      .string({ error: SIGNUP_NAME_MESSAGE })
+      .trim()
+      .min(2, { error: SIGNUP_NAME_MESSAGE })
+      .max(120, { error: "Keep your name under 120 characters." }),
     inviteToken: z.string().min(20).max(500).optional(),
     /**
      * The "I agree" box: 18 or older, and agreeing to the academy's Terms and
@@ -86,9 +99,9 @@ export const PublicSignupRequestSchema = z
       z
         .string()
         .trim()
-        .min(4)
-        .max(32)
-        .regex(/^[A-Za-z0-9_-]+$/)
+        .min(4, { error: SIGNUP_REFERRAL_MESSAGE })
+        .max(32, { error: SIGNUP_REFERRAL_MESSAGE })
+        .regex(/^[A-Za-z0-9_-]+$/, { error: SIGNUP_REFERRAL_MESSAGE })
         .optional(),
     ),
   })

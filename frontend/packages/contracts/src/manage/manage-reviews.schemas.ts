@@ -31,15 +31,6 @@ export const manageReviewsListResponseSchema = z.object({
   data: z.object({ items: z.array(manageReviewItemSchema) }),
 });
 
-export const createManageReviewBodySchema = z
-  .object({
-    courseId: z.uuid(),
-    rating: z.number().int().min(1).max(5),
-    comment: z.string().trim().min(1).max(2000).optional(),
-    status: z.enum(REVIEW_MODERATION_STATUSES).default("APPROVED"),
-  })
-  .strict();
-
 export const updateManageReviewBodySchema = z
   .object({
     rating: z.number().int().min(1).max(5).optional(),

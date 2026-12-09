@@ -204,6 +204,18 @@ export const attemptRunnerResponseSchema = z.object({
     passMarkPercent: z.number().optional(),
     title: z.string().optional(),
     lesson: attemptLessonLinkSchema.nullable().optional(),
+    /** "assignment" for an assignment lesson's hand-in, so the result reads as one (S1.12). */
+    assessmentType: z.string().optional(),
+    /** The marker's mark and feedback once the work is marked by hand (S1.12). */
+    marking: z
+      .object({
+        score: z.number(),
+        possiblePoints: z.number(),
+        feedback: z.string(),
+        gradedAt: z.string(),
+      })
+      .nullable()
+      .optional(),
   }),
 });
 

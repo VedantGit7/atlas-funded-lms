@@ -12,6 +12,10 @@ export function localEnv() {
     PLATFORM_DATABASE_URL: ownerUrl,
     E2E_OWNER_DATABASE_URL: ownerUrl,
     BETTER_AUTH_SECRET: secret,
+    // Encrypts payment gateway secrets saved in the local academy (32 bytes).
+    LEARNER_BILLING_ENC_KEY: Buffer.from("atlas-f16-local-billing-key-only").toString("base64"),
+    // Lets a local test sign a Razorpay webhook (Razorpay can't reach localhost).
+    RAZORPAY_WEBHOOK_SECRET: "atlas-f16-local-razorpay-webhook-only",
     E2E_SEED_PASSWORD: "Atlas-e2e-disposable-Password-1",
     E2E_TENANT_SLUG: "fundedbeyond",
     TENANT_BASE_DOMAIN: "localhost",

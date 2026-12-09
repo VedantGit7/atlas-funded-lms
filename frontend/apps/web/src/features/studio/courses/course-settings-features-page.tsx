@@ -11,8 +11,10 @@ import { CourseSettingsLeaderboardPanel } from "./course-settings-leaderboard-pa
 import { CourseSettingsGamificationPanel } from "./course-settings-gamification-panel";
 import { CourseSettingsLearnerConfigurationsPanel } from "./course-settings-learner-configurations-panel";
 import { CourseSettingsLearningPathPanel } from "./course-settings-learning-path-panel";
+import { CourseSettingsLessonCompletionPanel } from "./course-settings-lesson-completion-panel";
 import { CourseSettingsRatingsReviewsPanel } from "./course-settings-ratings-reviews-panel";
 import type { CourseSettingsCard } from "./course-settings-metadata";
+import { canEditCourseContent } from "./content-visibility";
 
 type CourseDetail = z.infer<typeof studioCourseDetailSchema>;
 
@@ -27,7 +29,9 @@ export function CourseSettingsFeaturesPage({
   section,
   onCourseChange,
 }: CourseSettingsFeaturesPageProps) {
-  const editable = course.status === "DRAFT";
+  // Draft and live courses alike: a live course's price or settings shouldn't
+  // mean taking it offline. Only review and archive lock them.
+  const editable = canEditCourseContent(course.status);
 
   return (
     <CourseSettingsFeaturesShell courseId={course.id} section={section}>
@@ -57,6 +61,12 @@ export function CourseSettingsFeaturesPage({
         />
       ) : section.id === "certificates" ? (
         <CourseSettingsCertificatesPanel
+          course={course}
+          editable={editable}
+          onSaved={onCourseChange}
+        />
+      ) : section.id === "lesson-completion" ? (
+        <CourseSettingsLessonCompletionPanel
           course={course}
           editable={editable}
           onSaved={onCourseChange}

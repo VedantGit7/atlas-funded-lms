@@ -26,10 +26,16 @@ export function AuthShell({ branding, requestId, children }: AuthShellProps) {
 
   // Fallbacks must be neutral: this shell renders every tenant's auth screens,
   // so a branded default showed tenant #1 to any academy that had not set a
-  // publicName yet.
-  const fullName = branding.publicName ?? "Your academy";
-  const brandName = fullName.replace(/\s*Academy\s*$/i, "") || fullName;
-  const hasAcademySuffix = /academy/i.test(fullName);
+  // publicName yet. The certificate issuer name comes before the neutral words
+  // (QA review 1 m43).
+  const fullName =
+    branding.publicName?.trim() ||
+    branding.issuerName?.trim() ||
+    branding.academyName?.trim() ||
+    "Your academy";
+  const nameWithoutSuffix = fullName.replace(/\s*Academy\s*$/i, "");
+  const hasAcademySuffix = nameWithoutSuffix !== "" && nameWithoutSuffix !== fullName;
+  const brandName = hasAcademySuffix ? nameWithoutSuffix : fullName;
 
   return (
     <div

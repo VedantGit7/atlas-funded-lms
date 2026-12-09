@@ -233,6 +233,9 @@ services:
       ATLAS_SERVICE_RUNTIME: managed-node
       BETTER_STACK_WORKER_HEARTBEAT_URL: ${BETTER_STACK_WORKER_HEARTBEAT_URL:?}
       CERTIFICATE_OPEN_BADGE: ${CERTIFICATE_OPEN_BADGE:-false}
+      # Issued certificates get a PDF and a PNG image (QA S1.12); only the worker
+      # image carries Chromium. Without it learners download an HTML copy.
+      CERTIFICATE_PDF_WORKER: ${CERTIFICATE_PDF_WORKER:-true}
       CRON_SECRET: ${CRON_SECRET:?}
       DATABASE_URL: ${DATABASE_URL:?}
       INTERNAL_WORKER_SECRET: ${INTERNAL_WORKER_SECRET:?}

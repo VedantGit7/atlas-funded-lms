@@ -252,7 +252,7 @@ export function ToolsSection() {
         <div className="min-w-0 flex-1">
           <div className="mb-[22px] inline-flex items-center gap-2 rounded-[40px] border border-[rgba(55,48,163,0.2)] bg-[var(--fba-ind-l)] px-3.5 py-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--fba-ind-tx)]">
-              Free Forever · No Signup
+              Free Forever · No Card Needed
             </span>
           </div>
           <h2 className="mb-[18px] text-[38px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[30px]">
@@ -260,7 +260,8 @@ export function ToolsSection() {
           </h2>
           <p className="mb-[30px] text-[15px] leading-[1.75] text-[var(--fba-tx2)]">
             The free practice suite gives you the infrastructure to practice like a professional
-            before any real evaluation money is at stake.
+            before any real evaluation money is at stake. The calculator needs no account; your
+            journal and habits save to a free account.
           </p>
           <div className="mb-9 flex flex-col gap-4">
             <FeatureBullet
@@ -277,10 +278,10 @@ export function ToolsSection() {
             />
           </div>
           <Link
-            href="/signup"
+            href="/tools"
             className="inline-flex items-center gap-2 rounded-[9px] border-[1.5px] border-[var(--fba-ind)] bg-[var(--fba-surf)] px-[26px] py-[15px] text-sm font-bold text-[var(--fba-ind-tx)] no-underline transition-colors hover:bg-[var(--fba-ind-l)]"
           >
-            Access Free Tools →
+            Open the Free Tools →
           </Link>
         </div>
       </div>

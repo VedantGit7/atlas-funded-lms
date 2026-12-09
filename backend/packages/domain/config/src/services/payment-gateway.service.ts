@@ -84,11 +84,12 @@ export async function configurePaymentGateway(
     : null;
 
   const hasSecret = secret !== null || existing.has_secret;
-  const isConfigured = input.userId.length > 0 && input.publishableKey.length > 0 && hasSecret;
+  // Razorpay and Stripe need only the key and the secret; the account name is optional.
+  const isConfigured = input.publishableKey.length > 0 && hasSecret;
 
   await updatePaymentGatewayConfig(tx, {
     id,
-    userId: input.userId,
+    userId: input.userId ? input.userId : null,
     publishableKey: input.publishableKey,
     secret,
     billingLocationId: input.billingLocationId ?? null,

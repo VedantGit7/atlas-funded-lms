@@ -37,6 +37,8 @@ export const conversationDtoSchema = z
     status: z.string(),
     messageCount: z.number().int(),
     updatedAt: z.iso.datetime(),
+    /** The learner who wrote in from the app (QA R2 H27); null for staff threads. */
+    learnerName: z.string().nullable().optional(),
   })
   .strict();
 
@@ -47,6 +49,7 @@ export const messageDtoSchema = z
     senderMembershipId: z.uuid(),
     body: z.string(),
     sentAt: z.iso.datetime(),
+    senderName: z.string().nullable().optional(),
   })
   .strict();
 

@@ -77,6 +77,11 @@ export const SETTINGS_TABS: SettingsTab[] = [
   },
 ];
 
+/** The tabs to list, without those for programs that are off (S2.1). */
+export function visibleSettingsTabs(hiddenTabs: readonly string[] = []): SettingsTab[] {
+  return SETTINGS_TABS.filter((tab) => !hiddenTabs.includes(tab.href));
+}
+
 function AccountSettingsNavLink({ href, label, icon: Icon, danger }: SettingsTab) {
   const pathname = usePathname();
   const { classes } = useAccountTheme();
@@ -116,7 +121,7 @@ function AccountSettingsNavLink({ href, label, icon: Icon, danger }: SettingsTab
 }
 
 /** Mobile: horizontal scroll pills. Desktop uses AccountSettingsSidebar. */
-export function AccountSettingsMobileNav() {
+export function AccountSettingsMobileNav({ hiddenTabs }: { hiddenTabs?: readonly string[] }) {
   const pathname = usePathname();
 
   return (
@@ -124,7 +129,7 @@ export function AccountSettingsMobileNav() {
       aria-label="Account settings sections"
       className="hide-scrollbar -mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1 md:hidden"
     >
-      {SETTINGS_TABS.map((tab) => {
+      {visibleSettingsTabs(hiddenTabs).map((tab) => {
         const active = pathname === tab.href;
         const dangerActive = tab.danger;
         return (
@@ -151,9 +156,12 @@ export function AccountSettingsMobileNav() {
 }
 
 export function AccountSettingsSidebar({
+  hiddenTabs,
   header,
   footer,
 }: {
+  /** Tabs for programs that are off, left out of the menu (S2.1). */
+  hiddenTabs?: readonly string[];
   header?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -167,7 +175,7 @@ export function AccountSettingsSidebar({
         aria-label="Account settings sections"
         className="hide-scrollbar flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-3"
       >
-        {SETTINGS_TABS.map((tab) => (
+        {visibleSettingsTabs(hiddenTabs).map((tab) => (
           <AccountSettingsNavLink key={tab.href} {...tab} />
         ))}
       </nav>

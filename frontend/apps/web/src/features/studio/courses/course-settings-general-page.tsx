@@ -10,6 +10,7 @@ import { CourseSettingsFaqsFlow } from "./course-settings-faqs-flow";
 import { CourseSettingsInstructorsFlow } from "./course-settings-instructors-flow";
 import { CourseSettingsTagsFlow } from "./course-settings-tags-flow";
 import type { CourseSettingsCard } from "./course-settings-metadata";
+import { canEditCourseContent } from "./content-visibility";
 
 type CourseDetail = z.infer<typeof studioCourseDetailSchema>;
 
@@ -24,7 +25,9 @@ export function CourseSettingsGeneralPage({
   section,
   onCourseChange,
 }: CourseSettingsGeneralPageProps) {
-  const editable = course.status === "DRAFT";
+  // Draft and live courses alike: a live course's price or settings shouldn't
+  // mean taking it offline. Only review and archive lock them.
+  const editable = canEditCourseContent(course.status);
 
   if (section.id === "tags") {
     return (

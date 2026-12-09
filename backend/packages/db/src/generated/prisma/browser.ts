@@ -1245,3 +1245,13 @@ export type ReportDeliveryEffect = Prisma.ReportDeliveryEffectModel
  * 
  */
 export type ExportFileCleanupRequest = Prisma.ExportFileCleanupRequestModel
+/**
+ * Model TradeJournalEntry
+ * A trade a learner wrote in their trade journal (free tools, migration 137).
+ */
+export type TradeJournalEntry = Prisma.TradeJournalEntryModel
+/**
+ * Model LearnerHabit
+ * A habit a learner tracks, with the days they ticked it (free tools, migration 137).
+ */
+export type LearnerHabit = Prisma.LearnerHabitModel

@@ -60,6 +60,7 @@ import {
 } from "./attempt-choices";
 import { reviewItem } from "./attempt-review";
 import { completeQuizLessonsForPass } from "../lessons/quiz-lesson-completion";
+import { gradingRepository } from "../grading/grading.repository";
 import { findQuizLessonsForMember } from "../lessons/quiz-lessons";
 
 type ServiceCtx = {
@@ -463,6 +464,22 @@ export async function startAttempt(
   };
 }
 
+/**
+ * The marker's mark and feedback for work marked by hand (QA S1.12): an
+ * assignment's whole point, and a quiz's written answers. Learners used to get
+ * only a percentage; the feedback stayed in the grading queue.
+ */
+async function loadMarking(tx: TenantTx, attemptId: string) {
+  const result = await gradingRepository.findGradedResultForAttempt(tx, attemptId);
+  if (!result) return null;
+  return {
+    score: result.score,
+    possiblePoints: result.possiblePoints,
+    feedback: result.feedback,
+    gradedAt: result.gradedAt,
+  };
+}
+
 export async function getAttempt(tx: TenantTx, ctx: ServiceCtx, attemptId: string) {
   let attempt = await attemptsRepository.findById(tx, attemptId);
   if (!attempt || attempt.tenant_id !== ctx.tenantId) {
@@ -517,6 +534,7 @@ export async function getAttempt(tx: TenantTx, ctx: ServiceCtx, attemptId: strin
     passMarkPercent: config.passMarkPercent,
     title: assessment.title,
     lesson,
+    assessmentType: assessment.assessment_type,
   };
 
   if (attempt.status === "STARTED") {
@@ -536,6 +554,7 @@ export async function getAttempt(tx: TenantTx, ctx: ServiceCtx, attemptId: strin
       scorePercent,
       passed,
       requiresManualGrading,
+      marking: attempt.status === "GRADED" ? await loadMarking(tx, attempt.id) : null,
     },
   };
 }

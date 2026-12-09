@@ -336,7 +336,11 @@ describe("unpublish course panel", () => {
 // Found on staging, 7 November 2026, while checking #268.
 describe("publish wording and course header state", () => {
   it("explains publishing for each course status", () => {
-    expect(publishNote("DRAFT")).toMatch(/^Publishing sends the course for review/);
+    // D11: academies don't review courses before they go live unless they choose to.
+    expect(publishNote("DRAFT")).toMatch(/^Publishing puts the course live/);
+    expect(publishNote("DRAFT", true)).toMatch(/^Publishing sends the course for review/);
+    expect(publishNote("PUBLISHED")).toMatch(/until you publish it again/);
+    expect(publishNote("PUBLISHED", true)).toMatch(/until it is approved again/);
     expect(publishNote("REVIEW")).toMatch(/^This course is in review/);
     expect(publishNote("PUBLISHED")).toMatch(/^Unpublishing takes a live course back to draft/);
     expect(publishNote("PUBLISHED")).toMatch(/being updated/);

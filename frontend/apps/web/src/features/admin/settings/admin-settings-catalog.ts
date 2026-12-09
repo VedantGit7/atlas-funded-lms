@@ -1,5 +1,5 @@
 import type { AdminRouteEntitlement } from "../admin-route-registry";
-import type { AdminNavigationCapabilities } from "../admin-navigation";
+import { isAdminNavItemInLayout, type AdminNavigationCapabilities } from "../admin-navigation";
 
 export type AdminSettingsIconKey =
   | "settings-2"
@@ -50,6 +50,26 @@ export type AdminSettingsItem = {
   keywords?: string[];
   entitlement?: AdminRouteEntitlement;
   requiresWorkflowReview?: boolean;
+  /** Shown only while the deployment sends marketing email (D12). */
+  requiresMarketingEmail?: boolean;
+  /**
+   * Applies only to the academy's mobile apps, which don't exist yet, so it
+   * stays off the list (QA S2.1, internal review 7.6). The page still opens.
+   */
+  mobileAppOnly?: boolean;
+  /**
+   * A developer page (QA S2.3): with the simple admin menu, only accounts on
+   * the server's DEVELOPER_EMAILS list see it here.
+   */
+  developer?: boolean;
+  /** Also in the admin menu: the simple menu lists it there only (QA S2.3). */
+  inAdminMenu?: boolean;
+};
+
+/** What decides which settings an admin sees. */
+export type AdminSettingsCapabilities = AdminNavigationCapabilities & {
+  /** MARKETING_EMAIL_ENABLED: off at launch (owner decision D12). */
+  marketingEmailEnabled: boolean;
 };
 
 export type AdminSettingsSection = {
@@ -70,6 +90,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Configuration",
         description: "Runtime tenant config, policies, and version history.",
         href: "/admin/config",
+        developer: true,
         iconKey: "settings-2",
         keywords: ["config", "runtime", "policies", "json"],
       },
@@ -78,6 +99,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Feature flags",
         description: "Toggle tenant capabilities and experimental features.",
         href: "/admin/feature-flags",
+        developer: true,
         iconKey: "flag",
         keywords: ["flags", "capabilities", "toggle"],
       },
@@ -86,6 +108,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Entitlements",
         description: "Plan capabilities and what this academy can access.",
         href: "/admin/entitlements",
+        developer: true,
         iconKey: "key-round",
         keywords: ["plan", "capabilities", "limits"],
       },
@@ -94,6 +117,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Locales and time",
         description: "Languages, regional formats, and translation resources.",
         href: "/admin/locales",
+        developer: true,
         iconKey: "languages",
         keywords: ["language", "timezone", "translation", "i18n"],
       },
@@ -128,6 +152,14 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         href: "/admin/video-quality",
         iconKey: "monitor-play",
         keywords: ["video", "streaming", "hd", "quality", "playback"],
+      },
+      {
+        id: "admin-menu",
+        title: "Admin menu",
+        description: "Choose the simple menu or switch back to the full previous menu.",
+        href: "/admin/admin-menu",
+        iconKey: "folder-cog",
+        keywords: ["menu", "sidebar", "navigation", "layout", "simple", "full"],
       },
     ],
   },
@@ -222,6 +254,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Readiness policy",
         description: "Learner readiness bands, routing, and prominence rules.",
         href: "/admin/readiness-policy",
+        developer: true,
         iconKey: "target",
         keywords: ["readiness", "bands", "routing"],
       },
@@ -230,6 +263,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Competency framework",
         description: "Skills, levels, and competency mapping for learning paths.",
         href: "/admin/competency",
+        developer: true,
         iconKey: "award",
         keywords: ["skills", "competency", "framework"],
       },
@@ -254,6 +288,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Certificates",
         description: "Issued certificates and learner credential records.",
         href: "/admin/certificates",
+        inAdminMenu: true,
         iconKey: "file-badge",
         entitlement: "certification.enable",
         keywords: ["credentials", "issued"],
@@ -280,6 +315,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Extensions",
         description: "Installed extensions and integration capabilities.",
         href: "/admin/extensions",
+        developer: true,
         iconKey: "puzzle",
         keywords: ["integrations", "plugins", "addons"],
       },
@@ -371,6 +407,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         href: "/admin/security/device-monitor",
         iconKey: "smartphone",
         keywords: ["device", "sessions", "parallel login", "restrictions"],
+        mobileAppOnly: true,
       },
     ],
   },
@@ -400,6 +437,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Workflows",
         description: "Approval flows and review queues for governed changes.",
         href: "/admin/workflows",
+        developer: true,
         iconKey: "git-branch",
         requiresWorkflowReview: true,
         keywords: ["approvals", "review", "queue"],
@@ -409,6 +447,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         title: "Analytics",
         description: "Engagement and usage insights across your academy.",
         href: "/admin/analytics",
+        inAdminMenu: true,
         iconKey: "bar-chart-3",
         entitlement: "analytics.dashboard.view",
         keywords: ["reports", "insights", "metrics"],
@@ -427,6 +466,7 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
         description: "Configure details for sending marketing emails.",
         href: "/admin/channels/marketing-email",
         iconKey: "mail-open",
+        requiresMarketingEmail: true,
         keywords: ["email", "marketing", "campaigns", "newsletter"],
       },
       {
@@ -443,8 +483,20 @@ export const ADMIN_SETTINGS_SECTIONS: readonly AdminSettingsSection[] = [
 
 function itemMatchesCapabilities(
   item: AdminSettingsItem,
-  capabilities: AdminNavigationCapabilities,
+  capabilities: AdminSettingsCapabilities,
 ): boolean {
+  if (item.requiresMarketingEmail && !capabilities.marketingEmailEnabled) {
+    return false;
+  }
+  if (item.mobileAppOnly) {
+    return false;
+  }
+  if (item.developer && !isAdminNavItemInLayout({ developer: true }, capabilities)) {
+    return false;
+  }
+  if (item.inAdminMenu && (capabilities.menuLayout ?? "full") === "simple") {
+    return false;
+  }
   if (item.entitlement && !capabilities.enabledEntitlements.has(item.entitlement)) {
     return false;
   }
@@ -456,7 +508,7 @@ function itemMatchesCapabilities(
 
 export function filterAdminSettingsSections(
   sections: readonly AdminSettingsSection[],
-  capabilities: AdminNavigationCapabilities,
+  capabilities: AdminSettingsCapabilities,
 ): AdminSettingsSection[] {
   return sections
     .map((section) => ({

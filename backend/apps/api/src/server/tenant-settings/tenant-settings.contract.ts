@@ -66,6 +66,29 @@ export const updateTenantFastCheckoutBodySchema = z
 export type TenantFastCheckoutResponse = z.infer<typeof tenantFastCheckoutResponseSchema>;
 export type UpdateTenantFastCheckoutBody = z.infer<typeof updateTenantFastCheckoutBodySchema>;
 
+// Admin menu (QA S2.3, decision D13): "simple" is the trimmed menu; "full" is
+// the previous menu, kept so an academy can switch straight back.
+export const adminMenuLayoutValues = ["simple", "full"] as const;
+
+export type AdminMenuLayout = (typeof adminMenuLayoutValues)[number];
+
+export const adminMenuLayoutSchema = z.enum(adminMenuLayoutValues);
+
+export const tenantAdminMenuResponseSchema = z.object({
+  data: z.object({
+    layout: adminMenuLayoutSchema,
+  }),
+});
+
+export const updateTenantAdminMenuBodySchema = z
+  .object({
+    layout: adminMenuLayoutSchema,
+  })
+  .strict();
+
+export type TenantAdminMenuResponse = z.infer<typeof tenantAdminMenuResponseSchema>;
+export type UpdateTenantAdminMenuBody = z.infer<typeof updateTenantAdminMenuBodySchema>;
+
 // Learner email verification: how many days the verification link stays valid.
 // 0 means learners must verify before accessing the dashboard.
 export const tenantLearnerEmailVerificationResponseSchema = z.object({

@@ -11,6 +11,11 @@ import {
   moduleNotFound,
 } from "./courses.errors";
 import { findCourseAuthProjection, readCoursePricing } from "./courses.repository";
+import {
+  COURSE_PUBLISH_WORKFLOW_KEY,
+  reviewRequiredBeforePublishing,
+} from "./course-publish-settings";
+import { actOnWorkflowTransition } from "../workflows/workflows.service";
 import type {
   CreateCourseBody,
   CreateModuleBody,
@@ -341,9 +346,34 @@ export async function updateCourse(
     },
   );
 
+  // A live course's new title, description or price reaches search.
+  if (updated.status === "PUBLISHED") {
+    await publishCourseUpdated(tx, ctx, courseId);
+  }
+
   return {
     data: mapStudioCourseDetail(updated),
   };
+}
+
+/** Search re-reads a live course after its details change. */
+export async function publishCourseUpdated(
+  tx: TenantTx,
+  ctx: Pick<ServiceCtx, "tenantId" | "actorMembershipId" | "requestId">,
+  courseId: string,
+): Promise<void> {
+  await outbox.publish(tx, {
+    ctx: {
+      tenantId: ctx.tenantId,
+      actorMembershipId: ctx.actorMembershipId,
+      requestId: ctx.requestId,
+    },
+    eventType: "course.updated",
+    aggregateType: "course",
+    aggregateId: courseId,
+    payload: { courseId, updatedAt: new Date().toISOString() },
+    idempotencyKey: `${ctx.requestId}:course.updated:${courseId}`,
+  });
 }
 
 export async function archiveOrDeleteCourse(tx: TenantTx, ctx: ServiceCtx, courseId: string) {
@@ -609,11 +639,11 @@ export async function submitCourseForReview(
       code: "VALIDATION_ERROR",
       status: 400,
       message:
-        "Add at least one lesson before submitting this course. Hidden sections and lessons don't count.",
+        "Add at least one lesson before publishing this course. Hidden sections and lessons don't count.",
     });
   }
 
-  const workflow = await findWorkflowDefinitionByKey({ tx, key: "course.publish" });
+  const workflow = await findWorkflowDefinitionByKey({ tx, key: COURSE_PUBLISH_WORKFLOW_KEY });
   if (!workflow) {
     throw courseWorkflowNotConfigured();
   }
@@ -682,6 +712,24 @@ export async function submitCourseForReview(
     },
     idempotencyKey: `${ctx.requestId}:course.submitted_for_review:${courseId}`,
   });
+
+  // D11: unless the academy asks for review before publishing, Publish puts
+  // the course live now. It goes through the same approval a reviewer gives,
+  // so its lessons and quizzes go live and learners hear about new lessons.
+  if (!reviewRequiredBeforePublishing(workflow.definitionJson)) {
+    await actOnWorkflowTransition(tx, ctx, transition.id, {
+      action: "approve",
+      comment: "Published straight away: review before publishing is off.",
+    });
+    return {
+      data: {
+        id: courseId,
+        status: "PUBLISHED" as const,
+        submittedAt: new Date().toISOString(),
+        workflowTransitionId: transition.id,
+      },
+    };
+  }
 
   return {
     data: {

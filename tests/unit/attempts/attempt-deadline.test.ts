@@ -105,6 +105,18 @@ vi.mock(
 );
 
 // The quiz's lesson lookups (S1.3) run SQL this fake database doesn't have.
+vi.mock(
+  "../../../backend/apps/api/src/server/grading/grading.repository",
+  async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    const repository = actual["gradingRepository"] as Record<string, unknown>;
+    return {
+      ...actual,
+      // Marked automatically, so no marker's feedback (S1.12).
+      gradingRepository: { ...repository, findGradedResultForAttempt: vi.fn(async () => null) },
+    };
+  },
+);
 vi.mock("../../../backend/apps/api/src/server/lessons/quiz-lessons", () => ({
   findQuizLessonsForMember: vi.fn(async () => []),
 }));

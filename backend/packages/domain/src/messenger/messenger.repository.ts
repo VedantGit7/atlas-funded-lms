@@ -7,6 +7,8 @@ export type ConversationRow = {
   status: string;
   updated_at: Date;
   message_count: number;
+  /** The learner who opened it from the app (QA R2 H27), else null. */
+  learner_name: string | null;
 };
 
 export type MessageRow = {
@@ -15,6 +17,7 @@ export type MessageRow = {
   sender_membership_id: string;
   body: string;
   sent_at: Date;
+  sender_name: string | null;
 };
 
 export const messengerRepository = {
@@ -44,6 +47,7 @@ export const messengerRepository = {
       status: String(row["status"]),
       updated_at: row["updated_at"] as Date,
       message_count: 0,
+      learner_name: null,
     };
   },
 
@@ -57,12 +61,19 @@ export const messengerRepository = {
         c.subject,
         c.status,
         c.updated_at,
-        count(m.id) as message_count
+        count(m.id) as message_count,
+        coalesce(nullif(btrim(lmp.display_name), ''), nullif(btrim(lap.name), '')) as learner_name
       from messenger_conversations c
       left join messenger_messages m on m.conversation_id = c.id and m.tenant_id = c.tenant_id
+      left join memberships lm
+        on lm.tenant_id = c.tenant_id
+       and lm.id::text = c.metadata_json->>'learnerMembershipId'
+      left join member_profiles lmp
+        on lmp.membership_id = lm.id and lmp.tenant_id = lm.tenant_id and lmp.deleted_at is null
+      left join auth_principals lap on lap.id = lm.auth_principal_id
       where (${args.status ?? null}::text is null or c.status = ${args.status ?? null})
         and (${args.cursor ?? null}::uuid is null or c.id < ${args.cursor ?? null}::uuid)
-      group by c.id, c.subject, c.status, c.updated_at
+      group by c.id, c.subject, c.status, c.updated_at, learner_name
       order by c.updated_at desc, c.id desc
       limit ${args.limit + 1}
     `;
@@ -72,6 +83,7 @@ export const messengerRepository = {
       status: String(row["status"]),
       updated_at: row["updated_at"] as Date,
       message_count: Number(row["message_count"]),
+      learner_name: typeof row["learner_name"] === "string" ? row["learner_name"] : null,
     }));
   },
 
@@ -85,11 +97,18 @@ export const messengerRepository = {
         c.subject,
         c.status,
         c.updated_at,
-        count(m.id) as message_count
+        count(m.id) as message_count,
+        coalesce(nullif(btrim(lmp.display_name), ''), nullif(btrim(lap.name), '')) as learner_name
       from messenger_conversations c
       left join messenger_messages m on m.conversation_id = c.id and m.tenant_id = c.tenant_id
+      left join memberships lm
+        on lm.tenant_id = c.tenant_id
+       and lm.id::text = c.metadata_json->>'learnerMembershipId'
+      left join member_profiles lmp
+        on lmp.membership_id = lm.id and lmp.tenant_id = lm.tenant_id and lmp.deleted_at is null
+      left join auth_principals lap on lap.id = lm.auth_principal_id
       where c.id = ${conversationId}::uuid
-      group by c.id, c.subject, c.status, c.updated_at
+      group by c.id, c.subject, c.status, c.updated_at, learner_name
       limit 1
     `;
     const row = rows[0];
@@ -100,6 +119,7 @@ export const messengerRepository = {
       status: String(row["status"]),
       updated_at: row["updated_at"] as Date,
       message_count: Number(row["message_count"]),
+      learner_name: typeof row["learner_name"] === "string" ? row["learner_name"] : null,
     };
   },
 
@@ -144,6 +164,7 @@ export const messengerRepository = {
       sender_membership_id: String(row["sender_membership_id"]),
       body: String(row["body"]),
       sent_at: row["sent_at"] as Date,
+      sender_name: null,
     };
   },
 
@@ -152,11 +173,17 @@ export const messengerRepository = {
     args: { conversationId: string; cursor?: string; limit: number },
   ): Promise<MessageRow[]> {
     const rows = await tx.$queryRaw<Array<Record<string, unknown>>>`
-      select id, conversation_id, sender_membership_id, body, sent_at
-      from messenger_messages
-      where conversation_id = ${args.conversationId}::uuid
-        and (${args.cursor ?? null}::uuid is null or id < ${args.cursor ?? null}::uuid)
-      order by sent_at desc, id desc
+      select
+        mm.id, mm.conversation_id, mm.sender_membership_id, mm.body, mm.sent_at,
+        coalesce(nullif(btrim(mp.display_name), ''), nullif(btrim(ap.name), '')) as sender_name
+      from messenger_messages mm
+      left join memberships ms on ms.id = mm.sender_membership_id and ms.tenant_id = mm.tenant_id
+      left join member_profiles mp
+        on mp.membership_id = ms.id and mp.tenant_id = ms.tenant_id and mp.deleted_at is null
+      left join auth_principals ap on ap.id = ms.auth_principal_id
+      where mm.conversation_id = ${args.conversationId}::uuid
+        and (${args.cursor ?? null}::uuid is null or mm.id < ${args.cursor ?? null}::uuid)
+      order by mm.sent_at desc, mm.id desc
       limit ${args.limit + 1}
     `;
     return rows.map((row) => ({
@@ -165,6 +192,7 @@ export const messengerRepository = {
       sender_membership_id: String(row["sender_membership_id"]),
       body: String(row["body"]),
       sent_at: row["sent_at"] as Date,
+      sender_name: typeof row["sender_name"] === "string" ? row["sender_name"] : null,
     }));
   },
 };

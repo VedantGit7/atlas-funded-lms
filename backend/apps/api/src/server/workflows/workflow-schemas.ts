@@ -55,6 +55,8 @@ export const workflowQueueItemSchema = z.object({
   fromState: z.string(),
   toState: z.string(),
   submittedByMembershipId: z.uuid(),
+  /** Who submitted it, by name (QA review 1 M27); null when they have none on file. */
+  submittedByName: z.string().nullable().optional(),
   submittedAt: z.iso.datetime(),
   comment: z.string().nullable(),
   availableActions: z.array(z.enum(["approve", "reject", "return"])),

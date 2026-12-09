@@ -71,7 +71,9 @@ function resolveTextContent(
 ): string {
   if (element.variableKey) {
     const fromData = data[element.variableKey];
-    if (fromData != null && fromData.length > 0) return fromData;
+    // Merge data that sets the value, even to nothing, wins over the sample:
+    // an issued certificate never prints a made-up name (QA R2 C10, S1.12).
+    if (fromData != null) return fromData;
     const sample = doc.variables?.find((v) => v.key === element.variableKey)?.sampleValue;
     if (sample != null && sample.length > 0) return sample;
   }

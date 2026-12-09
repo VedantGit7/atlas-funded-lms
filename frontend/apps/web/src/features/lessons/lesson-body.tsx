@@ -6,8 +6,10 @@ import { ClipboardCheck, Download, ExternalLink, FileText, Music } from "lucide-
 import type { z } from "zod";
 import type { lessonPlayerContentSchema } from "@atlas/contracts/lessons/lesson-schemas";
 import { ArticleMarkdown } from "./article-markdown";
+import { LessonAssignmentCard } from "./lesson-assignment-card";
 import { LessonQuizCard } from "./lesson-quiz-card";
 import { LessonVideoEmbed } from "./lesson-video-embed";
+import { TrackedAudio, TrackedLessonVideo } from "./tracked-media";
 import { LiveSession } from "./live-class-card";
 
 type LessonPlayerContent = z.infer<typeof lessonPlayerContentSchema>;
@@ -88,9 +90,9 @@ function FileLesson({
     return (
       <section className={cardClassName} aria-label="Audio">
         <CardHeading icon={<Music className="h-5 w-5" />} title={file.name} />
-        <audio controls preload="metadata" src={file.url} className="w-full" aria-label={title}>
+        <TrackedAudio src={file.url} className="w-full" label={title}>
           <FileDownload file={file} label="Download audio" />
-        </audio>
+        </TrackedAudio>
       </section>
     );
   }
@@ -163,7 +165,18 @@ export function LessonBody({
     case "video":
       return (
         <div className="space-y-6">
-          {video ?? <Notice>The video for this lesson isn&apos;t available yet.</Notice>}
+          {/* YouTube and Vimeo report what's watched, so the lesson can
+              complete by itself (tracked-media.tsx). */}
+          {hasVideo && videoUrl && (videoProvider === "youtube" || videoProvider === "vimeo") ? (
+            <TrackedLessonVideo
+              url={videoUrl}
+              title={title}
+              className="aspect-video w-full rounded-xl border border-border"
+              fallback={video}
+            />
+          ) : (
+            (video ?? <Notice>The video for this lesson isn&apos;t available yet.</Notice>)
+          )}
           <Notes body={content.body} />
         </div>
       );
@@ -226,6 +239,17 @@ export function LessonBody({
     case "assignment":
       return (
         <div className="space-y-6">
+          {content.assessmentId ? (
+            <LessonAssignmentCard
+              assessmentId={content.assessmentId}
+              summary={content.quiz ?? null}
+              dueAt={content.dueAt}
+              maxMarks={content.maxMarks ?? null}
+              preview={preview}
+            />
+          ) : (
+            <Notice>This assignment isn&apos;t open for hand-in yet.</Notice>
+          )}
           {content.body ? (
             <ArticleMarkdown text={content.body} />
           ) : (

@@ -43,7 +43,14 @@ const GROUP_ORDER: ReadonlyArray<AdminSearchResult["group"]> = ["Pages", "Member
  * the box did nothing). Pages are matched in the browser; members and
  * courses come from the API once two letters are typed.
  */
-export function AdminHeaderSearch({ navigationItems }: { navigationItems: AdminNavItem[] }) {
+export function AdminHeaderSearch({
+  navigationItems,
+  marketingEmailEnabled,
+}: {
+  navigationItems: AdminNavItem[];
+  /** Whether Marketing Email settings exist on this deployment (D12). */
+  marketingEmailEnabled: boolean;
+}) {
   const router = useRouter();
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -85,6 +92,10 @@ export function AdminHeaderSearch({ navigationItems }: { navigationItems: AdminN
             canAccessStudio: true,
             canAccessModeration: true,
             canAccessAppealsReview: true,
+            // The menu already reflects the layout and developer access: when
+            // it lists any developer page, so may the settings results.
+            menuLayout: navigationItems.some((item) => item.developer) ? "full" : "simple",
+            marketingEmailEnabled,
           }),
         ).map((item) => ({
           href: item.href,
@@ -93,8 +104,9 @@ export function AdminHeaderSearch({ navigationItems }: { navigationItems: AdminN
           ...(item.keywords ? { keywords: item.keywords } : {}),
         }))
       : [];
-    return [...fromMenu, ...settings];
-  }, [navigationItems, enabledEntitlements]);
+    const menuHrefs = new Set(fromMenu.map((page) => page.href));
+    return [...fromMenu, ...settings.filter((page) => !menuHrefs.has(page.href))];
+  }, [navigationItems, enabledEntitlements, marketingEmailEnabled]);
 
   const trimmed = query.trim();
   const searchable = trimmed.length >= ADMIN_SEARCH_MIN_LENGTH;

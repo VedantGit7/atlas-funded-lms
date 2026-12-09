@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useState, type ComponentProps, type ReactNode } from "react";
+import { Menu, X } from "lucide-react";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
 import { FAQ_DATA } from "./landing-data";
 import { captureLandingCtaClick } from "./landing-analytics";
@@ -15,12 +16,15 @@ export function TenantLandingFrame({
   authCta,
   logoUrl,
   diagnosticAvailable = false,
+  onHome = true,
 }: {
   publicName: string | null;
   authCta: { label: string; href: string } | null;
   logoUrl: string | null;
   /** Whether the academy has a published diagnostic to link to. */
   diagnosticAvailable?: boolean;
+  /** False on the catalogue and tool pages: section links open the homepage. */
+  onHome?: boolean;
   children: ReactNode;
 }) {
   const { darkMode, toggleDark } = useFbaTheme();
@@ -33,6 +37,7 @@ export function TenantLandingFrame({
         authCta={authCta}
         logoUrl={logoUrl}
         diagnosticAvailable={diagnosticAvailable}
+        onHome={onHome}
       />
       {children}
     </div>
@@ -56,8 +61,12 @@ export function LandingCtaLink({
   );
 }
 
-export function LandingFaq() {
+export function LandingFaq({ diagnosticAvailable = false }: { diagnosticAvailable?: boolean }) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const faqs = FAQ_DATA.filter((faq) => diagnosticAvailable || !faq.diagnosticOnly).map((faq) => ({
+    q: faq.q,
+    a: !diagnosticAvailable && faq.aWithoutDiagnostic ? faq.aWithoutDiagnostic : faq.a,
+  }));
 
   const handleFaqClick = useCallback((index: number) => {
     setOpenFaq((current) => (current === index ? null : index));
@@ -75,7 +84,7 @@ export function LandingFaq() {
           </h2>
         </div>
         <div className="overflow-hidden rounded-2xl border-[1.5px] border-[var(--fba-bdr)]">
-          {FAQ_DATA.map((faq, index) => {
+          {faqs.map((faq, index) => {
             const isOpen = openFaq === index;
             return (
               <div key={faq.q} className="border-b border-[var(--fba-bdr)] last:border-b-0">
@@ -127,6 +136,7 @@ export function LandingNav({
   authCta = null,
   logoUrl = null,
   diagnosticAvailable = false,
+  onHome = true,
 }: {
   darkMode: boolean;
   onToggleDark: () => void;
@@ -137,6 +147,8 @@ export function LandingNav({
   logoUrl?: string | null;
   /** Without a published diagnostic, "Start Free" leads to sign-up instead. */
   diagnosticAvailable?: boolean;
+  /** On the homepage section links scroll; elsewhere they open the homepage. */
+  onHome?: boolean;
 }) {
   // Neutral fallback: this nav renders every tenant's public landing, so a
   // "FundedBeyond" default put tenant #1's name on every academy's home page.
@@ -147,20 +159,28 @@ export function LandingNav({
   // "Academy Academy" for a tenant with no publicName, and would have made
   // "Northwind Institute" read "Northwind Institute Academy".
   const fullName = publicName?.trim() || "Academy";
-  const hasAcademySuffix = /\s*Academy\s*$/i.test(fullName);
-  const brandName = hasAcademySuffix
-    ? fullName.replace(/\s*Academy\s*$/i, "") || fullName
-    : fullName;
+  // A name that is only "Academy" has no suffix to split off.
+  const nameWithoutSuffix = fullName.replace(/\s*Academy\s*$/i, "");
+  const hasAcademySuffix = nameWithoutSuffix !== "" && nameWithoutSuffix !== fullName;
+  const brandName = hasAcademySuffix ? nameWithoutSuffix : fullName;
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const navLinks = [
-    { id: "how", label: "How It Works" },
-    ...(diagnosticAvailable ? [{ id: "diagnostic", label: "Diagnostic" }] : []),
-    { id: "courses", label: "Courses" },
-    { id: "faq", label: "FAQ" },
+  // Section links scroll on the homepage; Courses and Free Tools are pages.
+  const navLinks: Array<{ label: string; href: string; sectionId?: string }> = [
+    { label: "How It Works", href: "/#how", sectionId: "how" },
+    ...(diagnosticAvailable
+      ? [{ label: "Diagnostic", href: "/#diagnostic", sectionId: "diagnostic" }]
+      : []),
+    { label: "Courses", href: "/courses" },
+    { label: "Free Tools", href: "/tools" },
+    { label: "Pricing", href: "/#pricing", sectionId: "pricing" },
+    { label: "FAQ", href: "/#faq", sectionId: "faq" },
   ];
 
   const handleNavClick = useCallback(
-    (event: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
+    (event: React.MouseEvent<HTMLAnchorElement>, targetId: string | undefined) => {
+      setMenuOpen(false);
+      if (!onHome || !targetId) return;
       const target = document.getElementById(targetId);
       if (!target) return;
       event.preventDefault();
@@ -169,11 +189,14 @@ export function LandingNav({
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.scrollTo({ top, behavior: prefersReducedMotion ? "auto" : "smooth" });
     },
-    [],
+    [onHome],
   );
 
   const primaryAuthHref = authCta?.href ?? "/login";
   const primaryAuthLabel = authCta?.label ?? "Sign In";
+  const startHref = diagnosticAvailable ? "/diagnostic" : "/signup";
+  const linkHref = (link: { href: string; sectionId?: string }) =>
+    onHome && link.sectionId ? `#${link.sectionId}` : link.href;
 
   return (
     <div className="sticky top-0 z-[100] border-b border-[var(--fba-bdr)] bg-[var(--fba-nav-bg)] backdrop-blur-[8px]">
@@ -199,21 +222,21 @@ export function LandingNav({
             ) : null}
           </div>
         </Link>
-        <nav className="hidden items-center gap-7 lg:flex" aria-label="Landing sections">
+        <nav className="hidden items-center gap-7 lg:flex" aria-label="Site">
           {navLinks.map((link) => (
-            <a
-              key={link.id}
-              href={`#${link.id}`}
+            <Link
+              key={link.label}
+              href={linkHref(link)}
               onClick={(event) => {
-                handleNavClick(event, link.id);
+                handleNavClick(event, link.sectionId);
               }}
               className="text-[13px] font-medium text-[var(--fba-tx2)] no-underline transition-colors hover:text-[var(--fba-tx)]"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-2.5">
           <FbaDarkModeButton darkMode={darkMode} onToggle={onToggleDark} />
           <Link
             href={primaryAuthHref}
@@ -222,16 +245,75 @@ export function LandingNav({
             {primaryAuthLabel}
           </Link>
           <Link
-            href={diagnosticAvailable ? "/diagnostic" : "/signup"}
+            href={startHref}
             onClick={() => {
               captureLandingCtaClick("nav_start_free");
             }}
-            className="whitespace-nowrap rounded-lg bg-[var(--fba-ind)] px-4 py-[11px] text-xs font-bold text-white no-underline transition-colors hover:bg-[var(--fba-ind-d)] sm:px-5"
+            className="hidden whitespace-nowrap rounded-lg bg-[var(--fba-ind)] px-4 py-[11px] text-xs font-bold text-white no-underline transition-colors hover:bg-[var(--fba-ind-d)] min-[420px]:inline-block sm:px-5"
           >
             Start Free →
           </Link>
+          {/* Phones and tablets: every section link plus Sign in (QA review 1 C16). */}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen((open) => !open);
+            }}
+            aria-expanded={menuOpen}
+            aria-controls="landing-mobile-menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border-[1.5px] border-[var(--fba-bdr2)] bg-[var(--fba-surf)] text-[var(--fba-tx)] transition-colors hover:bg-[var(--fba-bg2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fba-ind)] lg:hidden"
+          >
+            {menuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
+      {menuOpen ? (
+        <div
+          id="landing-mobile-menu"
+          className="border-t border-[var(--fba-bdr)] bg-[var(--fba-surf)] px-4 pb-5 pt-2 lg:hidden"
+        >
+          <nav aria-label="Site" className="mx-auto flex max-w-[1100px] flex-col">
+            {navLinks.map((link) => (
+              <Link
+                key={link.label}
+                href={linkHref(link)}
+                onClick={(event) => {
+                  handleNavClick(event, link.sectionId);
+                }}
+                className="border-b border-[var(--fba-bdr)] py-3.5 text-[15px] font-semibold text-[var(--fba-tx)] no-underline"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mx-auto mt-4 grid max-w-[1100px] grid-cols-2 gap-2.5">
+            <Link
+              href={primaryAuthHref}
+              onClick={() => {
+                setMenuOpen(false);
+              }}
+              className="rounded-lg border-[1.5px] border-[var(--fba-bdr2)] bg-[var(--fba-surf)] py-3 text-center text-sm font-semibold text-[var(--fba-tx)] no-underline"
+            >
+              {primaryAuthLabel}
+            </Link>
+            <Link
+              href={startHref}
+              onClick={() => {
+                setMenuOpen(false);
+                captureLandingCtaClick("nav_start_free");
+              }}
+              className="rounded-lg bg-[var(--fba-ind)] py-3 text-center text-sm font-bold text-white no-underline"
+            >
+              Start Free →
+            </Link>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

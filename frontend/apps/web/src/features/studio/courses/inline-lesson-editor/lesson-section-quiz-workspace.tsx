@@ -10,6 +10,7 @@ import {
   Library,
   PenLine,
   Trash2,
+  Upload,
 } from "lucide-react";
 import type { z } from "zod";
 import type {
@@ -22,6 +23,7 @@ import { ClientApiError, clientApi } from "../../../../lib/client-api";
 import { itemDisplayTitle } from "../../../assessments/assessment-studio-shared";
 import type { ItemDto } from "../../../item-registry/api";
 import { QuestionComposerDialog } from "../../../item-registry/components/question-composer-dialog";
+import { QuestionUploadDialog } from "../../../item-registry/import/question-upload-dialog";
 import {
   QuestionPickerDialog,
   questionTypeName,
@@ -99,6 +101,7 @@ export function LessonSectionQuizWorkspace({ lesson, editable }: LessonSectionQu
   const [notice, setNotice] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const adopt = useCallback((quiz: LessonQuiz) => {
     const nextSettings = quiz.quiz?.settings ?? DEFAULT_QUIZ_SETTINGS;
@@ -169,16 +172,23 @@ export function LessonSectionQuizWorkspace({ lesson, editable }: LessonSectionQu
     });
   }
 
-  function addItems(items: ItemDto[]) {
+  function addItems(items: ItemDto[], from?: string) {
     const fresh = items.filter((item) => !addedIds.has(item.id)).map(questionFromItem);
     editQuestions((current) => [...current, ...fresh]);
     setPickerOpen(false);
+    const source = from ? ` from ${from}` : "";
+    const already = items.length - fresh.length;
     if (fresh.length > 0) {
       setNotice(
-        fresh.length === 1
-          ? "Added 1 question. Save to keep it."
-          : `Added ${String(fresh.length)} questions. Save to keep them.`,
+        (fresh.length === 1
+          ? `Added 1 question${source}. Save to keep it.`
+          : `Added ${String(fresh.length)} questions${source}. Save to keep them.`) +
+          (already > 0
+            ? ` ${String(already)} ${already === 1 ? "was" : "were"} already in the quiz.`
+            : ""),
       );
+    } else if (from) {
+      setNotice(`Every question${source} is already in this quiz.`);
     }
   }
 
@@ -355,6 +365,16 @@ export function LessonSectionQuizWorkspace({ lesson, editable }: LessonSectionQu
                   <Library className="h-4 w-4" aria-hidden="true" />
                   Add from question bank
                 </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={() => {
+                    setUploadOpen(true);
+                  }}
+                >
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  Upload questions
+                </button>
               </div>
             ) : null}
           </div>
@@ -365,8 +385,9 @@ export function LessonSectionQuizWorkspace({ lesson, editable }: LessonSectionQu
                 This quiz has no questions yet.
               </p>
               <p className="mx-auto mt-1 max-w-md text-sm text-[var(--admin-on-surface-variant)]">
-                Write one here, or add questions from the question bank. To ask a random selection,
-                add a pool (a whole tag or collection) and set &ldquo;Questions per attempt&rdquo;.
+                Write one here, add questions from the question bank, or upload many at once from an
+                Excel template. To ask a random selection, add a pool (a whole tag or collection)
+                and set &ldquo;Questions per attempt&rdquo;.
               </p>
             </div>
           ) : (
@@ -703,6 +724,16 @@ export function LessonSectionQuizWorkspace({ lesson, editable }: LessonSectionQu
         onCreated={(item) => {
           setComposerOpen(false);
           addItems([item]);
+        }}
+      />
+      <QuestionUploadDialog
+        open={uploadOpen}
+        onCancel={() => {
+          setUploadOpen(false);
+        }}
+        onAdd={(items, fileName) => {
+          setUploadOpen(false);
+          addItems(items, fileName);
         }}
       />
     </div>

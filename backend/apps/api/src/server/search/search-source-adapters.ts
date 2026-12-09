@@ -5,6 +5,7 @@ import { registerSearchSourceAdapter } from "@atlas/domain/search/search-source-
 import {
   coursePublishedPayloadSchema,
   courseUnpublishedPayloadSchema,
+  courseUpdatedPayloadSchema,
 } from "@atlas/domain/search/search.events";
 import { communityPostCreatedPayloadSchema } from "@atlas/domain/search/search.events";
 import { certificateIssuedOutboxPayloadSchema } from "../certificates/certificate.dto";
@@ -51,15 +52,18 @@ const courseSearchAdapter: SearchSourceAdapter = {
   sourceContext: "learning",
   sourceType: "course",
   // Publishing indexes the course; unpublishing re-reads it, finds it no longer
-  // PUBLISHED, and the worker removes the entry.
-  supportedEvents: ["course.published", "course.unpublished"],
+  // PUBLISHED, and the worker removes the entry. Editing a live course's
+  // details re-reads it too, so results show the new title and description.
+  supportedEvents: ["course.published", "course.unpublished", "course.updated"],
   resolveSourceIdFromEvent(eventType, payload) {
     const schema =
       eventType === "course.published"
         ? coursePublishedPayloadSchema
         : eventType === "course.unpublished"
           ? courseUnpublishedPayloadSchema
-          : null;
+          : eventType === "course.updated"
+            ? courseUpdatedPayloadSchema
+            : null;
     if (!schema) return null;
     const parsed = schema.safeParse(payload);
     return parsed.success ? parsed.data.courseId : null;

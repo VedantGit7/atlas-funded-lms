@@ -28,6 +28,19 @@ function humanizeSlug(slug: string): string {
 }
 
 /**
+ * The academy's name as visitors should see it on its homepage tab: its
+ * public name, else its certificate issuer name, else its address made
+ * readable. Null on the platform host (QA review 1 M7).
+ */
+export function resolveAcademyName(source: TenantTitleSource): string | null {
+  if (!source.tenantId) return null;
+  const fromPublic = source.publicName?.trim();
+  const fromIssuer = source.issuerName?.trim();
+  const fromSlug = source.tenantSlug?.trim() ? humanizeSlug(source.tenantSlug.trim()) : "";
+  return fromPublic || fromIssuer || fromSlug || null;
+}
+
+/**
  * Returns the tab title for the current host.
  * - Tenant host with a resolvable name → "{Name} LMS"
  * - Platform / unresolved → "Atlas LMS"

@@ -25,6 +25,9 @@ export type ModerationCaseItem = {
   reasonKey: string | null;
   createdAt: string;
   target: {
+    authorMembershipId?: string;
+    /** The author's community name (QA R2 H26); null when they have none. */
+    authorName?: string | null;
     previewText: string;
     title: string | null;
     deleted?: boolean;
@@ -165,7 +168,7 @@ export async function decideModerationCase(
   body: {
     decisionKey: "actioned" | "rejected" | "closed";
     reason?: string;
-    contentAction?: "delete";
+    contentAction?: "delete" | "warn";
   },
 ): Promise<{ data: ModerationCaseItem }> {
   const response = await fetch(`/api/v1/moderation/cases/${caseId}/decide`, {

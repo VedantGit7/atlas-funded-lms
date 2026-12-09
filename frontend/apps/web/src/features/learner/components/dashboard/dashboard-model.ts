@@ -1,4 +1,5 @@
 import type { MyCourse } from "@atlas/contracts/enrollments/my-courses.schemas";
+import type { CourseCardData } from "../../../courses/course-card";
 
 /**
  * Pure helpers for the learner home and Progress pages (QA remediation S3.3).
@@ -123,4 +124,31 @@ export type LevelProgress = {
 export function levelProgressLabel(level: LevelProgress): string {
   if (level.xpForNextLevel == null) return "Top level";
   return `${String(level.xpIntoLevel)} of ${String(level.xpForNextLevel)} XP to level ${String(level.levelNumber + 1)}`;
+}
+
+/** Courses the home suggests at most (owner, 9 Dec). */
+export const EXPLORE_COURSE_LIMIT = 6;
+
+/** Enrolled courses listed under "Your courses" before "Show all". */
+export const MY_COURSES_PREVIEW = 3;
+
+/**
+ * Courses the learner hasn't joined, for "Explore more courses" on the home
+ * (owner, 9 Dec): the academy's featured ones first, then trending, then the
+ * catalogue's own order (most recently updated). Anything the learner is
+ * already enrolled in is left out, by the catalogue's flag or their own list.
+ */
+export function pickExploreCourses(
+  catalog: CourseCardData[],
+  mine: MyCourse[] | null,
+  limit: number = EXPLORE_COURSE_LIMIT,
+): CourseCardData[] {
+  const enrolledIds = new Set((mine ?? []).map((course) => course.courseId));
+  const rank = (course: CourseCardData): number => (course.featured ? 0 : course.trending ? 1 : 2);
+  return catalog
+    .filter((course) => course.enrollmentStatus !== "enrolled" && !enrolledIds.has(course.id))
+    .map((course, index) => ({ course, index }))
+    .sort((a, b) => rank(a.course) - rank(b.course) || a.index - b.index)
+    .slice(0, limit)
+    .map(({ course }) => course);
 }

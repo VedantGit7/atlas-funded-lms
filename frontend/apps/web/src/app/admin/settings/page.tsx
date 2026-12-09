@@ -4,6 +4,7 @@ import {
   ADMIN_SETTINGS_SECTIONS,
   filterAdminSettingsSections,
 } from "../../../features/admin/settings/admin-settings-catalog";
+import { isMarketingEmailEnabled } from "../../../lib/server/marketing-email";
 import { loadPublicTenantBranding } from "../../../lib/server/public-tenant-branding";
 import { loadAdminNavigationProjection } from "../../../lib/server/admin-navigation-projection";
 import { runTenantStateGate } from "../../../lib/server/tenant-state-gate";
@@ -37,6 +38,9 @@ export default async function AdminSettingsPage() {
       canAccessStudio: projection.canAccessStudio,
       canAccessModeration: projection.canAccessModeration,
       canAccessAppealsReview: projection.canAccessAppealsReview,
+      menuLayout: projection.menuLayout,
+      isDeveloper: projection.isDeveloper,
+      marketingEmailEnabled: isMarketingEmailEnabled(),
     });
 
     const academyName = branding.publicName?.trim() || "your academy";

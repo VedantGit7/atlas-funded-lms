@@ -59,6 +59,8 @@ export const NON_METADATA_MUTATIONS: Record<string, string> = {
   "POST /api/v1/payments/webhooks/stripe":
     "signature-verified gateway webhook; fulfilment writes its own audit entries",
   "POST /api/v1/zoom/webhooks": "signature-verified provider webhook",
+  "PUT /api/v1/storage/local/upload":
+    "local-fs stand-in for an R2 presigned PUT: token-signed, 404 unless storage is local-fs (never deployed)",
 };
 
 const isSensitive = (permission: string) =>

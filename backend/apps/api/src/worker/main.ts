@@ -162,6 +162,7 @@ export async function main(): Promise<number> {
         sweep.membersErased > 0 ||
         sweep.eventRemindersQueued > 0 ||
         sweep.liveClassRemindersQueued > 0 ||
+        sweep.liveClassAttendanceCompleted > 0 ||
         sweep.errors.length > 0
       ) {
         log("info", "worker.sweep.completed", {
@@ -178,6 +179,7 @@ export async function main(): Promise<number> {
           membersErased: sweep.membersErased,
           eventRemindersQueued: sweep.eventRemindersQueued,
           liveClassRemindersQueued: sweep.liveClassRemindersQueued,
+          liveClassAttendanceCompleted: sweep.liveClassAttendanceCompleted,
           delivered: sweep.delivered,
           failed: sweep.failed,
           skipped: sweep.skipped,

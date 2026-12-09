@@ -28,10 +28,12 @@ export type AggregateLessonProgress = {
 
 export type LessonProgressAvgAggregateOutputType = {
   progress_pct: number | null
+  position_seconds: number | null
 }
 
 export type LessonProgressSumAggregateOutputType = {
   progress_pct: number | null
+  position_seconds: number | null
 }
 
 export type LessonProgressMinAggregateOutputType = {
@@ -44,6 +46,7 @@ export type LessonProgressMinAggregateOutputType = {
   last_seen_at: Date | null
   completed_at: Date | null
   updated_at: Date | null
+  position_seconds: number | null
 }
 
 export type LessonProgressMaxAggregateOutputType = {
@@ -56,6 +59,7 @@ export type LessonProgressMaxAggregateOutputType = {
   last_seen_at: Date | null
   completed_at: Date | null
   updated_at: Date | null
+  position_seconds: number | null
 }
 
 export type LessonProgressCountAggregateOutputType = {
@@ -68,16 +72,20 @@ export type LessonProgressCountAggregateOutputType = {
   last_seen_at: number
   completed_at: number
   updated_at: number
+  media_progress_json: number
+  position_seconds: number
   _all: number
 }
 
 
 export type LessonProgressAvgAggregateInputType = {
   progress_pct?: true
+  position_seconds?: true
 }
 
 export type LessonProgressSumAggregateInputType = {
   progress_pct?: true
+  position_seconds?: true
 }
 
 export type LessonProgressMinAggregateInputType = {
@@ -90,6 +98,7 @@ export type LessonProgressMinAggregateInputType = {
   last_seen_at?: true
   completed_at?: true
   updated_at?: true
+  position_seconds?: true
 }
 
 export type LessonProgressMaxAggregateInputType = {
@@ -102,6 +111,7 @@ export type LessonProgressMaxAggregateInputType = {
   last_seen_at?: true
   completed_at?: true
   updated_at?: true
+  position_seconds?: true
 }
 
 export type LessonProgressCountAggregateInputType = {
@@ -114,6 +124,8 @@ export type LessonProgressCountAggregateInputType = {
   last_seen_at?: true
   completed_at?: true
   updated_at?: true
+  media_progress_json?: true
+  position_seconds?: true
   _all?: true
 }
 
@@ -213,6 +225,8 @@ export type LessonProgressGroupByOutputType = {
   last_seen_at: Date | null
   completed_at: Date | null
   updated_at: Date
+  media_progress_json: runtime.JsonValue | null
+  position_seconds: number | null
   _count: LessonProgressCountAggregateOutputType | null
   _avg: LessonProgressAvgAggregateOutputType | null
   _sum: LessonProgressSumAggregateOutputType | null
@@ -248,6 +262,8 @@ export type LessonProgressWhereInput = {
   last_seen_at?: Prisma.DateTimeNullableFilter<"LessonProgress"> | Date | string | null
   completed_at?: Prisma.DateTimeNullableFilter<"LessonProgress"> | Date | string | null
   updated_at?: Prisma.DateTimeFilter<"LessonProgress"> | Date | string
+  media_progress_json?: Prisma.JsonNullableFilter<"LessonProgress">
+  position_seconds?: Prisma.IntNullableFilter<"LessonProgress"> | number | null
   lesson?: Prisma.XOR<Prisma.LessonScalarRelationFilter, Prisma.LessonWhereInput>
   membership?: Prisma.XOR<Prisma.MembershipScalarRelationFilter, Prisma.MembershipWhereInput>
 }
@@ -262,6 +278,8 @@ export type LessonProgressOrderByWithRelationInput = {
   last_seen_at?: Prisma.SortOrderInput | Prisma.SortOrder
   completed_at?: Prisma.SortOrderInput | Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+  media_progress_json?: Prisma.SortOrderInput | Prisma.SortOrder
+  position_seconds?: Prisma.SortOrderInput | Prisma.SortOrder
   lesson?: Prisma.LessonOrderByWithRelationInput
   membership?: Prisma.MembershipOrderByWithRelationInput
 }
@@ -280,6 +298,8 @@ export type LessonProgressWhereUniqueInput = Prisma.AtLeast<{
   last_seen_at?: Prisma.DateTimeNullableFilter<"LessonProgress"> | Date | string | null
   completed_at?: Prisma.DateTimeNullableFilter<"LessonProgress"> | Date | string | null
   updated_at?: Prisma.DateTimeFilter<"LessonProgress"> | Date | string
+  media_progress_json?: Prisma.JsonNullableFilter<"LessonProgress">
+  position_seconds?: Prisma.IntNullableFilter<"LessonProgress"> | number | null
   lesson?: Prisma.XOR<Prisma.LessonScalarRelationFilter, Prisma.LessonWhereInput>
   membership?: Prisma.XOR<Prisma.MembershipScalarRelationFilter, Prisma.MembershipWhereInput>
 }, "id" | "tenant_id_lesson_id_membership_id">
@@ -294,6 +314,8 @@ export type LessonProgressOrderByWithAggregationInput = {
   last_seen_at?: Prisma.SortOrderInput | Prisma.SortOrder
   completed_at?: Prisma.SortOrderInput | Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+  media_progress_json?: Prisma.SortOrderInput | Prisma.SortOrder
+  position_seconds?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.LessonProgressCountOrderByAggregateInput
   _avg?: Prisma.LessonProgressAvgOrderByAggregateInput
   _max?: Prisma.LessonProgressMaxOrderByAggregateInput
@@ -314,6 +336,8 @@ export type LessonProgressScalarWhereWithAggregatesInput = {
   last_seen_at?: Prisma.DateTimeNullableWithAggregatesFilter<"LessonProgress"> | Date | string | null
   completed_at?: Prisma.DateTimeNullableWithAggregatesFilter<"LessonProgress"> | Date | string | null
   updated_at?: Prisma.DateTimeWithAggregatesFilter<"LessonProgress"> | Date | string
+  media_progress_json?: Prisma.JsonNullableWithAggregatesFilter<"LessonProgress">
+  position_seconds?: Prisma.IntNullableWithAggregatesFilter<"LessonProgress"> | number | null
 }
 
 export type LessonProgressCreateInput = {
@@ -323,6 +347,8 @@ export type LessonProgressCreateInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
   lesson: Prisma.LessonCreateNestedOneWithoutLesson_progressInput
   membership: Prisma.MembershipCreateNestedOneWithoutLesson_progressInput
 }
@@ -337,6 +363,8 @@ export type LessonProgressUncheckedCreateInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
 }
 
 export type LessonProgressUpdateInput = {
@@ -346,6 +374,8 @@ export type LessonProgressUpdateInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lesson?: Prisma.LessonUpdateOneRequiredWithoutLesson_progressNestedInput
   membership?: Prisma.MembershipUpdateOneRequiredWithoutLesson_progressNestedInput
 }
@@ -360,6 +390,8 @@ export type LessonProgressUncheckedUpdateInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type LessonProgressCreateManyInput = {
@@ -372,6 +404,8 @@ export type LessonProgressCreateManyInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
 }
 
 export type LessonProgressUpdateManyMutationInput = {
@@ -381,6 +415,8 @@ export type LessonProgressUpdateManyMutationInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type LessonProgressUncheckedUpdateManyInput = {
@@ -393,6 +429,8 @@ export type LessonProgressUncheckedUpdateManyInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type LessonProgressListRelationFilter = {
@@ -421,10 +459,13 @@ export type LessonProgressCountOrderByAggregateInput = {
   last_seen_at?: Prisma.SortOrder
   completed_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+  media_progress_json?: Prisma.SortOrder
+  position_seconds?: Prisma.SortOrder
 }
 
 export type LessonProgressAvgOrderByAggregateInput = {
   progress_pct?: Prisma.SortOrder
+  position_seconds?: Prisma.SortOrder
 }
 
 export type LessonProgressMaxOrderByAggregateInput = {
@@ -437,6 +478,7 @@ export type LessonProgressMaxOrderByAggregateInput = {
   last_seen_at?: Prisma.SortOrder
   completed_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+  position_seconds?: Prisma.SortOrder
 }
 
 export type LessonProgressMinOrderByAggregateInput = {
@@ -449,10 +491,12 @@ export type LessonProgressMinOrderByAggregateInput = {
   last_seen_at?: Prisma.SortOrder
   completed_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+  position_seconds?: Prisma.SortOrder
 }
 
 export type LessonProgressSumOrderByAggregateInput = {
   progress_pct?: Prisma.SortOrder
+  position_seconds?: Prisma.SortOrder
 }
 
 export type LessonProgressCreateNestedManyWithoutMembershipInput = {
@@ -546,6 +590,8 @@ export type LessonProgressCreateWithoutMembershipInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
   lesson: Prisma.LessonCreateNestedOneWithoutLesson_progressInput
 }
 
@@ -557,6 +603,8 @@ export type LessonProgressUncheckedCreateWithoutMembershipInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
 }
 
 export type LessonProgressCreateOrConnectWithoutMembershipInput = {
@@ -598,6 +646,8 @@ export type LessonProgressScalarWhereInput = {
   last_seen_at?: Prisma.DateTimeNullableFilter<"LessonProgress"> | Date | string | null
   completed_at?: Prisma.DateTimeNullableFilter<"LessonProgress"> | Date | string | null
   updated_at?: Prisma.DateTimeFilter<"LessonProgress"> | Date | string
+  media_progress_json?: Prisma.JsonNullableFilter<"LessonProgress">
+  position_seconds?: Prisma.IntNullableFilter<"LessonProgress"> | number | null
 }
 
 export type LessonProgressCreateWithoutLessonInput = {
@@ -607,6 +657,8 @@ export type LessonProgressCreateWithoutLessonInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
   membership: Prisma.MembershipCreateNestedOneWithoutLesson_progressInput
 }
 
@@ -618,6 +670,8 @@ export type LessonProgressUncheckedCreateWithoutLessonInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
 }
 
 export type LessonProgressCreateOrConnectWithoutLessonInput = {
@@ -654,6 +708,8 @@ export type LessonProgressCreateManyMembershipInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
 }
 
 export type LessonProgressUpdateWithoutMembershipInput = {
@@ -663,6 +719,8 @@ export type LessonProgressUpdateWithoutMembershipInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lesson?: Prisma.LessonUpdateOneRequiredWithoutLesson_progressNestedInput
 }
 
@@ -674,6 +732,8 @@ export type LessonProgressUncheckedUpdateWithoutMembershipInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type LessonProgressUncheckedUpdateManyWithoutMembershipInput = {
@@ -684,6 +744,8 @@ export type LessonProgressUncheckedUpdateManyWithoutMembershipInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type LessonProgressCreateManyLessonInput = {
@@ -694,6 +756,8 @@ export type LessonProgressCreateManyLessonInput = {
   last_seen_at?: Date | string | null
   completed_at?: Date | string | null
   updated_at?: Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: number | null
 }
 
 export type LessonProgressUpdateWithoutLessonInput = {
@@ -703,6 +767,8 @@ export type LessonProgressUpdateWithoutLessonInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   membership?: Prisma.MembershipUpdateOneRequiredWithoutLesson_progressNestedInput
 }
 
@@ -714,6 +780,8 @@ export type LessonProgressUncheckedUpdateWithoutLessonInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type LessonProgressUncheckedUpdateManyWithoutLessonInput = {
@@ -724,6 +792,8 @@ export type LessonProgressUncheckedUpdateManyWithoutLessonInput = {
   last_seen_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  media_progress_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  position_seconds?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 
@@ -738,6 +808,8 @@ export type LessonProgressSelect<ExtArgs extends runtime.Types.Extensions.Intern
   last_seen_at?: boolean
   completed_at?: boolean
   updated_at?: boolean
+  media_progress_json?: boolean
+  position_seconds?: boolean
   lesson?: boolean | Prisma.LessonDefaultArgs<ExtArgs>
   membership?: boolean | Prisma.MembershipDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["lessonProgress"]>
@@ -752,6 +824,8 @@ export type LessonProgressSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   last_seen_at?: boolean
   completed_at?: boolean
   updated_at?: boolean
+  media_progress_json?: boolean
+  position_seconds?: boolean
   lesson?: boolean | Prisma.LessonDefaultArgs<ExtArgs>
   membership?: boolean | Prisma.MembershipDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["lessonProgress"]>
@@ -766,6 +840,8 @@ export type LessonProgressSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   last_seen_at?: boolean
   completed_at?: boolean
   updated_at?: boolean
+  media_progress_json?: boolean
+  position_seconds?: boolean
   lesson?: boolean | Prisma.LessonDefaultArgs<ExtArgs>
   membership?: boolean | Prisma.MembershipDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["lessonProgress"]>
@@ -780,9 +856,11 @@ export type LessonProgressSelectScalar = {
   last_seen_at?: boolean
   completed_at?: boolean
   updated_at?: boolean
+  media_progress_json?: boolean
+  position_seconds?: boolean
 }
 
-export type LessonProgressOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "lesson_id" | "membership_id" | "status" | "progress_pct" | "last_seen_at" | "completed_at" | "updated_at", ExtArgs["result"]["lessonProgress"]>
+export type LessonProgressOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "lesson_id" | "membership_id" | "status" | "progress_pct" | "last_seen_at" | "completed_at" | "updated_at" | "media_progress_json" | "position_seconds", ExtArgs["result"]["lessonProgress"]>
 export type LessonProgressInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   lesson?: boolean | Prisma.LessonDefaultArgs<ExtArgs>
   membership?: boolean | Prisma.MembershipDefaultArgs<ExtArgs>
@@ -812,6 +890,14 @@ export type $LessonProgressPayload<ExtArgs extends runtime.Types.Extensions.Inte
     last_seen_at: Date | null
     completed_at: Date | null
     updated_at: Date
+    /**
+     * Watched video/audio ranges, reported length and live-class join (migration 138).
+     */
+    media_progress_json: runtime.JsonValue | null
+    /**
+     * Where the learner stopped in the video or audio (migration 138).
+     */
+    position_seconds: number | null
   }, ExtArgs["result"]["lessonProgress"]>
   composites: {}
 }
@@ -1246,6 +1332,8 @@ export interface LessonProgressFieldRefs {
   readonly last_seen_at: Prisma.FieldRef<"LessonProgress", 'DateTime'>
   readonly completed_at: Prisma.FieldRef<"LessonProgress", 'DateTime'>
   readonly updated_at: Prisma.FieldRef<"LessonProgress", 'DateTime'>
+  readonly media_progress_json: Prisma.FieldRef<"LessonProgress", 'Json'>
+  readonly position_seconds: Prisma.FieldRef<"LessonProgress", 'Int'>
 }
     
 

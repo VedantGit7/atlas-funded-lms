@@ -4,6 +4,7 @@ import {
   outlineLessons,
   type LearnerCourseOutline,
 } from "../lessons/course-outline-model";
+import { videoEmbedSrc } from "../lessons/video-links";
 
 /**
  * What the course page says about a course (QA review 1 M38, m40): its size,
@@ -88,32 +89,5 @@ export function outlineUpNextLessonId(outline: LearnerCourseOutline | null): str
 
 /** Only YouTube and Vimeo links play on the course page. */
 export function promoVideoEmbedUrl(url: string | null): string | null {
-  if (!url) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url.trim());
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-  const host = parsed.hostname.toLowerCase().replace(/^www\.|^m\./, "");
-
-  let youtubeId: string | null = null;
-  if (host === "youtu.be") youtubeId = parsed.pathname.slice(1).split("/")[0] ?? null;
-  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    youtubeId =
-      parsed.searchParams.get("v") ??
-      /^\/(?:embed|shorts|live)\/([\w-]+)/.exec(parsed.pathname)?.[1] ??
-      null;
-  }
-  if (youtubeId && /^[\w-]{6,20}$/.test(youtubeId)) {
-    // The site's security policy frames www.youtube.com and player.vimeo.com only.
-    return `https://www.youtube.com/embed/${youtubeId}`;
-  }
-
-  if (host === "vimeo.com" || host === "player.vimeo.com") {
-    const vimeoId = /\/(?:video\/)?(\d{5,12})(?:$|\/)/.exec(parsed.pathname)?.[1];
-    if (vimeoId) return `https://player.vimeo.com/video/${vimeoId}`;
-  }
-  return null;
+  return videoEmbedSrc(url)?.src ?? null;
 }

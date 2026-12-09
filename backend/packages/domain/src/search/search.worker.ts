@@ -4,13 +4,14 @@ import {
   communityPostCreatedPayloadSchema,
   coursePublishedPayloadSchema,
   courseUnpublishedPayloadSchema,
+  courseUpdatedPayloadSchema,
   SEARCH_REINDEX_REQUESTED_EVENT,
 } from "./search.events";
 
 const moderationDecidedPayloadSchema = z
   .object({
     caseId: z.uuid(),
-    contentAction: z.enum(["delete"]).nullable().optional(),
+    contentAction: z.enum(["delete", "warn", "restore"]).nullable().optional(),
   })
   .loose();
 
@@ -39,7 +40,7 @@ export async function processSearchSourceEvent(
   }
 
   if (event.eventType === "moderation.decided") {
-    await processModerationDecidedEvent(tx, event.payload);
+    await processModerationDecidedEvent(tx, ctx, event.payload);
     return;
   }
 
@@ -102,10 +103,13 @@ async function processRevokeEvent(
 
 async function processModerationDecidedEvent(
   tx: Parameters<typeof searchRepository.upsertIndexEntry>[0],
+  ctx: ServiceCtx,
   payload: unknown,
 ): Promise<void> {
   const parsed = moderationDecidedPayloadSchema.safeParse(payload);
-  if (!parsed.success || parsed.data.contentAction !== "delete") {
+  const contentAction = parsed.success ? parsed.data.contentAction : null;
+  // "delete" hides the post; "restore" (an upheld appeal) brings it back.
+  if (!parsed.success || (contentAction !== "delete" && contentAction !== "restore")) {
     return;
   }
 
@@ -123,6 +127,11 @@ async function processModerationDecidedEvent(
 
   if (target.target_type === "post") {
     const adapter = getSearchSourceAdapter("community", "post");
+    if (adapter && contentAction === "restore") {
+      const projection = await adapter.buildIndexProjection(tx, ctx, target.target_id);
+      if (projection) await searchRepository.upsertIndexEntry(tx, projection);
+      return;
+    }
     if (adapter) {
       await searchRepository.removeIndexEntry(tx, {
         sourceContext: adapter.sourceContext,
@@ -177,6 +186,7 @@ export const SEARCH_OUTBOX_EVENTS = [
   SEARCH_REINDEX_REQUESTED_EVENT,
   "course.published",
   "course.unpublished",
+  "course.updated",
   "community.post.created",
   "certificate.issued",
   "certificate.revoked",
@@ -189,6 +199,9 @@ export function validateSearchEventPayload(eventType: string, payload: unknown):
   }
   if (eventType === "course.unpublished") {
     courseUnpublishedPayloadSchema.parse(payload);
+  }
+  if (eventType === "course.updated") {
+    courseUpdatedPayloadSchema.parse(payload);
   }
   if (eventType === "community.post.created") {
     communityPostCreatedPayloadSchema.parse(payload);

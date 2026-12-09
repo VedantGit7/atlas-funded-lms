@@ -241,8 +241,11 @@ describe("lesson body by type", () => {
   });
 
   it("shows assignment instructions or says there are none", () => {
-    expect(body({ kind: "assignment", body: "Write a plan" })).toContain("Write a plan");
-    expect(body({ kind: "assignment", body: null })).toContain("no instructions yet");
+    const unset = { kind: "assignment" as const, assessmentId: null, dueAt: null };
+    expect(body({ ...unset, body: "Write a plan" })).toContain("Write a plan");
+    expect(body({ ...unset, body: null })).toContain("no instructions yet");
+    // Nothing to hand in until the instructor sets it up (S1.12).
+    expect(body({ ...unset, body: "Write a plan" })).toContain("open for hand-in yet");
   });
 });
 

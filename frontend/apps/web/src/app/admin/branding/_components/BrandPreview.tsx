@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import type { z } from "zod";
-import { TenantLogo } from "@atlas/design-system";
+import { TenantLogo, resolveTenantLogoUrl } from "@atlas/design-system";
 import type { TenantBrandingViewSchema } from "@atlas/domain-branding/schemas/branding";
 import type { TenantThemeViewSchema } from "@atlas/domain-branding/schemas/theme";
 import { mapTenantThemeToSemanticPayload } from "@atlas/domain-branding/utils/theme-semantic-tokens";
@@ -95,6 +95,12 @@ export function BrandPreview({ branding, theme }: BrandPreviewProps) {
             <div className="text-white">
               <TenantLogo
                 publicName={branding.publicName ?? branding.displayName}
+                // Follows the preview's light/dark switch, not the admin's own theme.
+                logoUrl={resolveTenantLogoUrl({
+                  logoLightUrl: branding.logoLightUrl ?? null,
+                  logoDarkUrl: branding.logoDarkUrl ?? null,
+                  mode: previewMode,
+                })}
                 className="text-white"
               />
             </div>

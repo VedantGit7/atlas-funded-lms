@@ -12,6 +12,10 @@ export const TenantBrandingViewSchema = z.object({
   logoLight: BrandingAssetRefSchema.nullable(),
   logoDark: BrandingAssetRefSchema.nullable(),
   favicon: BrandingAssetRefSchema.nullable(),
+  /** Where the editor can show each saved image (draft included); null until uploaded. */
+  logoLightUrl: z.string().nullable().optional(),
+  logoDarkUrl: z.string().nullable().optional(),
+  faviconUrl: z.string().nullable().optional(),
   issuerName: z.string().max(160).nullable(),
   publicLandingCopy: z.record(z.string(), z.unknown()).nullable(),
   status: z.enum(["DRAFT", "PUBLISHED"]),

@@ -20,7 +20,20 @@ import {
   upsertLessonProgress,
 } from "./lesson-progress.repository";
 import { findLessonWithModuleAndCourse, isLessonLearnerVisible } from "./lessons.repository";
-import { hasPassedQuiz, quizAssessmentIdOf, quizLessonNeedsPass } from "./quiz-lessons";
+import {
+  applyMediaInput,
+  evaluateMediaCompletion,
+  lessonWatchRequired,
+  loadLessonCompletionRule,
+  mediaProgressProjection,
+  readMediaProgress,
+} from "./lesson-completion-rule";
+import {
+  hasPassedQuiz,
+  isAssignmentLesson,
+  quizAssessmentIdOf,
+  quizLessonNeedsPass,
+} from "./quiz-lessons";
 
 type ServiceCtx = {
   tenantId: string;
@@ -96,7 +109,26 @@ export async function recordLessonProgress(
     if (await hasPassedQuiz(tx, { assessmentId: quizId, membershipId: ctx.actorMembershipId })) {
       markCompleted = true;
     } else if (markCompleted) {
-      throw quizLessonNeedsPass();
+      throw quizLessonNeedsPass(isAssignmentLesson(lesson) ? "assignment" : "quiz");
+    }
+  }
+
+  // Video, audio and live classes complete by watching or joining
+  // (lesson-completion-rule.ts); quiz and assignment lessons get "manual"
+  // there and keep their own rule above.
+  const rule = await loadLessonCompletionRule(tx, lesson);
+  const media = applyMediaInput(
+    readMediaProgress(existing?.mediaProgress),
+    input,
+    rule,
+    new Date(),
+  );
+  const mediaCompletion = evaluateMediaCompletion(rule, media.next);
+  if (existingStatus !== "completed" && rule.kind !== "manual") {
+    if (mediaCompletion.met) {
+      markCompleted = true;
+    } else if (markCompleted && mediaCompletion.manualBlocked) {
+      throw lessonWatchRequired(rule);
     }
   }
   const completed = markCompleted || existingStatus === "completed";
@@ -105,12 +137,18 @@ export async function recordLessonProgress(
     input.positionSeconds !== undefined
       ? boundPositionSeconds(input.positionSeconds, lesson.durationSeconds)
       : (computePositionSeconds(existingPct, lesson.durationSeconds) ?? 0);
+  // Only the player's own saves move the resume point; the once-per-visit save
+  // sends back what it was given.
+  const playerSave = input.watched !== undefined && rule.kind !== "manual";
+  const tracksWatching = rule.kind !== "manual" && media.next.durationSeconds !== null;
 
   const nextPct = completed
     ? 100
     : shouldAdvanceProgressPct(
         existingPct,
-        computeProgressPct(positionSeconds, lesson.durationSeconds),
+        tracksWatching
+          ? mediaCompletion.watchedPct
+          : computeProgressPct(positionSeconds, lesson.durationSeconds),
         existingStatus,
       );
 
@@ -130,6 +168,10 @@ export async function recordLessonProgress(
     progressPct: nextPct,
     completedAt,
     existing,
+    ...(media.changed ? { mediaProgress: media.next } : {}),
+    ...(playerSave && input.positionSeconds !== undefined
+      ? { positionSeconds: Math.floor(input.positionSeconds) }
+      : {}),
   });
 
   if (
@@ -172,9 +214,11 @@ export async function recordLessonProgress(
     data: {
       status: saved.status,
       progressPct: saved.progressPct,
-      positionSeconds: computePositionSeconds(saved.progressPct, lesson.durationSeconds),
+      positionSeconds:
+        saved.positionSeconds ?? computePositionSeconds(saved.progressPct, lesson.durationSeconds),
       completedAt: saved.completedAt?.toISOString() ?? null,
       lastSeenAt: saved.lastSeenAt?.toISOString() ?? null,
+      media: mediaProgressProjection(rule, media.next),
     },
   };
 }

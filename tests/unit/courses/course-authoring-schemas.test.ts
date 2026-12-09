@@ -81,10 +81,10 @@ describe("course authoring schemas", () => {
 });
 
 describe("course state guards", () => {
-  it("allows editing only draft courses", () => {
+  it("allows editing draft and live courses, not courses in review", () => {
     expect(() => assertCourseEditable("DRAFT")).not.toThrow();
+    expect(() => assertCourseEditable("PUBLISHED")).not.toThrow();
     expect(() => assertCourseEditable("REVIEW")).toThrow();
-    expect(() => assertCourseEditable("PUBLISHED")).toThrow();
   });
 
   it("requires draft for publish submission", () => {

@@ -40,6 +40,12 @@ import {
 } from "./lessons.repository";
 import { findLessonProgress } from "./lesson-progress.repository";
 import {
+  loadLessonCompletionRule,
+  mediaProgressProjection,
+  readMediaProgress,
+  type LessonCompletionRule,
+} from "./lesson-completion-rule";
+import {
   boundPositionSeconds,
   computePositionSeconds,
   computeProgressPct,
@@ -49,6 +55,7 @@ import { parseContentMetadata, getEffectiveFeatures } from "./lesson-content-met
 import { findStorageReferenceById } from "./lesson-assets.repository";
 import { resolveArticleImages } from "./lesson-article-images";
 import { buildPlayerContent } from "./lesson-player-content";
+import { assessmentsRepository } from "../assessments/assessments.repository";
 import { loadQuizSummary } from "./quiz-summary";
 import type { LessonPlayerFile } from "./lesson-schemas";
 import { canManageCourse } from "../courses/course-studio-access";
@@ -141,7 +148,9 @@ function resolveVideoFields(input: { videoProvider?: string; videoUrl?: string }
 function mapProgressProjection(
   progress: Awaited<ReturnType<typeof findLessonProgress>>,
   durationSeconds: number | null,
+  rule: LessonCompletionRule,
 ) {
+  const media = mediaProgressProjection(rule, readMediaProgress(progress?.mediaProgress));
   if (!progress) {
     return {
       status: "not_started" as const,
@@ -149,15 +158,18 @@ function mapProgressProjection(
       positionSeconds: computePositionSeconds(0, durationSeconds),
       completedAt: null,
       lastSeenAt: null,
+      media,
     };
   }
 
   return {
     status: progress.status,
     progressPct: progress.progressPct,
-    positionSeconds: computePositionSeconds(progress.progressPct, durationSeconds),
+    positionSeconds:
+      progress.positionSeconds ?? computePositionSeconds(progress.progressPct, durationSeconds),
     completedAt: progress.completedAt?.toISOString() ?? null,
     lastSeenAt: progress.lastSeenAt?.toISOString() ?? null,
+    media,
   };
 }
 
@@ -261,6 +273,21 @@ export async function listLessonsForModule(
   };
 }
 
+/**
+ * The SCORM lesson type is switched off (owner decision D10, S1.11): it has no
+ * editor and learners only get the zip to download. SCORM *sections* work and
+ * stay. Lessons that already are SCORM keep their type.
+ */
+function assertLessonTypeOffered(lessonType: string | undefined, currentType?: string | null) {
+  if (lessonType === "scorm" && currentType !== "scorm") {
+    throw new AtlasHttpError({
+      code: "VALIDATION_ERROR",
+      status: 400,
+      message: "SCORM lessons aren't available. Add a SCORM section to the course instead.",
+    });
+  }
+}
+
 export async function createLesson(
   tx: TenantTx,
   ctx: ServiceCtx,
@@ -269,6 +296,7 @@ export async function createLesson(
 ) {
   const module = await requireOwnedModule(tx, ctx, moduleId);
   assertLessonEditable(module.courseStatus);
+  assertLessonTypeOffered(input.lessonType);
 
   const slug = input.slug ?? slugifyTitle(input.title);
   if (!slug) {
@@ -417,6 +445,18 @@ async function playerContentFor(
     ...built,
     body: await resolveArticleImages(tx, ctx, lesson.id, built.body),
   };
+  if (content.kind === "assignment" && content.assessmentId) {
+    const [item] = await assessmentsRepository.listAssessmentItems(tx, content.assessmentId);
+    return {
+      ...content,
+      maxMarks: item ? Number(item.points) : null,
+      quiz: await loadQuizSummary(tx, {
+        tenantId: ctx.tenantId,
+        assessmentId: content.assessmentId,
+        membershipId: viewer === "learner" ? ctx.actorMembershipId : null,
+      }),
+    };
+  }
   if (content.kind === "quiz" && content.assessmentId) {
     return {
       ...content,
@@ -550,7 +590,11 @@ export async function getLessonForPlayer(
       videoUrl: lesson.videoUrl,
       durationSeconds: lesson.durationSeconds,
       position: lesson.position,
-      progress: mapProgressProjection(progress, lesson.durationSeconds),
+      progress: mapProgressProjection(
+        progress,
+        lesson.durationSeconds,
+        await loadLessonCompletionRule(tx, lesson),
+      ),
       navigation,
       tags: tags.map(mapTagSummary),
       features,
@@ -582,6 +626,14 @@ export async function updateLesson(
 ) {
   const lesson = await requireOwnedLesson(tx, ctx, lessonId);
   assertLessonEditable(lesson.courseStatus);
+  assertLessonTypeOffered(
+    input.lessonType,
+    resolveLessonType({
+      contentJson: lesson.contentJson,
+      videoUrl: lesson.videoUrl,
+      videoProvider: lesson.videoProvider,
+    }),
+  );
 
   if (input.moduleId && input.moduleId !== lesson.moduleId) {
     const targetModule = await requireOwnedModule(tx, ctx, input.moduleId);

@@ -130,6 +130,51 @@ function AnswerBody({ value, taskId }: { value: unknown; taskId: string }) {
   );
 }
 
+/**
+ * The question's rubric and model answer, for the grader only (QA S1.12):
+ * what an assignment or written answer is marked against. Open by default so
+ * it sits beside the learner's work.
+ */
+function MarkingGuide({
+  guidance,
+}: {
+  guidance: GradingTaskDetail["answers"][number]["guidance"];
+}) {
+  const rubric = guidance?.rubric?.trim() ?? "";
+  const modelAnswer = guidance?.modelAnswer?.trim() ?? "";
+  if (!rubric && !modelAnswer) return null;
+  return (
+    <details
+      open
+      className="mt-4 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-low)]"
+    >
+      <summary className="cursor-pointer px-3 py-2 text-xs font-bold uppercase tracking-wide text-[var(--admin-on-surface-variant)]">
+        Marking guide
+      </summary>
+      <div className="space-y-3 border-t border-[var(--admin-border)] px-3 py-3">
+        {rubric ? (
+          <div>
+            <p className="text-xs font-semibold text-[var(--admin-on-surface)]">
+              Rubric <span className="font-normal">(markers only)</span>
+            </p>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[var(--admin-on-surface-variant)]">
+              {rubric}
+            </p>
+          </div>
+        ) : null}
+        {modelAnswer ? (
+          <div>
+            <p className="text-xs font-semibold text-[var(--admin-on-surface)]">Model answer</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[var(--admin-on-surface-variant)]">
+              {modelAnswer}
+            </p>
+          </div>
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
 export function GradingDetailPanel({ task }: GradingDetailPanelProps) {
   const router = useRouter();
   const scoreInputId = useId();
@@ -395,6 +440,7 @@ export function GradingDetailPanel({ task }: GradingDetailPanelProps) {
                   <div className="mt-3">
                     <AnswerBody value={answer.learnerAnswer} taskId={task.id} />
                   </div>
+                  <MarkingGuide guidance={answer.guidance} />
                 </div>
               </article>
             ))}

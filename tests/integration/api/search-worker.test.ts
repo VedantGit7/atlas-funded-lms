@@ -93,6 +93,49 @@ describeWithDb("search worker", () => {
     expect(entry).toBeNull();
   });
 
+  it("re-reads a live course on course.updated", async () => {
+    const fixture = await createCourseAuthoringFixture();
+    const ctx = {
+      tenantId: fixture.tenantId,
+      actorMembershipId: fixture.adminMembershipId,
+      requestId: "req_worker_updated",
+    };
+
+    await withTenantTx(authoringTenantTx(fixture, fixture.adminMembershipId), async (tx) => {
+      await tx.$executeRaw`
+        update courses
+        set status = 'PUBLISHED', title = 'Worker Course Before', updated_at = now()
+        where id = ${fixture.draftCourseId}::uuid
+      `;
+      await processSearchSourceEvent(tx, ctx, {
+        id: randomUUID(),
+        eventType: "course.published",
+        payload: { courseId: fixture.draftCourseId, publishedAt: new Date().toISOString() },
+      });
+
+      // Settings changed on the live course (8 Dec batch).
+      await tx.$executeRaw`
+        update courses set title = 'Worker Course After', updated_at = now()
+        where id = ${fixture.draftCourseId}::uuid
+      `;
+      await processSearchSourceEvent(tx, ctx, {
+        id: randomUUID(),
+        eventType: "course.updated",
+        payload: { courseId: fixture.draftCourseId, updatedAt: new Date().toISOString() },
+      });
+    });
+
+    const entry = await withTenantTx(authoringTenantTx(fixture), async (tx) =>
+      searchRepository.findIndexEntryByIdentity(tx, {
+        sourceContext: "learning",
+        sourceType: "course",
+        sourceId: fixture.draftCourseId,
+      }),
+    );
+
+    expect(entry?.title).toBe("Worker Course After");
+  });
+
   it("replay keeps same index identity without duplicate rows", async () => {
     const fixture = await createCourseAuthoringFixture();
 

@@ -356,3 +356,24 @@ describe.each([
     },
   );
 });
+
+describe("webhook signatures that don't verify (S0.3)", () => {
+  it("answers 400 for a Stripe webhook whose signature doesn't verify", async () => {
+    sdk.event.mockImplementation(() => {
+      throw new Error("No signatures found matching the expected signature for payload.");
+    });
+    await expect(
+      createStripePaymentProvider(config).parseWebhook({ rawBody: "body", signature: "forged" }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+  });
+
+  it("answers 400 for a Razorpay webhook whose signature doesn't verify", async () => {
+    const rawBody = JSON.stringify({ event: "payment.captured", payload: {} });
+    await expect(
+      createRazorpayPaymentProvider(config).parseWebhook({
+        rawBody,
+        signature: computeRazorpayWebhookSignature(rawBody, "someone-else"),
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+  });
+});

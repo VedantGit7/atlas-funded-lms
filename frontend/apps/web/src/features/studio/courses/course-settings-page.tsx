@@ -21,6 +21,7 @@ import {
   isCoursePublishDeleteSettingsSection,
 } from "./course-settings-metadata";
 import { CourseSettingsPublishDeletePage } from "./course-settings-publish-delete-page";
+import { canEditCourseContent } from "./content-visibility";
 
 type CourseDetail = z.infer<typeof studioCourseDetailSchema>;
 
@@ -42,7 +43,9 @@ function CourseSettingsPageInner({ course: initialCourse }: CourseSettingsPagePr
   const router = useRouter();
   const sectionId = searchParams.get("section");
   const [course, setCourse] = useState(initialCourse);
-  const editable = course.status === "DRAFT";
+  // Draft and live courses alike: a live course's price or settings shouldn't
+  // mean taking it offline. Only review and archive lock them.
+  const editable = canEditCourseContent(course.status);
 
   useEffect(() => {
     setCourse(initialCourse);

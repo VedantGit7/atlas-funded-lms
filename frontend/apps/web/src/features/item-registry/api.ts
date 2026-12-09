@@ -90,6 +90,10 @@ export async function listItems(query?: ItemListQuery): Promise<ItemListResponse
   return clientApi.get<ItemListResponse>(`/api/v1/items${suffix ? `?${suffix}` : ""}`);
 }
 
+export async function getItem(itemId: string): Promise<ItemDetailResponse> {
+  return clientApi.get<ItemDetailResponse>(`/api/v1/items/${encodeURIComponent(itemId)}`);
+}
+
 export async function createItem(body: CreateItemBody): Promise<ItemDetailResponse> {
   return clientApi.post<ItemDetailResponse>("/api/v1/items", body, "create-item");
 }
@@ -341,6 +345,7 @@ export const itemRegistryApi = {
   downloadItemImportTemplate,
   listItemTypes,
   listItems,
+  getItem,
   bulkSetItemStatus,
   bulkDeleteItems,
   listImportBatches,

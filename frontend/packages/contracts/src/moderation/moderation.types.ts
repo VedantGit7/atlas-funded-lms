@@ -44,6 +44,8 @@ export type SafeTargetProjection = {
   targetType: "post" | "comment";
   targetId: string;
   authorMembershipId: string;
+  /** The author's name as members see it, or null when they have none. */
+  authorName: string | null;
   previewText: string;
   title: string | null;
   deleted: boolean;

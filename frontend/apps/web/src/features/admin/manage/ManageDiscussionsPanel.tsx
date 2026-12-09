@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { ClientApiError, clientApi } from "../../../lib/client-api";
 import { ConfirmDialog } from "../../../components/patterns/ConfirmDialog";
+import { PageGate } from "../../../components/patterns/PageGate";
+import { notOnPlanMessage } from "../../../lib/plan-messages";
+import { isAuthorizationDenied, isNotOnPlan } from "../domain/admin-domain-shared";
 import {
   manageSearchInputClassName,
   manageSecondaryButtonClassName,
@@ -68,6 +71,8 @@ export function ManageDiscussionsPanel() {
   const [items, setItems] = useState<ModerationCaseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Why the cases couldn't be read at all: the plan or a permission (QA R2 H4). */
+  const [refusal, setRefusal] = useState<unknown>(null);
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null);
@@ -75,6 +80,7 @@ export function ManageDiscussionsPanel() {
   const loadCases = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setRefusal(null);
     try {
       const attempts = [
         "/api/v1/moderation/cases?limit=50&status=OPEN",
@@ -82,20 +88,29 @@ export function ManageDiscussionsPanel() {
         "/api/v1/moderation/cases?limit=50",
       ];
 
-      let loaded: ModerationCaseItem[] = [];
+      let loaded: ModerationCaseItem[] | null = null;
+      let lastError: Error | null = null;
       for (const path of attempts) {
         try {
           const response = await clientApi.get<CasesListResponse>(path);
           loaded = response.data.items;
           break;
-        } catch {
-          // try next query shape
+        } catch (caught) {
+          // A refusal won't change with another query shape.
+          if (isNotOnPlan(caught) || isAuthorizationDenied(caught)) throw caught;
+          lastError = caught instanceof Error ? caught : new Error("Request failed.");
         }
       }
+      // Every query failed: say so rather than showing "No open discussion cases".
+      if (!loaded) throw lastError ?? new Error("Request failed.");
 
       setItems(loaded.filter((item) => OPEN_STATUSES.has(item.status)));
     } catch (caught) {
-      setError(formatError(caught));
+      if (isNotOnPlan(caught) || isAuthorizationDenied(caught)) {
+        setRefusal(caught);
+      } else {
+        setError(formatError(caught));
+      }
       setItems([]);
     } finally {
       setLoading(false);
@@ -143,6 +158,26 @@ export function ManageDiscussionsPanel() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  if (isNotOnPlan(refusal)) {
+    return (
+      <PageGate
+        state="denied"
+        title="Discussions"
+        deniedMessage={notOnPlanMessage("Discussion moderation")}
+      />
+    );
+  }
+
+  if (isAuthorizationDenied(refusal)) {
+    return (
+      <PageGate
+        state="denied"
+        title="Discussions"
+        deniedMessage="You don't have permission to review discussion cases."
+      />
+    );
   }
 
   return (

@@ -14,6 +14,7 @@ import {
   mergeCourseCertificatesIntoTags,
   type CourseCertificatesSettings,
 } from "./course-certificates-settings";
+import { CourseCertificateDesignField } from "./course-settings-certificate-design-field";
 import { CourseSettingsCertificatesConfigurePanel } from "./course-settings-certificates-configure-panel";
 import {
   CourseSettingsFormFooter,
@@ -73,8 +74,8 @@ export function CourseSettingsCertificatesPanel({
 
   const disabled = !editable || saveMutation.isPending;
   const isDirty = !certificatesSettingsEqual(form, savedForm);
-  const showConfigurationWarning =
-    form.enabled && (!form.templateId || !isCertificateConfigurationComplete(form));
+  // No design picked means the academy's newest published one (S1.12).
+  const showConfigurationWarning = form.enabled && !isCertificateConfigurationComplete(form);
 
   function updateForm(patch: Partial<CourseCertificatesSettings>) {
     setForm((current) => {
@@ -126,7 +127,7 @@ export function CourseSettingsCertificatesPanel({
         <p
           className={`${statusBannerClassName} mb-6 border-[var(--admin-warning)]/30 bg-[var(--admin-warning)]/10 text-[var(--admin-warning)]`}
         >
-          This course is locked while in review or published.
+          Settings can’t be changed while this course is in review or archived.
         </p>
       ) : null}
 
@@ -167,6 +168,14 @@ export function CourseSettingsCertificatesPanel({
                 Note: Please configure the certificate for learners to download on their interface.
               </p>
             ) : null}
+
+            <CourseCertificateDesignField
+              value={form.templateId}
+              disabled={disabled}
+              onChange={(templateId) => {
+                updateForm({ templateId });
+              }}
+            />
 
             <CourseSettingsNavigationRow
               title="Design Certificates"

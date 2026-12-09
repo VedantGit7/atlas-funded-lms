@@ -2,12 +2,25 @@ import { AtlasHttpError } from "@atlas/core/http/errors";
 
 export type CourseLifecycleStatus = "DRAFT" | "REVIEW" | "PUBLISHED" | "ARCHIVED";
 
+/**
+ * A course's details and settings (title, description, pricing plans, cover,
+ * features…) can be changed while it is a draft or live, like its content:
+ * a live course's price shouldn't mean taking it offline. Review (the reviewer
+ * is looking at a fixed course) and archive lock them.
+ */
 export function assertCourseEditable(status: CourseLifecycleStatus): void {
-  if (status !== "DRAFT") {
+  if (status === "REVIEW") {
     throw new AtlasHttpError({
       code: "VALIDATION_ERROR",
       status: 409,
-      message: "Course cannot be edited in its current state.",
+      message: "This course is in review. You can change its settings after the review.",
+    });
+  }
+  if (status !== "DRAFT" && status !== "PUBLISHED") {
+    throw new AtlasHttpError({
+      code: "VALIDATION_ERROR",
+      status: 409,
+      message: "This course is archived. Restore it to change its settings.",
     });
   }
 }

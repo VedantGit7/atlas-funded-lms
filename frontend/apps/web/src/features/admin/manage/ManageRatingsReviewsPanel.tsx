@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Search, Star, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2, Search, Star, X } from "lucide-react";
 import { Select } from "@atlas/design-system";
-import { ClientApiError, clientApi, toast } from "../../../lib/client-api";
+import { ClientApiError, clientApi } from "../../../lib/client-api";
 import { ConfirmDialog } from "../../../components/patterns/ConfirmDialog";
 import {
   managePrimaryButtonClassName,
@@ -27,20 +27,21 @@ type ManageReviewItem = {
   rating: number;
   comment: string | null;
   status: ReviewStatus;
-  /** The academy's own review (owner decision D8): labelled for learners, not in the average. */
+  /**
+   * A review the academy wrote itself before D8 changed (8 Dec): no new ones
+   * can be added, and any left are labelled for learners and not in the average.
+   */
   addedByAcademy: boolean;
   createdAt: string;
 };
 
-/** Shown in the add dialog and on each academy review (QA review 1 M18, D8). */
+/** Shown when editing a leftover academy review (QA review 1 M18, D8). */
 export const ACADEMY_REVIEW_NOTE =
   "Learners see this review labelled “Added by the academy”. It isn't counted in the course's star rating.";
 
 type ReviewsListResponse = {
   data: { items: ManageReviewItem[] };
 };
-
-type CourseOption = { id: string; title: string };
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -76,7 +77,6 @@ export function ManageRatingsReviewsPanel() {
   const [statusFilter, setStatusFilter] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ManageReviewItem | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<ManageReviewItem | null>(null);
 
   const loadReviews = useCallback(async () => {
@@ -183,16 +183,6 @@ export function ManageRatingsReviewsPanel() {
             ariaLabel="Filter by status"
             className="min-w-[10rem] border border-[var(--admin-outline)] bg-[var(--admin-surface)] text-[var(--admin-on-surface)]"
           />
-          <button
-            type="button"
-            className={managePrimaryButtonClassName}
-            onClick={() => {
-              setCreateOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add academy review
-          </button>
         </div>
       </div>
 
@@ -313,17 +303,6 @@ export function ManageRatingsReviewsPanel() {
         </div>
       )}
 
-      <CreateReviewDialog
-        open={createOpen}
-        onClose={() => {
-          setCreateOpen(false);
-        }}
-        onCreated={(review) => {
-          setCreateOpen(false);
-          setItems((previous) => [review, ...previous]);
-        }}
-      />
-
       <EditReviewDialog
         item={editTarget}
         busy={busyId === editTarget?.id}
@@ -420,7 +399,6 @@ function EmptyReviews({ hasQuery }: { hasQuery: boolean }) {
 function ReviewFormDialog({
   open,
   title,
-  initialCourseId,
   initialRating,
   initialComment,
   busy,
@@ -431,70 +409,36 @@ function ReviewFormDialog({
 }: {
   open: boolean;
   title: string;
-  initialCourseId?: string;
   initialRating: number;
   initialComment: string;
   busy: boolean;
   submitLabel: string;
   note?: string;
   onClose: () => void;
-  onSubmit: (values: { courseId: string; rating: number; comment: string }) => Promise<void>;
+  onSubmit: (values: { rating: number; comment: string }) => Promise<void>;
 }) {
-  const [courses, setCourses] = useState<CourseOption[]>([]);
-  const [loadingCourses, setLoadingCourses] = useState(false);
-  const [courseId, setCourseId] = useState(initialCourseId ?? "");
   const [rating, setRating] = useState(String(initialRating));
   const [comment, setComment] = useState(initialComment);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setCourseId(initialCourseId ?? "");
     setRating(String(initialRating));
     setComment(initialComment);
     setLocalError(null);
-  }, [open, initialCourseId, initialRating, initialComment]);
-
-  useEffect(() => {
-    if (!open || initialCourseId) return;
-    let cancelled = false;
-    setLoadingCourses(true);
-    void clientApi
-      .get<{ data: { items: CourseOption[] } }>("/api/v1/courses?view=studio&limit=100")
-      .then((response) => {
-        if (!cancelled) setCourses(response.data.items);
-      })
-      .catch(() => {
-        if (!cancelled) setCourses([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCourses(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, initialCourseId]);
-
-  const courseOptions = useMemo(
-    () => courses.map((course) => ({ value: course.id, label: course.title })),
-    [courses],
-  );
+  }, [open, initialRating, initialComment]);
 
   if (!open) return null;
 
   async function handleSubmit(event: React.SyntheticEvent) {
     event.preventDefault();
-    if (!courseId) {
-      setLocalError("Select a course.");
-      return;
-    }
     const parsedRating = Number(rating);
     if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
       setLocalError("Rating must be between 1 and 5.");
       return;
     }
     setLocalError(null);
-    await onSubmit({ courseId, rating: parsedRating, comment: comment.trim() });
+    await onSubmit({ rating: parsedRating, comment: comment.trim() });
   }
 
   return (
@@ -531,25 +475,6 @@ function ReviewFormDialog({
         ) : null}
 
         <form className="mt-4 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
-          {!initialCourseId ? (
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium text-[var(--admin-on-surface-variant)]">
-                Course
-              </span>
-              {loadingCourses ? (
-                <p className="text-sm text-[var(--admin-on-surface-variant)]">Loading courses…</p>
-              ) : (
-                <Select
-                  value={courseId}
-                  onValueChange={setCourseId}
-                  options={[{ value: "", label: "Select a course" }, ...courseOptions]}
-                  ariaLabel="Course"
-                  className="w-full border border-[var(--admin-outline)] bg-[var(--admin-surface)] text-[var(--admin-on-surface)]"
-                />
-              )}
-            </label>
-          ) : null}
-
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-[var(--admin-on-surface-variant)]">
               Rating
@@ -603,52 +528,6 @@ function ReviewFormDialog({
   );
 }
 
-function CreateReviewDialog({
-  open,
-  onClose,
-  onCreated,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onCreated: (review: ManageReviewItem) => void;
-}) {
-  const [busy, setBusy] = useState(false);
-
-  return (
-    <ReviewFormDialog
-      open={open}
-      title="Add an academy review"
-      initialRating={5}
-      initialComment=""
-      busy={busy}
-      submitLabel="Add review"
-      note={ACADEMY_REVIEW_NOTE}
-      onClose={onClose}
-      onSubmit={async (values) => {
-        setBusy(true);
-        try {
-          const response = await clientApi.post<{ data: ManageReviewItem }>(
-            "/api/v1/manage/reviews",
-            {
-              courseId: values.courseId,
-              rating: values.rating,
-              comment: values.comment || undefined,
-              status: "APPROVED",
-            },
-            "review-create",
-            { successMessage: "Academy review added" },
-          );
-          onCreated(response.data);
-        } catch (caught) {
-          toast.error(formatError(caught));
-        } finally {
-          setBusy(false);
-        }
-      }}
-    />
-  );
-}
-
 function EditReviewDialog({
   item,
   busy,
@@ -684,7 +563,6 @@ function EditReviewDialog({
       open
       title="Edit academy review"
       note={ACADEMY_REVIEW_NOTE}
-      initialCourseId={item.courseId}
       initialRating={item.rating}
       initialComment={item.comment ?? ""}
       busy={busy}

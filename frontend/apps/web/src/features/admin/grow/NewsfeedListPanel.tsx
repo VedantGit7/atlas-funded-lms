@@ -421,7 +421,10 @@ export function NewsfeedListPanel() {
         </div>
         <div className="flex items-center gap-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--admin-on-surface)]">Newsfeed enabled</p>
+            {/* QA review 1 M44: this said "Newsfeed enabled" even while it was off. */}
+            <p className="text-sm font-semibold text-[var(--admin-on-surface)]">
+              Show Newsfeed to learners
+            </p>
             <p
               className={[
                 "text-xs",
@@ -430,13 +433,15 @@ export function NewsfeedListPanel() {
                   : "text-[var(--admin-danger)]",
               ].join(" ")}
             >
-              {settings?.enabled ? "Visible on learner dashboards" : "Hidden from all learners"}
+              {settings?.enabled
+                ? "On: learners see Newsfeed in their menu."
+                : "Off: learners don't see Newsfeed."}
             </p>
           </div>
           <ToggleSwitch
             checked={Boolean(settings?.enabled)}
             disabled={settingsBusy || settings == null}
-            ariaLabel="Toggle newsfeed visibility"
+            ariaLabel="Show Newsfeed to learners"
             onChange={(next) => {
               void toggleEnabled(next);
             }}

@@ -112,7 +112,7 @@ export function InlineLessonSettingsPanel({
 
       {!editable ? (
         <p className="border-b border-[var(--admin-warning)]/25 bg-[color-mix(in_srgb,var(--admin-warning)_8%,var(--admin-surface))] px-4 py-2.5 text-sm text-[var(--admin-warning)] md:px-6">
-          This lesson is locked while in review or published.
+          This lesson can’t be changed while the course is in review or archived.
         </p>
       ) : null}
 

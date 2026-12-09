@@ -6,12 +6,15 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bot,
+  CheckCircle2,
   Clock,
+  EyeOff,
   Loader2,
   Shield,
   Tag,
-  Trash2,
   User,
+  UserX,
+  XCircle,
 } from "lucide-react";
 import { AdminConfirmDialog } from "../../../components/shells/admin/AdminConfirmDialog";
 import { fieldClassName } from "../../../app/admin/branding/_components/branding-admin-shared";
@@ -40,10 +43,18 @@ import {
   type ModerationCaseItem,
 } from "../api";
 
+/**
+ * A decision the moderator picked, waiting for confirmation. Each action has
+ * its own wording, so "dismiss" and "resolve" no longer read the same (QA R2
+ * H26).
+ */
 type PendingDecision = {
   decisionKey: "actioned" | "rejected" | "closed";
-  contentAction?: "delete";
-  label: string;
+  contentAction?: "delete" | "warn";
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone: "danger" | "primary";
 };
 
 type TimelineEntry = {
@@ -68,8 +79,11 @@ function buildTimeline(detail: ModerationCaseItem): TimelineEntry[] {
   for (const decision of detail.decisions ?? []) {
     entries.push({
       id: decision.id,
-      title: decisionLabel(decision.decisionKey),
+      title: decisionLabel(decision.decisionKey, decision.metadata),
       occurredAt: decision.occurredAt,
+      ...(typeof decision.metadata?.["reason"] === "string"
+        ? { detail: `Note: ${decision.metadata["reason"]}` }
+        : {}),
       tone: decision.decisionKey === "begin_review" ? "warning" : "secondary",
     });
   }
@@ -163,10 +177,17 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
 
   const target = targetTypeMeta(detail.targetType);
   const TargetIcon = target.icon;
-  const canDecide = detail.status === "REVIEWING";
+  // Decide straight from a new report: "begin review" is no longer required
+  // before the buttons appear (QA R2 H26).
+  const canDecide = detail.status === "OPEN" || detail.status === "REVIEWING";
+  const canResolve = detail.status === "ACTIONED";
+  const what = detail.targetType === "comment" ? "comment" : "post";
+  const authorName = detail.target?.authorName ?? null;
+  const authorLabel = authorName ?? "the author";
+  const authorMembershipId = detail.target?.authorMembershipId ?? null;
 
   return (
-    <div className={`space-y-6 ${canDecide ? "pb-4" : ""}`}>
+    <div className={`space-y-6 ${canDecide || canResolve ? "pb-4" : ""}`}>
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--admin-border)] pb-5">
         <div className="space-y-3">
           <Link
@@ -191,7 +212,7 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
               {target.label} moderation case
             </h1>
             <p className={moderationPageDescClassName}>
-              Review evidence and record a decision for this report.
+              Read the reported {what}, then hide it, warn the author, or dismiss the report.
             </p>
           </div>
         </div>
@@ -213,7 +234,7 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
               {detail.target?.deleted ? (
                 <span className="inline-flex items-center gap-1 rounded bg-[color-mix(in_srgb,var(--admin-danger)_12%,var(--admin-surface))] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--admin-danger)]">
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Content deleted
+                  Hidden from members
                 </span>
               ) : null}
             </div>
@@ -236,6 +257,10 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
                 {detail.target?.previewText ?? "Content preview unavailable."}
               </p>
               <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--admin-border)] pt-4">
+                <span className="inline-flex items-center gap-1.5 rounded bg-[var(--admin-surface-high)] px-2 py-1 text-[12px] text-[var(--admin-on-surface-variant)]">
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                  By {authorName ?? "a member without a name"}
+                </span>
                 <span className="inline-flex items-center gap-1.5 rounded bg-[var(--admin-surface-high)] px-2 py-1 text-[12px] text-[var(--admin-on-surface-variant)]">
                   <TargetIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   {target.label}
@@ -356,7 +381,7 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
               <div className="flex items-center justify-between text-[13px]">
                 <span className="text-[var(--admin-on-surface-variant)]">Content visibility</span>
                 <span className="rounded bg-[var(--admin-surface-high)] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--admin-on-surface-variant)]">
-                  {detail.target?.deleted ? "Removed" : "Active"}
+                  {detail.target?.deleted ? "Hidden" : "Visible"}
                 </span>
               </div>
             </div>
@@ -371,59 +396,135 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
       ) : null}
 
       {canDecide ? (
-        <footer className={moderationStickyFooterClassName} aria-label="Decision controls">
+        <footer className={moderationStickyFooterClassName} aria-label="Decide this report">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <div className="flex-1">
-              <label htmlFor="decision-reason" className="sr-only">
-                Decision reason
+            <div className="flex-1 space-y-1.5">
+              <label
+                htmlFor="decision-reason"
+                className="text-[13px] font-semibold text-[var(--admin-on-surface)]"
+              >
+                Note to the author <span className="font-normal">(optional)</span>
               </label>
               <textarea
                 id="decision-reason"
                 value={reason}
+                maxLength={1000}
                 onChange={(event) => {
                   setReason(event.target.value);
                 }}
                 className={`${fieldClassName} min-h-20 resize-none`}
-                placeholder="Enter resolution reasoning (recommended for audit logs)…"
+                placeholder="Which guideline this breaks, or what to change next time"
+                aria-describedby="decision-reason-hint"
               />
+              <p
+                id="decision-reason-hint"
+                className="text-[12px] text-[var(--admin-on-surface-variant)]"
+              >
+                Sent with a hide or a warning, and kept in the audit log.
+              </p>
             </div>
-            <div className="flex w-full flex-col gap-2 lg:w-auto lg:min-w-[16rem]">
-              <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={outlineButtonClassName}
-                  onClick={() => {
-                    setPendingDecision({ decisionKey: "rejected", label: "Reject case" });
-                  }}
-                >
-                  Reject case
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-primary-container)] px-4 py-2 text-sm font-semibold text-[var(--admin-on-primary-container)] transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                  onClick={() => {
-                    setPendingDecision({ decisionKey: "closed", label: "Close case" });
-                  }}
-                >
-                  Close case (no action)
-                </button>
-              </div>
+            <div className="flex w-full flex-col gap-2 lg:w-auto lg:min-w-[17rem]">
               <button
                 type="button"
                 disabled={busy || detail.target?.deleted}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--admin-danger)] px-4 py-2.5 text-sm font-bold text-[var(--admin-on-danger)] shadow-md transition-all hover:opacity-90 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--admin-danger)] px-4 py-2.5 text-sm font-bold text-[var(--admin-on-danger)] shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   setPendingDecision({
                     decisionKey: "actioned",
                     contentAction: "delete",
-                    label: "Action and delete content",
+                    title: `Hide this ${what}?`,
+                    description: `Members will no longer see it, and ${authorLabel} gets a notice saying why. They can appeal; if the appeal is accepted, the ${what} comes back.`,
+                    confirmLabel: `Hide ${what}`,
+                    tone: "danger",
                   });
                 }}
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                Action &amp; delete content
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+                Hide {what}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--admin-warning)_45%,var(--admin-border))] bg-[color-mix(in_srgb,var(--admin-warning)_12%,var(--admin-surface))] px-4 py-2 text-sm font-semibold text-[var(--admin-on-surface)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => {
+                  setPendingDecision({
+                    decisionKey: "actioned",
+                    contentAction: "warn",
+                    title: "Warn the author?",
+                    description: `The ${what} stays visible. ${authorName ?? "The author"} gets a warning notice, with your note if you wrote one, and can appeal.`,
+                    confirmLabel: "Send warning",
+                    tone: "primary",
+                  });
+                }}
+              >
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                Warn the author
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className={`${outlineButtonClassName} inline-flex items-center justify-center gap-2`}
+                onClick={() => {
+                  setPendingDecision({
+                    decisionKey: "rejected",
+                    title: "Dismiss this report?",
+                    description: `Nothing breaks the guidelines: the ${what} stays up and ${authorLabel} isn't told about the report.`,
+                    confirmLabel: "Dismiss report",
+                    tone: "primary",
+                  });
+                }}
+              >
+                <XCircle className="h-4 w-4" aria-hidden="true" />
+                Dismiss report
+              </button>
+              {authorMembershipId ? (
+                <Link
+                  href={`/admin/members/${encodeURIComponent(authorMembershipId)}`}
+                  className="inline-flex items-center justify-center gap-1.5 pt-1 text-[13px] font-medium text-[var(--admin-primary)] hover:underline"
+                >
+                  <UserX className="h-4 w-4" aria-hidden="true" />
+                  Suspend {authorName ?? "the author"}&apos;s account…
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </footer>
+      ) : null}
+
+      {canResolve ? (
+        <footer className={moderationStickyFooterClassName} aria-label="Resolve this case">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[13px] text-[var(--admin-on-surface-variant)]">
+              {authorName ?? "The author"} can appeal this decision until you mark the case
+              resolved.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {authorMembershipId ? (
+                <Link
+                  href={`/admin/members/${encodeURIComponent(authorMembershipId)}`}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--admin-primary)] hover:underline"
+                >
+                  <UserX className="h-4 w-4" aria-hidden="true" />
+                  Suspend account…
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                disabled={busy}
+                className={`${outlineButtonClassName} inline-flex items-center gap-2`}
+                onClick={() => {
+                  setPendingDecision({
+                    decisionKey: "closed",
+                    title: "Mark this case resolved?",
+                    description:
+                      "The decision stands and the case leaves the queue. The author can no longer appeal it.",
+                    confirmLabel: "Mark resolved",
+                    tone: "primary",
+                  });
+                }}
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Mark resolved
               </button>
             </div>
           </div>
@@ -432,15 +533,11 @@ export function ModerationCaseDetailClient({ caseId }: { caseId: string }) {
 
       <AdminConfirmDialog
         open={pendingDecision != null}
-        title="Confirm decision"
-        description={
-          pendingDecision?.contentAction === "delete"
-            ? "Confirm deleting the reported content and recording this decision. This cannot be undone."
-            : `Confirm ${pendingDecision?.label.toLowerCase() ?? "this decision"}?`
-        }
-        confirmLabel="Confirm"
+        title={pendingDecision?.title ?? "Confirm decision"}
+        description={pendingDecision?.description ?? ""}
+        confirmLabel={pendingDecision?.confirmLabel ?? "Confirm"}
         busyLabel="Saving…"
-        tone={pendingDecision?.contentAction === "delete" ? "danger" : "primary"}
+        tone={pendingDecision?.tone ?? "primary"}
         busy={busy}
         error={errorMessage}
         onConfirm={() => {

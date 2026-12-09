@@ -81,9 +81,11 @@ export function LearnerNewsfeedFeed() {
   if (!enabled) {
     return (
       <div className="rounded-xl border border-dashed border-[var(--border)] px-6 py-16 text-center">
-        <h2 className="text-lg font-semibold text-[var(--foreground)]">Newsfeed is not enabled</h2>
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">
+          Newsfeed isn&rsquo;t available
+        </h2>
         <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-          Your academy has not turned on Newsfeed yet. Check back later for updates.
+          Your academy hasn&rsquo;t turned on Newsfeed.
         </p>
       </div>
     );

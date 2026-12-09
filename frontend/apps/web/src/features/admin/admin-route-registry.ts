@@ -98,7 +98,8 @@ export type AdminScreenId =
   | "T97"
   | "T98"
   | "T99"
-  | "T100";
+  | "T100"
+  | "T101";
 
 export type AdminRouteEntitlement =
   | "branding.custom_domain.enable"
@@ -238,6 +239,7 @@ export const ADMIN_ROUTE_REGISTRY: readonly AdminRouteContract[] = [
   { screenId: "T98", pathPattern: "/admin/marketing/newsfeed/:id" },
   { screenId: "T99", pathPattern: "/admin/sales/coupons/create" },
   { screenId: "T100", pathPattern: "/admin/sales/coupons/:id" },
+  { screenId: "T101", pathPattern: "/admin/admin-menu" },
 ] as const;
 
 /** Approved reuse paths — not duplicate admin routes. */

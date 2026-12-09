@@ -5,26 +5,20 @@ import type { z } from "zod";
 import { ClientApiError, clientApi } from "../../../../lib/client-api";
 import type { studioLessonDetailSchema } from "@atlas/contracts/lessons/lesson-schemas";
 import { inlineExpandClassName } from "../admin-form-dropdown-shared";
-import {
-  LessonVideoEmbed,
-  canEmbedLessonVideo,
-  inferVideoProviderFromUrl,
-} from "../../../lessons/lesson-video-embed";
-import {
-  inlineLessonGhostButtonClassName,
-  inlineLessonPrimaryDarkButtonClassName,
-} from "./inline-lesson-editor-shared";
+import { inlineLessonGhostButtonClassName } from "./inline-lesson-editor-shared";
 import { InlineLessonEditorHeader } from "./inline-lesson-editor-header";
 import { LessonArticleWorkspace } from "./lesson-article-workspace";
 import { LessonAttachmentsSidebar } from "./lesson-attachments-sidebar";
+import { LessonAssignmentWorkspace } from "./lesson-assignment-workspace";
 import { LessonLiveWorkspace } from "./lesson-live-workspace";
 import { LessonSectionQuizWorkspace } from "./lesson-section-quiz-workspace";
 import { LessonUploadWorkspace } from "./lesson-upload-workspace";
+import { LessonVideoWorkspace } from "./lesson-video-workspace";
 import { InlineLessonSettingsPanel } from "./inline-lesson-settings-panel";
 import { LessonStatusStrip } from "./lesson-status-strip";
 import { canEditCourseContent } from "../content-visibility";
 import { LessonBody } from "../../../lessons/lesson-body";
-import { normalizeLessonTypeForEditor, type InlineLessonEditorType } from "./lesson-type-meta";
+import { isInlineLessonFileType, normalizeLessonTypeForEditor } from "./lesson-type-meta";
 
 type StudioLessonDetail = z.infer<typeof studioLessonDetailSchema>;
 
@@ -43,17 +37,6 @@ function formatError(error: unknown): string {
   return "Failed to load lesson.";
 }
 
-function isUploadType(
-  lessonType: InlineLessonEditorType | "unsupported",
-): lessonType is Extract<InlineLessonEditorType, "video" | "audio" | "pdf" | "slides"> {
-  return (
-    lessonType === "video" ||
-    lessonType === "audio" ||
-    lessonType === "pdf" ||
-    lessonType === "slides"
-  );
-}
-
 export function InlineLessonEditor({
   courseId,
   lessonId,
@@ -64,8 +47,6 @@ export function InlineLessonEditor({
   const [lesson, setLesson] = useState<StudioLessonDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showEmbed, setShowEmbed] = useState(false);
-  const [embedUrl, setEmbedUrl] = useState("");
   const [viewMode, setViewMode] = useState<"editor" | "settings">("editor");
   const [showPreview, setShowPreview] = useState(false);
 
@@ -77,7 +58,6 @@ export function InlineLessonEditor({
         `/api/v1/lessons/${lessonId}?view=studio`,
       );
       setLesson(response.data);
-      setEmbedUrl(response.data.videoUrl ?? "");
     } catch (loadError) {
       setError(formatError(loadError));
       setLesson(null);
@@ -101,7 +81,6 @@ export function InlineLessonEditor({
   useEffect(() => {
     void loadLesson();
     setViewMode("editor");
-    setShowEmbed(false);
   }, [loadLesson, lessonId]);
 
   // Publishing or hiding this lesson's section from the outline changes what
@@ -109,34 +88,6 @@ export function InlineLessonEditor({
   useEffect(() => {
     if (visibilityVersion > 0) void refreshLesson();
   }, [refreshLesson, visibilityVersion]);
-
-  async function saveEmbedUrl() {
-    if (!lesson || !embedUrl.trim()) return;
-
-    const provider = inferVideoProviderFromUrl(embedUrl);
-    if (!provider) {
-      setError("Enter a valid YouTube, Vimeo, or Bunny video URL.");
-      return;
-    }
-
-    if (!canEmbedLessonVideo(provider, embedUrl)) {
-      setError("This video URL cannot be embedded. Check the link and try again.");
-      return;
-    }
-
-    try {
-      await clientApi.put(
-        `/api/v1/lessons/${lesson.id}`,
-        { videoProvider: provider, videoUrl: embedUrl.trim() },
-        "lesson-embed-save",
-      );
-      setShowEmbed(false);
-      setError(null);
-      await loadLesson();
-    } catch (saveError) {
-      setError(formatError(saveError));
-    }
-  }
 
   if (loading) {
     return (
@@ -170,10 +121,7 @@ export function InlineLessonEditor({
   // draft or live course can be edited (QA review 2 C2; S1.6).
   const editable = canEditCourseContent(lesson.courseStatus);
   const showAttachments = editorType !== "section_quiz";
-  const embedDraftProvider = embedUrl.trim() ? inferVideoProviderFromUrl(embedUrl) : null;
-  const embedDraftReady = Boolean(
-    embedDraftProvider && canEmbedLessonVideo(embedDraftProvider, embedUrl),
-  );
+  const playerFile = lesson.playerContent?.kind === "file" ? lesson.playerContent.file : null;
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col overflow-hidden ${inlineExpandClassName}`}>
@@ -187,7 +135,6 @@ export function InlineLessonEditor({
           showPreview
           onDeleted={onDeleted}
           onOpenSettings={() => {
-            setShowEmbed(false);
             setViewMode("settings");
           }}
           onOpenPreview={() => {
@@ -263,7 +210,6 @@ export function InlineLessonEditor({
           }}
           onSaved={(savedLesson) => {
             setLesson(savedLesson);
-            setEmbedUrl(savedLesson.videoUrl ?? "");
           }}
         />
       ) : (
@@ -285,72 +231,27 @@ export function InlineLessonEditor({
               ].join(" ")}
             >
               <div className="min-w-0">
-                {isUploadType(editorType) ? (
-                  <>
-                    <LessonUploadWorkspace
-                      lessonType={editorType}
-                      lessonId={lesson.id}
-                      lessonTitle={lesson.title}
-                      videoProvider={lesson.videoProvider ?? null}
-                      videoUrl={lesson.videoUrl ?? null}
-                      editable={editable}
-                      onEmbedVideo={() => {
-                        setError(null);
-                        setShowEmbed(true);
-                      }}
-                      onFileUploaded={() => {
-                        void loadLesson();
-                      }}
-                    />
-                    {showEmbed ? (
-                      <div className="mt-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4 motion-safe:animate-[admin-dropdown-in_0.18s_cubic-bezier(0.16,1,0.3,1)]">
-                        <label className="mb-2 block text-sm font-medium text-[var(--admin-on-surface)]">
-                          Embed video URL
-                        </label>
-                        <input
-                          className="w-full rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-low)] px-4 py-2.5 text-sm text-[var(--admin-on-surface)] outline-none focus:border-[var(--admin-primary)] focus:ring-2 focus:ring-[var(--admin-primary)]/30"
-                          placeholder="https://www.youtube.com/watch?v=…"
-                          value={embedUrl}
-                          onChange={(event) => {
-                            setEmbedUrl(event.target.value);
-                            setError(null);
-                          }}
-                        />
-                        {embedDraftReady && embedDraftProvider ? (
-                          <div className="mt-4">
-                            <p className="mb-2 text-xs font-medium text-[var(--admin-on-surface-variant)]">
-                              Preview
-                            </p>
-                            <LessonVideoEmbed
-                              provider={embedDraftProvider}
-                              url={embedUrl.trim()}
-                              title={lesson.title}
-                            />
-                          </div>
-                        ) : null}
-                        <div className="mt-3 flex gap-2">
-                          <button
-                            type="button"
-                            className={inlineLessonPrimaryDarkButtonClassName}
-                            onClick={() => {
-                              void saveEmbedUrl();
-                            }}
-                          >
-                            Save embed
-                          </button>
-                          <button
-                            type="button"
-                            className={inlineLessonGhostButtonClassName}
-                            onClick={() => {
-                              setShowEmbed(false);
-                            }}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </>
+                {editorType === "video" ? (
+                  <LessonVideoWorkspace
+                    key={lesson.id}
+                    lessonId={lesson.id}
+                    lessonTitle={lesson.title}
+                    videoProvider={lesson.videoProvider ?? null}
+                    videoUrl={lesson.videoUrl ?? null}
+                    editable={editable}
+                    onSaved={refreshLesson}
+                  />
+                ) : null}
+                {isInlineLessonFileType(editorType) ? (
+                  <LessonUploadWorkspace
+                    key={lesson.id}
+                    lessonType={editorType}
+                    lessonId={lesson.id}
+                    lessonTitle={lesson.title}
+                    file={playerFile}
+                    editable={editable}
+                    onChanged={refreshLesson}
+                  />
                 ) : null}
 
                 {editorType === "live" ? (
@@ -374,6 +275,15 @@ export function InlineLessonEditor({
                 ) : null}
                 {editorType === "section_quiz" ? (
                   <LessonSectionQuizWorkspace lesson={lesson} editable={editable} />
+                ) : null}
+                {editorType === "assignment" ? (
+                  <LessonAssignmentWorkspace
+                    lesson={lesson}
+                    editable={editable}
+                    onSaved={() => {
+                      void refreshLesson();
+                    }}
+                  />
                 ) : null}
 
                 {editorType === "unsupported" ? (

@@ -4,7 +4,7 @@ import {
   LEARNER_PRIMARY_NAV,
   type LearnerNavItem,
 } from "../../features/learner/learner-navigation";
-import { serverApi } from "../server-api";
+import { ServerApiError, serverApi } from "../server-api";
 export type LearnerNavigationProjection = {
   items: LearnerNavItem[];
   enabledEntitlements: Set<string>;
@@ -52,11 +52,58 @@ async function loadNewsfeedEnabled(): Promise<boolean> {
   }
 }
 
+/**
+ * Menu items that are only worth showing once the academy has put something
+ * in them (QA S2.1, review 1 M42 and internal 7.6): each reads the learner's
+ * own list, one item, through the same endpoint and permission as its page.
+ */
+const CONTENT_ITEMS: ReadonlyArray<{
+  href: string;
+  path: string;
+  hasContent: (data: Record<string, unknown>) => boolean;
+}> = [
+  { href: "/roadmap", path: "/api/v1/learning-paths?limit=1", hasContent: nonEmpty("items") },
+  { href: "/resources", path: "/api/v1/me/resources?limit=1", hasContent: nonEmpty("items") },
+  { href: "/diagnostic/me", path: "/api/v1/me/diagnostics", hasContent: nonEmpty("items") },
+  { href: "/readiness", path: "/api/v1/me/competency", hasContent: nonEmpty("composites") },
+];
+
+function nonEmpty(key: string) {
+  return (data: Record<string, unknown>) => {
+    const list = data[key];
+    return Array.isArray(list) && list.length > 0;
+  };
+}
+
+/** Hrefs of content items with nothing in them yet, or that the learner can't open. */
+export async function loadEmptyLearnerSections(): Promise<Set<string>> {
+  const results = await Promise.all(
+    CONTENT_ITEMS.map(async (item) => {
+      try {
+        const response = await serverApi.get<{ data: Record<string, unknown> }>(item.path);
+        return item.hasContent(response.data) ? null : item.href;
+      } catch (error) {
+        // Refused or missing: the page would only say so. Any other failure
+        // keeps the item, and its page explains what went wrong.
+        return error instanceof ServerApiError && [403, 404].includes(error.status)
+          ? item.href
+          : null;
+      }
+    }),
+  );
+  return new Set(results.filter((href): href is string => href !== null));
+}
+
 export async function loadLearnerNavigationProjection(): Promise<LearnerNavigationProjection> {
   try {
-    const response = await serverApi.get<{ data: EntitlementView[] }>("/api/v1/entitlements");
+    const [response, emptySections] = await Promise.all([
+      serverApi.get<{ data: EntitlementView[] }>("/api/v1/entitlements"),
+      loadEmptyLearnerSections(),
+    ]);
     const enabledEntitlements = collectEnabledEntitlements(response.data);
-    let items = filterLearnerNavigation(LEARNER_PRIMARY_NAV, enabledEntitlements);
+    let items = filterLearnerNavigation(LEARNER_PRIMARY_NAV, enabledEntitlements).filter(
+      (item) => !emptySections.has(item.href),
+    );
 
     if (enabledEntitlements.has("gamification.enable")) {
       const leaderboardsPublic = await loadLeaderboardsPublic();

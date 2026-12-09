@@ -8,11 +8,11 @@ import {
 } from "../../../frontend/apps/web/src/features/admin/admin-route-registry";
 
 describe("admin route registry", () => {
-  it("defines exact T1-T100 contract registry", () => {
+  it("defines exact T1-T101 contract registry", () => {
     const screenIds = [...new Set(listAdminScreenIds())];
-    expect(screenIds).toHaveLength(100);
+    expect(screenIds).toHaveLength(101);
     expect(screenIds[0]).toBe("T1");
-    expect(screenIds[99]).toBe("T100");
+    expect(screenIds[100]).toBe("T101");
   });
 
   it("maps known screens to approved paths", () => {
@@ -112,6 +112,7 @@ describe("admin route registry", () => {
     expect(getAdminRouteByScreenId("T98").pathPattern).toBe("/admin/marketing/newsfeed/:id");
     expect(getAdminRouteByScreenId("T99").pathPattern).toBe("/admin/sales/coupons/create");
     expect(getAdminRouteByScreenId("T100").pathPattern).toBe("/admin/sales/coupons/:id");
+    expect(getAdminRouteByScreenId("T101").pathPattern).toBe("/admin/admin-menu");
   });
 
   it("does not register forbidden duplicate admin content routes", () => {

@@ -43,10 +43,11 @@ export function SpaceFeed({ space, viewer, initialPosts, onJoined }: SpaceFeedPr
   const Glyph = spaceGlyph(space.slug || space.name);
   const visibility = visibilityMeta(space.visibility);
   const VisibilityIcon = visibility.icon;
-  const viewerName = authorDisplayName(
-    { membershipId: viewer.membershipId, displayName: viewer.displayName, roleKey: null },
-    viewer.membershipId,
-  );
+  const viewerName = authorDisplayName({
+    membershipId: viewer.membershipId,
+    displayName: viewer.displayName,
+    roleKey: null,
+  });
   const memberCount = (space.memberCount ?? 0) + (isMember && !space.isMember ? 1 : 0);
 
   async function createPost() {

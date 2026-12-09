@@ -151,12 +151,21 @@ describeWithDb("course images (S3.2, QA review 1 M21, M49)", () => {
     ).rejects.toThrow("ASSET_REFERENCE_NOT_FOUND");
   });
 
-  it("accepts PNG, JPEG and WebP only, and follows the course's edit lock", async () => {
+  it("accepts PNG, JPEG and WebP only, and follows the course's edit lock (archived only)", async () => {
     const fixture = await createLessonEngineFixture();
     await expect(startUpload(fixture, fixture.draftCourseId, "image/svg+xml")).rejects.toThrow(
       "UNSUPPORTED_COURSE_COVER_TYPE",
     );
-    // A published course's settings are locked, the image too.
+    // Settings stay editable on a live course, the image too; only an
+    // archived course is locked.
+    await expect(startUpload(fixture, fixture.publishedCourseId)).resolves.toMatchObject({
+      data: { asset: { purpose: "course.cover" } },
+    });
+    await withTenantTx(
+      lessonTenantTx(fixture),
+      (tx) =>
+        tx.$executeRaw`update public.courses set status = 'ARCHIVED' where id = ${fixture.publishedCourseId}::uuid`,
+    );
     await expect(startUpload(fixture, fixture.publishedCourseId)).rejects.toMatchObject({
       status: 409,
     });

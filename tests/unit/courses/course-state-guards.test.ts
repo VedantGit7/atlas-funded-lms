@@ -9,10 +9,13 @@ import {
 } from "../../../backend/apps/api/src/server/courses/course-state-guards";
 
 describe("course state guards", () => {
-  it("blocks editing review and published courses", () => {
-    expect(() => assertCourseEditable("REVIEW")).toThrow();
-    expect(() => assertCourseEditable("PUBLISHED")).toThrow();
-    expect(() => assertCourseEditable("ARCHIVED")).toThrow();
+  // A live course's settings and price can change without taking it offline;
+  // review and archive still lock them (S0.3 finding, 8 Dec batch).
+  it("allows settings on draft and live courses, not in review or archived", () => {
+    expect(() => assertCourseEditable("DRAFT")).not.toThrow();
+    expect(() => assertCourseEditable("PUBLISHED")).not.toThrow();
+    expect(() => assertCourseEditable("REVIEW")).toThrow(/in review/);
+    expect(() => assertCourseEditable("ARCHIVED")).toThrow(/archived/);
   });
 
   it("blocks publish unless draft", () => {

@@ -159,12 +159,29 @@ export const studioLessonResponseSchema = z.object({
   data: studioLessonOutlineItemSchema,
 });
 
+/**
+ * Watching a video, audio or live-class recording, or joining the class
+ * (lesson-completion-rule.ts). Absent or null: the lesson keeps "Mark complete".
+ */
+export const lessonMediaProgressSchema = z.object({
+  rule: z.enum(["watch", "live"]),
+  /** The share to play, in percent: the course's setting. */
+  requiredPct: z.number().int().min(50).max(100),
+  watchedPct: z.number().int().min(0).max(100),
+  /** The length the player reported; null until it has. */
+  durationSeconds: z.number().min(0).nullable(),
+  /** The seconds played, as merged [start, end) ranges. */
+  watched: z.array(z.tuple([z.number().min(0), z.number().min(0)])).max(200),
+  joinedLiveAt: z.iso.datetime().nullable(),
+});
+
 export const lessonProgressStateSchema = z.object({
   status: z.enum(["not_started", "in_progress", "completed"]),
   progressPct: z.number().int().min(0).max(100),
   positionSeconds: z.number().int().min(0).nullable(),
   completedAt: z.iso.datetime().nullable(),
   lastSeenAt: z.iso.datetime().nullable(),
+  media: lessonMediaProgressSchema.nullable().optional(),
 });
 
 /** A lesson's main file, signed for a short time so the player can show it. */
@@ -248,7 +265,19 @@ export const lessonPlayerContentSchema = z.discriminatedUnion("kind", [
     file: lessonPlayerFileSchema.nullable(),
     body: z.string().nullable(),
   }),
-  z.object({ kind: z.literal("assignment"), body: z.string().nullable() }),
+  z.object({
+    kind: z.literal("assignment"),
+    /** Instructions. */
+    body: z.string().nullable(),
+    /** Where the work is handed in; null until the instructor sets it up (S1.12). */
+    assessmentId: z.string().nullable(),
+    /** When the work is due (ISO), or null. */
+    dueAt: z.string().nullable(),
+    /** What the marks are out of. */
+    maxMarks: z.number().nullable().optional(),
+    /** The learner's submission so far, as for a quiz. */
+    quiz: lessonQuizSummarySchema.nullable().optional(),
+  }),
 ]);
 export type LessonPlayerContent = z.infer<typeof lessonPlayerContentSchema>;
 
@@ -414,6 +443,15 @@ export const lessonAssetBlobResponseSchema = z.object({
 export const lessonProgressBodySchema = mutationBodySchema({
   positionSeconds: z.coerce.number().int().min(0).max(86400).optional(),
   completed: z.boolean().optional(),
+  /** Seconds the player played since the last save, as [start, end) ranges. */
+  watched: z
+    .array(z.tuple([z.number().min(0).max(86400), z.number().min(0).max(86400)]))
+    .max(50)
+    .optional(),
+  /** The media's length, as the player reports it. */
+  mediaDurationSeconds: z.number().min(1).max(86400).optional(),
+  /** The learner opened the live class's join link from the lesson. */
+  joinedLive: z.literal(true).optional(),
   ...forbiddenIdentityFields,
 });
 

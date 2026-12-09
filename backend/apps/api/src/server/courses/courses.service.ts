@@ -134,6 +134,16 @@ export async function getPublishedCourseDetail(
     );
   }
 
+  return getLearnerCourseDetail(tx, ctx, courseId, resource);
+}
+
+/** The learner's view of a published course (also the public catalogue's). */
+export async function getLearnerCourseDetail(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  courseId: string,
+  resource?: ResourceRef,
+) {
   const loaded = getLoadedCourseProjection(tx, ctx, courseId, resource);
   const course = loaded?.course ?? (await findCourseAuthProjection({ tx, courseId }));
 

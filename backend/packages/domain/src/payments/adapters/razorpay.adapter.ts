@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { AtlasHttpError } from "@atlas/core/http/errors";
 import type {
   CreateCheckoutInput,
   CreateCheckoutResult,
@@ -140,7 +141,12 @@ function verifyRazorpayWebhookSignature(args: {
   const expectedBuf = Buffer.from(expected, "utf8");
   const providedBuf = Buffer.from(provided, "utf8");
   if (expectedBuf.length !== providedBuf.length || !timingSafeEqual(expectedBuf, providedBuf)) {
-    throw new Error("Invalid Razorpay webhook signature.");
+    // A forged or mangled request, not a server fault: answer 400, not 500.
+    throw new AtlasHttpError({
+      code: "VALIDATION_ERROR",
+      status: 400,
+      message: "Invalid Razorpay webhook signature.",
+    });
   }
 }
 

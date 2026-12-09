@@ -25,9 +25,7 @@ export function PaymentGatewayConfigForm({ gateway }: { gateway: PaymentGatewayV
 
   const secretRequired = !gateway.hasSecret;
   const valid =
-    userId.trim().length > 0 &&
-    publishableKey.trim().length > 0 &&
-    (!secretRequired || secretKey.trim().length > 0);
+    publishableKey.trim().length > 0 && (!secretRequired || secretKey.trim().length > 0);
 
   async function onSave() {
     if (!valid) return;
@@ -37,7 +35,7 @@ export function PaymentGatewayConfigForm({ gateway }: { gateway: PaymentGatewayV
       await clientApi.put<PaymentGatewayResponse>(
         `/api/v1/learner-billing/payment-gateways/${gateway.id}`,
         {
-          userId: userId.trim(),
+          ...(userId.trim() ? { userId: userId.trim() } : {}),
           publishableKey: publishableKey.trim(),
           ...(secretKey.trim() ? { secretKey: secretKey.trim() } : {}),
           isDefault,
@@ -72,7 +70,8 @@ export function PaymentGatewayConfigForm({ gateway }: { gateway: PaymentGatewayV
       <div className="max-w-xl space-y-5">
         <div className="space-y-2">
           <label htmlFor="pg-user-id" className={labelClassName}>
-            User Id<span className="text-[var(--admin-danger)]">*</span>
+            Account name{" "}
+            <span className="font-normal text-[var(--admin-on-surface-variant)]">(optional)</span>
           </label>
           <input
             id="pg-user-id"
@@ -80,7 +79,9 @@ export function PaymentGatewayConfigForm({ gateway }: { gateway: PaymentGatewayV
             onChange={(event) => {
               setUserId(event.target.value);
             }}
-            placeholder="Enter user id"
+            placeholder={
+              isRazorpay ? "For example, Main Razorpay account" : "For example, Main Stripe account"
+            }
             className={inputClassName}
           />
         </div>

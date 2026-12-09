@@ -181,6 +181,21 @@ describe("buildPlayerContent", () => {
     expect(build("video", { body: "Notes" })).toEqual({ kind: "video", body: "Notes" });
     expect(build("assignment", { body: wrap("Do it") })).toEqual({
       kind: "assignment",
+      assessmentId: null,
+      dueAt: null,
+      body: "Do it",
+    });
+    // Set up (S1.12): where the work is handed in, and when it's due.
+    expect(
+      build("assignment", {
+        body: wrap("Do it"),
+        assessmentId: " a-1 ",
+        assignment: { dueAt: "2026-12-20T18:29:00.000Z" },
+      }),
+    ).toEqual({
+      kind: "assignment",
+      assessmentId: "a-1",
+      dueAt: "2026-12-20T18:29:00.000Z",
       body: "Do it",
     });
   });

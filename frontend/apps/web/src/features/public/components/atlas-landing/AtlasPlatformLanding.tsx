@@ -361,13 +361,8 @@ export function AtlasPlatformLanding() {
                   { label: "FAQ", href: "#faq" },
                 ],
               },
-              {
-                title: "Legal",
-                links: [
-                  { label: "Privacy", href: "#" },
-                  { label: "Terms", href: "#" },
-                ],
-              },
+              // The platform has no privacy or terms page of its own yet, so no
+              // Legal column pointing at "#" (QA review 1 N2).
             ].map((col) => (
               <div key={col.title} className="min-w-[120px] flex-1">
                 <div className="mb-[18px] text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">

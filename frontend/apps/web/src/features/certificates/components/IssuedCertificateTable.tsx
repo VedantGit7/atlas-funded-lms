@@ -49,7 +49,7 @@ export function IssuedCertificateTable({
     return certificates.filter((certificate) => {
       if (statusFilter !== "all" && certificate.status !== statusFilter) return false;
       if (!query) return true;
-      const recipient = (certificate.recipientLabel ?? certificate.membershipId).toLowerCase();
+      const recipient = (certificate.recipientLabel?.trim() || "Unnamed member").toLowerCase();
       return (
         recipient.includes(query) ||
         certificate.credentialId.toLowerCase().includes(query) ||
@@ -160,7 +160,7 @@ export function IssuedCertificateTable({
               </tr>
             ) : (
               filtered.map((certificate) => {
-                const recipient = certificate.recipientLabel ?? certificate.membershipId;
+                const recipient = certificate.recipientLabel?.trim() || "Unnamed member";
                 const isSelected = certificate.id === selectedId;
                 return (
                   <tr

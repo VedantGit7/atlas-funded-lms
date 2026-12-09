@@ -151,6 +151,20 @@ function askedItemIdsOf(metadataJson: unknown): string[] | null {
 }
 
 export const gradingRepository = {
+  /** The mark and feedback of an attempt's marked grading task, if it was marked by hand. */
+  async findGradedResultForAttempt(
+    tx: TenantTx,
+    attemptId: string,
+  ): Promise<GradingResultJson | null> {
+    const rows = await tx.$queryRaw<Array<{ result_json: unknown }>>`
+      select result_json from grading_tasks
+      where attempt_id = ${attemptId}::uuid and status = 'graded'
+      order by updated_at desc
+      limit 1
+    `;
+    return parseGradingResult(rows[0]?.result_json);
+  },
+
   async findById(tx: TenantTx, taskId: string): Promise<GradingTaskRow | null> {
     const rows = await tx.$queryRaw<GradingTaskRow[]>`
       select
@@ -318,6 +332,8 @@ export const gradingRepository = {
       points: number;
       answerJson: unknown;
       pointsAwarded: number | null;
+      /** What the grader marks against (the question's answer key); learners never get it. */
+      guidance: { rubric: string | null; modelAnswer: string | null };
     }>
   > {
     const manualTypes = [...MANUAL_ITEM_TYPE_KEYS];
@@ -331,12 +347,16 @@ export const gradingRepository = {
         points: unknown;
         answer_json: unknown;
         points_awarded: unknown;
+        rubric: string | null;
+        model_answer: string | null;
       }>
     >`
       select
         ai.id::text as assessment_item_id,
         items.item_type_key,
         items.stem_json,
+        nullif(btrim(items.explanation_json->'answerKey'->>'rubric'), '') as rubric,
+        nullif(btrim(items.explanation_json->'answerKey'->>'modelAnswer'), '') as model_answer,
         ai.points,
         aa.answer_json,
         aa.points_awarded
@@ -358,6 +378,7 @@ export const gradingRepository = {
       points: decimalToNumber(row.points),
       answerJson: row.answer_json,
       pointsAwarded: row.points_awarded == null ? null : decimalToNumber(row.points_awarded),
+      guidance: { rubric: row.rubric, modelAnswer: row.model_answer },
     }));
   },
 

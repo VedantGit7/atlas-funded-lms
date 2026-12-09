@@ -74,6 +74,7 @@ type AdminNavGroupId =
   | "analyse"
   | "configuration"
   | "data"
+  | "developer"
   | "more";
 
 const GROUP_ORDER: ReadonlyArray<{ id: AdminNavGroupId; label: string }> = [
@@ -86,6 +87,7 @@ const GROUP_ORDER: ReadonlyArray<{ id: AdminNavGroupId; label: string }> = [
   { id: "analyse", label: "Analyse" },
   { id: "configuration", label: "Configuration" },
   { id: "data", label: "Data" },
+  { id: "developer", label: "Developer" },
   { id: "more", label: "More" },
 ];
 
@@ -125,6 +127,10 @@ const NAV_META: Record<string, { group: AdminNavGroupId; icon: LucideIcon; expan
     "/admin/exports": { group: "data", icon: Download },
     "/admin/deletion-requests": { group: "data", icon: Trash2 },
   };
+
+const SIMPLE_MENU_GROUPS: Record<string, AdminNavGroupId> = {
+  "/admin/analytics": "analyse",
+};
 
 export type AdminNavChildItem = {
   href: string;
@@ -178,7 +184,14 @@ export function groupAdminNavigation(items: readonly AdminNavItem[]): AdminNavGr
   const buckets = new Map<AdminNavGroupId, AdminNavGroupedItem[]>();
 
   for (const item of items) {
-    const meta = NAV_META[item.href] ?? { group: "more" as AdminNavGroupId, icon: Circle };
+    const baseMeta = NAV_META[item.href] ?? { group: "more" as AdminNavGroupId, icon: Circle };
+    // Simple menu (QA S2.3): developer pages sit together under "Developer",
+    // and Analytics joins Reports and Insights instead of a group of its own.
+    const simpleGroup = item.simpleMenu ? SIMPLE_MENU_GROUPS[item.href] : undefined;
+    const group: AdminNavGroupId = item.inDeveloperArea
+      ? "developer"
+      : (simpleGroup ?? baseMeta.group);
+    const meta = { ...baseMeta, group };
     const bucket = buckets.get(meta.group) ?? [];
     bucket.push({
       href: item.href,

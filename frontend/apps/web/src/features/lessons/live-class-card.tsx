@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CalendarPlus, ChevronDown, ExternalLink, PlayCircle, Video } from "lucide-react";
 import type { z } from "zod";
 import type { lessonPlayerContentSchema } from "@atlas/contracts/lessons/lesson-schemas";
@@ -16,6 +16,9 @@ import {
   type LiveClassCalendarEvent,
 } from "@atlas/contracts/lessons/live-class.contract";
 import { currentAcademyFormat } from "../../lib/format/academy-format";
+import { useOptionalLessonProgress } from "./lesson-progress-context";
+import { TrackedLessonVideo } from "./tracked-media";
+import { videoEmbedSrc } from "./video-links";
 
 type LessonPlayerContent = z.infer<typeof lessonPlayerContentSchema>;
 export type LiveDetails = Extract<LessonPlayerContent, { kind: "live" }>["live"];
@@ -161,12 +164,18 @@ export function LiveSessionCard({
   title = "Live class",
   pageUrl = null,
   viewerZone = viewerTimeZone(),
+  onJoin,
+  recording = null,
 }: {
   live: LiveDetails;
   now: number;
   title?: string;
   pageUrl?: string | null;
   viewerZone?: string;
+  /** Called when the learner opens the join link (it counts as attending). */
+  onJoin?: () => void;
+  /** The recording played in the page, when it's a YouTube or Vimeo video. */
+  recording?: ReactNode;
 }) {
   const phase = live ? liveClassPhase(live, now) : "unscheduled";
   const providerName =
@@ -258,7 +267,12 @@ export function LiveSessionCard({
       ) : null}
 
       {phase === "ended" ? (
-        live.recordingUrl ? (
+        live.recordingUrl && recording ? (
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold text-foreground">Recording</h3>
+            {recording}
+          </div>
+        ) : live.recordingUrl ? (
           <a
             href={live.recordingUrl}
             target="_blank"
@@ -281,6 +295,7 @@ export function LiveSessionCard({
               target="_blank"
               rel="noopener noreferrer"
               className={primaryActionClassName}
+              onClick={onJoin}
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
               Join live class
@@ -340,6 +355,12 @@ export function LiveSession({ live, title }: { live: LiveDetails; title: string 
   useEffect(() => {
     setPageUrl(window.location.href);
   }, []);
+  const lesson = useOptionalLessonProgress();
+  const reportLivePhase = lesson?.reportLivePhase;
+  const phase = live && now !== null ? liveClassPhase(live, now) : null;
+  useEffect(() => {
+    if (phase && reportLivePhase) reportLivePhase(phase);
+  }, [phase, reportLivePhase]);
 
   if (now === null) {
     return (
@@ -350,5 +371,23 @@ export function LiveSession({ live, title }: { live: LiveDetails; title: string 
     );
   }
 
-  return <LiveSessionCard live={live} now={now} title={title} pageUrl={pageUrl} />;
+  const recordingUrl = live?.recordingUrl ?? null;
+  return (
+    <LiveSessionCard
+      live={live}
+      now={now}
+      title={title}
+      pageUrl={pageUrl}
+      {...(lesson ? { onJoin: lesson.joinLive } : {})}
+      recording={
+        recordingUrl && videoEmbedSrc(recordingUrl) ? (
+          <TrackedLessonVideo
+            url={recordingUrl}
+            title={`${title}: recording`}
+            className="aspect-video w-full rounded-lg border border-border"
+          />
+        ) : null
+      }
+    />
+  );
 }

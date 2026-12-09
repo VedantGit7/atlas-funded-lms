@@ -8,6 +8,7 @@ import {
 } from "../../lib/server/admin-shell-context";
 import { buildTenantUnavailableUrl } from "../../lib/tenant-unavailable-redirect";
 import { redirectUnauthenticatedToLogin } from "../../lib/server/shell-auth-redirect";
+import { isMarketingEmailEnabled } from "../../lib/server/marketing-email";
 import { TenantAdminShellClient } from "./TenantAdminShellClient";
 
 type TenantAdminShellGateProps = {
@@ -72,6 +73,7 @@ export async function TenantAdminShellGate({ children }: TenantAdminShellGatePro
       navigationItems={context.navigation.items}
       pendingReviewCount={context.navigation.pendingReviewCount}
       mfaEnabled={context.navigation.mfaEnabled}
+      marketingEmailEnabled={isMarketingEmailEnabled()}
     >
       {children}
     </TenantAdminShellClient>

@@ -9,10 +9,7 @@ import {
 } from "../../../backend/apps/api/src/server/courses/course-authoring.service";
 import { studioCourseListQuerySchema } from "../../../backend/apps/api/src/server/courses/course-authoring-schemas";
 import { archiveManageLearner } from "../../../backend/apps/api/src/server/manage/manage-learners.service";
-import {
-  createManageReview,
-  updateManageReview,
-} from "../../../backend/apps/api/src/server/manage/manage-reviews.service";
+import { updateManageReview } from "../../../backend/apps/api/src/server/manage/manage-reviews.service";
 import { getCourseReviews } from "../../../backend/apps/api/src/server/reviews/reviews.service";
 import {
   adminCtx,
@@ -25,7 +22,9 @@ import {
 
 /**
  * QA S1.7 against Postgres (review 1 C17, C20, M12, M18 with owner decision
- * D8 "keep, labelled", m44; review 2 H3, H5).
+ * D8, m44; review 2 H3, H5). D8 changed on 8 Dec from "keep, labelled" to
+ * "remove": the academy can't add reviews any more; any it added before stay
+ * labelled and out of the average until they're deleted.
  */
 const describeWithDb =
   process.env["DATABASE_URL"] && process.env["PLATFORM_DATABASE_URL"] ? describe : describe.skip;
@@ -161,7 +160,7 @@ describeWithDb("access, roles and people safety (S1.7)", () => {
     ).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/Members page/) });
   });
 
-  describe("academy reviews (D8: keep, labelled)", () => {
+  describe("academy reviews (D8: removed)", () => {
     async function publishedCourseWithLearnerReview() {
       const fixture = await createCourseAuthoringFixture();
       await asAdmin(fixture, async (tx) => {
@@ -185,32 +184,26 @@ describeWithDb("access, roles and people safety (S1.7)", () => {
       );
     }
 
-    it("adds the academy's review without touching the learner's, labelled and outside the average", async () => {
+    it("offers no way to add an academy review", async () => {
+      const service =
+        await import("../../../backend/apps/api/src/server/manage/manage-reviews.service");
+      const repository =
+        await import("../../../backend/apps/api/src/server/manage/manage-reviews.repository");
+      expect(Object.keys(service)).not.toContain("createManageReview");
+      expect(Object.keys(repository.manageReviewsRepository)).not.toContain("insertAdminReview");
+    });
+
+    it("keeps an academy review added before D8 labelled and outside the average", async () => {
       const fixture = await publishedCourseWithLearnerReview();
-
-      const added = await asAdmin(fixture, (tx) =>
-        createManageReview(tx, adminCtx(fixture), {
-          courseId: fixture.draftCourseId,
-          rating: 5,
-          comment: "Our flagship course.",
-        }),
-      );
-      expect(added.data).toMatchObject({
-        membershipId: fixture.adminMembershipId,
-        addedByAcademy: true,
-        rating: 5,
+      await asAdmin(fixture, async (tx) => {
+        await tx.$executeRaw`
+          insert into course_reviews (id, tenant_id, course_id, membership_id, rating, comment,
+                                      status, added_by_academy, created_at, updated_at)
+          values (${randomUUID()}::uuid, ${fixture.tenantId}::uuid, ${fixture.draftCourseId}::uuid,
+                  ${fixture.adminMembershipId}::uuid, 5, 'Our flagship course.', 'APPROVED',
+                  true, now(), now())
+        `;
       });
-
-      // Naming a learner to write as is no longer accepted.
-      await expect(
-        asAdmin(fixture, (tx) =>
-          createManageReview(tx, adminCtx(fixture), {
-            courseId: fixture.draftCourseId,
-            membershipId: fixture.learnerMembershipId,
-            rating: 5,
-          }),
-        ),
-      ).rejects.toThrow();
 
       const view = await learnerView(fixture);
       expect(view.data.aggregate).toEqual({ average: 2, count: 1 });

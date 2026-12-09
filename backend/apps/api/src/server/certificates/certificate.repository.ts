@@ -226,11 +226,17 @@ export const certificateRepository = {
     return rows.length > 0;
   },
 
+  /**
+   * The name printed on a certificate: the learner's display name, else the
+   * name they signed up with. Never the email: the verify page is public
+   * (QA R2 C10: a learner without a display name got the design's sample name).
+   */
   async membershipDisplayName(tx: TenantTx, membershipId: string): Promise<string | null> {
     const rows = await tx.$queryRaw<Array<{ display_name: string | null }>>`
-      select mp.display_name
+      select coalesce(nullif(btrim(mp.display_name), ''), nullif(btrim(ap.name), '')) as display_name
       from memberships m
       left join member_profiles mp on mp.membership_id = m.id
+      left join auth_principals ap on ap.id = m.auth_principal_id
       where m.id = ${membershipId}::uuid
         and m.status = 'ACTIVE'
       limit 1
@@ -267,7 +273,18 @@ export const certificateRepository = {
         serial_number,
         design_snapshot_json,
         design_snapshot_hash,
-        recipient_name,
+        -- A certificate issued before the learner had a display name stored
+        -- none (QA R2 C10); fill it the way issuing does now (S1.12).
+        coalesce(
+          nullif(btrim(recipient_name), ''),
+          (
+            select coalesce(nullif(btrim(mp.display_name), ''), nullif(btrim(ap.name), ''))
+            from memberships m
+            left join member_profiles mp on mp.membership_id = m.id
+            left join auth_principals ap on ap.id = m.auth_principal_id
+            where m.id = certificates.membership_id
+          )
+        ) as recipient_name,
         course_title,
         status_list_index,
         vc_json,
@@ -304,7 +321,18 @@ export const certificateRepository = {
         serial_number,
         design_snapshot_json,
         design_snapshot_hash,
-        recipient_name,
+        -- A certificate issued before the learner had a display name stored
+        -- none (QA R2 C10); fill it the way issuing does now (S1.12).
+        coalesce(
+          nullif(btrim(recipient_name), ''),
+          (
+            select coalesce(nullif(btrim(mp.display_name), ''), nullif(btrim(ap.name), ''))
+            from memberships m
+            left join member_profiles mp on mp.membership_id = m.id
+            left join auth_principals ap on ap.id = m.auth_principal_id
+            where m.id = certificates.membership_id
+          )
+        ) as recipient_name,
         course_title,
         status_list_index,
         vc_json,

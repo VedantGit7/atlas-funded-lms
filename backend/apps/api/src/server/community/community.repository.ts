@@ -84,6 +84,12 @@ export const communityRepository = {
             from posts p
             where p.space_id = cs.id
               and p.deleted_at is null
+              and p.status = 'published'
+              and not exists (
+                select 1 from lessons l
+                where l.tenant_id = p.tenant_id
+                  and l.content_json->>'discussionPostId' = p.id::text
+              )
           ) as post_count,
           (
             select count(*)::bigint
@@ -352,13 +358,21 @@ export const communityRepository = {
   },
 
   async listPostsInSpace(tx: TenantTx, spaceId: string): Promise<PostRow[]> {
+    // A lesson's comments hang off a post the lesson points at
+    // (lesson-discussion.service). Learners reach it from the lesson; it isn't
+    // a community post, so the space never lists it (QA R2 H25, S1.13).
     const rows = await tx.$queryRaw<Array<Record<string, unknown>>>`
-      select *
-      from posts
-      where space_id = ${spaceId}::uuid
-        and deleted_at is null
-        and status = 'published'
-      order by created_at desc
+      select p.*
+      from posts p
+      where p.space_id = ${spaceId}::uuid
+        and p.deleted_at is null
+        and p.status = 'published'
+        and not exists (
+          select 1 from lessons l
+          where l.tenant_id = p.tenant_id
+            and l.content_json->>'discussionPostId' = p.id::text
+        )
+      order by p.created_at desc
     `;
 
     return rows.map(mapPostRow);
@@ -538,6 +552,50 @@ export const communityRepository = {
     `;
 
     return count > 0;
+  },
+
+  /**
+   * Bring back a post or comment a moderator hid, when the author's appeal is
+   * upheld (QA R2 H26). Only undoes a soft delete; nothing else changes.
+   */
+  async restoreComment(tx: TenantTx, commentId: string): Promise<boolean> {
+    const count = await tx.$executeRaw`
+      update comments
+      set deleted_at = null, updated_at = now(), status = 'published'
+      where id = ${commentId}::uuid
+        and deleted_at is not null
+    `;
+
+    return count > 0;
+  },
+
+  async restorePost(tx: TenantTx, postId: string): Promise<boolean> {
+    const count = await tx.$executeRaw`
+      update posts
+      set deleted_at = null, updated_at = now(), status = 'published'
+      where id = ${postId}::uuid
+        and deleted_at is not null
+    `;
+
+    return count > 0;
+  },
+
+  /** A member's name as the community shows it (profile name, else sign-up name). */
+  async findMemberDisplayName(tx: TenantTx, membershipId: string): Promise<string | null> {
+    const rows = await tx.$queryRaw<Array<{ display_name: string | null }>>`
+      select coalesce(nullif(btrim(mp.display_name), ''), nullif(btrim(ap.name), '')) as display_name
+      from memberships m
+      left join member_profiles mp
+        on mp.membership_id = m.id
+       and mp.tenant_id = m.tenant_id
+       and mp.deleted_at is null
+      left join auth_principals ap on ap.id = m.auth_principal_id
+      where m.id = ${membershipId}::uuid
+        and m.tenant_id = current_setting('app.tenant_id')::uuid
+      limit 1
+    `;
+
+    return rows[0]?.display_name ?? null;
   },
 
   async softDeletePost(tx: TenantTx, postId: string): Promise<boolean> {
@@ -839,13 +897,16 @@ export const communityRepository = {
     >`
       select
         m.id::text as membership_id,
-        mp.display_name,
+        -- The profile name, else the name they signed up with (QA R2 H25:
+        -- members without a profile showed as "Member 92f3"). Never the email.
+        coalesce(nullif(btrim(mp.display_name), ''), nullif(btrim(ap.name), '')) as display_name,
         gm.role_key
       from memberships m
       left join member_profiles mp
         on mp.membership_id = m.id
        and mp.tenant_id = m.tenant_id
        and mp.deleted_at is null
+      left join auth_principals ap on ap.id = m.auth_principal_id
       left join group_memberships gm
         on gm.membership_id = m.id
        and gm.space_id = nullif(${args.spaceId}, '')::uuid

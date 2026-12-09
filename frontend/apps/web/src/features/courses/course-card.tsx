@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ArrowRight,
   BookOpen,
   Calculator,
   GraduationCap,
@@ -168,11 +169,19 @@ function initials(name: string): string {
 
 type CourseCardProps = {
   course: CourseCardData;
-  wishlisted: boolean;
-  onToggleWishlist: (id: string) => void;
+  /** The wishlist heart shows only where the page keeps a wishlist. */
+  wishlisted?: boolean;
+  onToggleWishlist?: (id: string) => void;
+  /** A call to action under the price for courses not joined yet, e.g. "View course". */
+  viewLabel?: string;
 };
 
-export function CourseCard({ course, wishlisted, onToggleWishlist }: CourseCardProps) {
+export function CourseCard({
+  course,
+  wishlisted = false,
+  onToggleWishlist,
+  viewLabel,
+}: CourseCardProps) {
   const { tone } = courseVisual(course.category, course.title);
   const enrolled = course.enrollmentStatus === "enrolled";
   const discountPct =
@@ -308,22 +317,37 @@ export function CourseCard({ course, wishlisted, onToggleWishlist }: CourseCardP
                 ) : null}
               </div>
             )}
+            {!enrolled && viewLabel ? (
+              <span className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:underline">
+                {viewLabel}
+                <ArrowRight
+                  className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+            ) : null}
           </div>
         </div>
       </Link>
 
       {/* Wishlist */}
-      <button
-        type="button"
-        onClick={() => {
-          onToggleWishlist(course.id);
-        }}
-        aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-        aria-pressed={wishlisted}
-        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 text-muted-foreground backdrop-blur transition-all hover:text-[var(--destructive)] motion-safe:scale-90 motion-safe:opacity-0 motion-safe:group-hover:scale-100 motion-safe:group-hover:opacity-100 aria-pressed:scale-100 aria-pressed:opacity-100 aria-pressed:text-[var(--destructive)]"
-      >
-        <Heart className="h-4 w-4" fill={wishlisted ? "currentColor" : "none"} aria-hidden="true" />
-      </button>
+      {onToggleWishlist ? (
+        <button
+          type="button"
+          onClick={() => {
+            onToggleWishlist(course.id);
+          }}
+          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+          aria-pressed={wishlisted}
+          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 text-muted-foreground backdrop-blur transition-all hover:text-[var(--destructive)] motion-safe:scale-90 motion-safe:opacity-0 motion-safe:group-hover:scale-100 motion-safe:group-hover:opacity-100 aria-pressed:scale-100 aria-pressed:opacity-100 aria-pressed:text-[var(--destructive)]"
+        >
+          <Heart
+            className="h-4 w-4"
+            fill={wishlisted ? "currentColor" : "none"}
+            aria-hidden="true"
+          />
+        </button>
+      ) : null}
     </article>
   );
 }

@@ -26,6 +26,11 @@ const brandingPayload = {
   },
 };
 
+// The routes add where each saved image can be shown; none is uploaded here.
+const brandingResponse = {
+  data: { ...brandingPayload.data, logoLightUrl: null, logoDarkUrl: null, faviconUrl: null },
+};
+
 const putBody = {
   publicName: "Acme Academy",
   issuerName: "Acme Academy Issuer",
@@ -179,7 +184,7 @@ describe("GET /api/v1/branding", () => {
     const body: unknown = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body).toEqual(brandingPayload);
+    expect(body).toEqual(brandingResponse);
     expect(mockCan).toHaveBeenCalledWith(
       expect.objectContaining({
         permission: "branding.read",
@@ -253,7 +258,7 @@ describe("PUT /api/v1/branding", () => {
     const body: unknown = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body).toEqual(brandingPayload);
+    expect(body).toEqual(brandingResponse);
     expect(mockCan).toHaveBeenCalledWith(
       expect.objectContaining({
         permission: "branding.update",

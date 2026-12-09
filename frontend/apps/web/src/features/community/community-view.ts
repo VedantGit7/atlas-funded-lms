@@ -34,14 +34,12 @@ function hashString(value: string): number {
   return Math.abs(hash);
 }
 
-export function authorDisplayName(
-  author: CommunityAuthor | undefined,
-  fallbackMembershipId: string,
-): string {
+export function authorDisplayName(author: CommunityAuthor | undefined): string {
   const name = author?.displayName?.trim();
   if (name) return name;
-  // No profile yet: a short, stable label beats leaking a raw UUID.
-  return `Member ${fallbackMembershipId.slice(0, 4)}`;
+  // The API sends the profile name, else the sign-up name (S1.13); with
+  // neither, a plain label, never a raw id (QA R2 H25: "Member 92f3").
+  return "Academy member";
 }
 
 export function initials(name: string): string {

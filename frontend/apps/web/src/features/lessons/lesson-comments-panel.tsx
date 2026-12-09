@@ -3,15 +3,23 @@
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { ClientApiError, clientApi } from "../../lib/client-api";
+import { formatDateTime } from "../../lib/format/academy-format";
+import { authorDisplayName, initials } from "../community/community-view";
 import { renderStructuredBody } from "../community/components/structured-body";
-import type { structuredBodySchema } from "@atlas/contracts/community/community.dto";
+import type {
+  communityAuthorSchema,
+  structuredBodySchema,
+} from "@atlas/contracts/community/community.dto";
 
 type StructuredBody = z.infer<typeof structuredBodySchema>;
 
 type CommentItem = {
   id: string;
   authorMembershipId: string;
+  /** Who wrote it, by name (S1.13: comments showed no author at all). */
+  author?: z.infer<typeof communityAuthorSchema>;
   bodyJson: StructuredBody;
+  createdAt?: string;
 };
 
 type LessonCommentsPanelProps = {
@@ -80,12 +88,41 @@ export function LessonCommentsPanel({ lessonId }: LessonCommentsPanelProps) {
           {error}
         </p>
       ) : null}
+      {!loading && !error && comments.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No comments yet. Ask a question or share what you took from this lesson.
+        </p>
+      ) : null}
       <ul className="space-y-3">
-        {comments.map((comment) => (
-          <li key={comment.id} className="rounded-md border bg-muted/30 p-3 text-sm">
-            {renderStructuredBody(comment.bodyJson)}
-          </li>
-        ))}
+        {comments.map((comment) => {
+          const name = authorDisplayName(comment.author);
+          return (
+            <li key={comment.id} className="flex gap-3 rounded-md border bg-muted/30 p-3 text-sm">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
+              >
+                {initials(name)}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-semibold text-foreground">{name}</span>
+                  {comment.createdAt ? (
+                    <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
+                      {formatDateTime(comment.createdAt, {
+                        day: "numeric",
+                        month: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                  ) : null}
+                </p>
+                <div className="break-words">{renderStructuredBody(comment.bodyJson)}</div>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       <div className="space-y-2">
         <textarea

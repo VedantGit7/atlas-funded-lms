@@ -22,7 +22,7 @@ export const moderationDecidedPayloadSchema = z
     decisionKey: z.string(),
     caseStatus: z.enum(["OPEN", "REVIEWING", "ACTIONED", "REJECTED", "CLOSED"]),
     decidedByMembershipId: z.uuid(),
-    contentAction: z.enum(["delete"]).nullable().optional(),
+    contentAction: z.enum(["delete", "warn", "restore"]).nullable().optional(),
     appealId: z.uuid().nullable().optional(),
     appealOutcome: z.enum(["uphold", "reject"]).nullable().optional(),
   })

@@ -194,6 +194,7 @@ export async function getGradingTaskDetail(tx: TenantTx, ctx: ServiceCtx, taskId
         content: item.stemJson,
         learnerAnswer: item.answerJson,
         possiblePoints: item.points,
+        guidance: item.guidance,
         pointsAwarded:
           existingResult?.itemScores?.find(
             (entry) => entry.assessmentItemId === item.assessmentItemId,

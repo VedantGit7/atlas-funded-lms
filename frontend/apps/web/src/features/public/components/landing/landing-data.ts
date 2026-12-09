@@ -1,15 +1,27 @@
-export const FAQ_DATA = [
+type FaqEntry = {
+  q: string;
+  a: string;
+  /** The answer while the academy has no live diagnostic. */
+  aWithoutDiagnostic?: string;
+  /** Only asked while a diagnostic is live. */
+  diagnosticOnly?: boolean;
+};
+
+export const FAQ_DATA: readonly FaqEntry[] = [
   {
     q: "Do I need trading experience to get started?",
     a: "Not at all. The free diagnostic assesses where you currently stand, whether you're a complete beginner or an experienced trader. It tells you exactly what to work on first, with no prior knowledge assumed.",
+    aWithoutDiagnostic:
+      "Not at all. The courses start from the basics, and every course page shows its full outline before you enrol, so you can pick the right starting point.",
   },
   {
     q: "What's included in the free diagnostic?",
     a: "A 20-question assessment covering risk management, trading psychology, technical analysis, and prop firm rule awareness. You get an instant score breakdown by category with specific, actionable recommendations.",
+    diagnosticOnly: true,
   },
   {
     q: "What's the difference between the free tools and paid courses?",
-    a: "The free tools (trade journal, risk calculator, habit tracker) build consistent daily habits. The paid courses provide structured video lessons, strategy frameworks, and the deeper knowledge that turns good habits into a real, testable edge.",
+    a: "The free tools build consistent daily habits: the risk calculator works without an account, and the trade journal and habit tracker save to your free account. The paid courses provide structured video lessons, strategy frameworks, and the deeper knowledge that turns good habits into a real, testable edge.",
   },
   {
     q: "Will this academy guarantee I pass a funded evaluation?",
@@ -23,7 +35,7 @@ export const FAQ_DATA = [
     q: "How long does it take to complete the courses?",
     a: "Foundation courses take 2-3 weeks at a comfortable pace. Pro adds another 4-6 weeks of deeper content. Most students feel evaluation-ready within a month of starting.",
   },
-] as const;
+];
 
 export const STATS = [
   { value: "4,200+", label: "Students Enrolled" },
@@ -49,9 +61,17 @@ export const HOW_IT_WORKS = [
     step: "03",
     title: "Master Your Edge",
     body: "Enroll in structured courses built by funded traders covering risk strategy, evaluation psychology, and firm-specific playbooks, then attempt your challenge with genuine confidence.",
-    link: { href: "#courses", label: "See courses →" },
+    link: { href: "/courses", label: "See courses →" },
   },
 ] as const;
+
+/** Step 01 while the academy has no live diagnostic (QA review 1 M6). */
+export const FIRST_STEP_WITHOUT_DIAGNOSTIC = {
+  step: "01",
+  title: "Create Your Free Account",
+  body: "Sign up with your name and email. No credit card. You get the free trade journal and habit tracker, and can look through every course before you buy.",
+  link: { href: "/signup", label: "Create a free account →" },
+} as const;
 
 export const TESTIMONIALS = [
   {

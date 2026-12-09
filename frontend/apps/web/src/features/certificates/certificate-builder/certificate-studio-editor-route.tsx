@@ -11,7 +11,7 @@ import {
   saveTemplateDesign,
   slugifyTemplateKey,
 } from "./studio-template-api";
-import { findStarterById } from "./starter-templates";
+import { findStarterById, starterDocument } from "./starter-templates";
 import { CERTIFICATE_STUDIO_HOME, certificateStudioEditPath } from "./studio-routes";
 import { cancellationFlag } from "@/lib/effect-cancellation";
 
@@ -86,7 +86,7 @@ export function CertificateStudioEditorRoute({
           if (starter) {
             setSession({
               name: starter.id === "blank-canvas" ? `${publicName} certificate` : starter.name,
-              document: starter.document,
+              document: starterDocument(starter, publicName),
             });
           } else {
             const blank = findStarterById("blank-canvas");

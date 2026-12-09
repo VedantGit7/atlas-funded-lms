@@ -24,6 +24,9 @@ import { downloadCertificateMetadata } from "../../../../../../server/certificat
  * Returns the certificate as a downloadable attachment. Prefers the stored PDF
  * from R2 when `r2_object_key` is set; otherwise serves a generated HTML
  * preview. When neither is available, the service throws 409.
+ *
+ * `?format=image` returns the PNG image stored beside the PDF instead (QA
+ * S1.12), or 409 while it hasn't been made yet.
  */
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const requestId = getOrCreateRequestId(req.headers);
@@ -31,6 +34,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   try {
     await enforceIngressRateLimit({ req, plane: "tenant", requestId });
     const { id: certificateId } = certificateParamsSchema.parse(await context.params);
+    const format = req.nextUrl.searchParams.get("format") === "image" ? "image" : "document";
 
     // The session check, then tenant and principal, each releasing its
     // connection before the tenant transaction (audit H3).
@@ -68,7 +72,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
       },
     );
     // Object storage only after the transaction has returned its connection.
-    const result = await materializeCertificateDownload(plan);
+    const result = await materializeCertificateDownload(plan, format);
 
     const responseBody: BodyInit =
       typeof result.body === "string" ? result.body : new Uint8Array(result.body);

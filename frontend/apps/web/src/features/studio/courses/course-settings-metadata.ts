@@ -12,6 +12,7 @@ import {
   Link2,
   MessageSquare,
   Palette,
+  PlayCircle,
   Route,
   Settings2,
   Smartphone,
@@ -40,6 +41,7 @@ export type CourseSettingsCardId =
   | "certificates"
   | "content-dripping"
   | "learner-configurations"
+  | "lesson-completion"
   | "learning-path"
   | "publish-course"
   | "move-to-trash"
@@ -58,6 +60,11 @@ export type CourseSettingsCard = {
   formSection?: CourseSettingsFormSection;
   lifecyclePanel?: "publish" | "archive";
   externalHref?: (courseId: string) => string;
+  /**
+   * Left off the settings list: app-store pricing while the academy has no
+   * mobile app (QA S2.1, internal review 7.6). Its page still opens by link.
+   */
+  hiddenFromList?: boolean;
 };
 
 export type CourseSettingsGroup = {
@@ -128,6 +135,7 @@ export const COURSE_SETTINGS_GROUPS: CourseSettingsGroup[] = [
         description: "Set Android app pricing for your course",
         icon: Smartphone,
         available: true,
+        hiddenFromList: true,
       },
       {
         id: "ios-pricing",
@@ -135,6 +143,7 @@ export const COURSE_SETTINGS_GROUPS: CourseSettingsGroup[] = [
         description: "Set iOS app pricing for your course",
         icon: Apple,
         available: true,
+        hiddenFromList: true,
       },
       {
         id: "permissions",
@@ -184,6 +193,14 @@ export const COURSE_SETTINGS_GROUPS: CourseSettingsGroup[] = [
         description:
           "Enable course certification for your learners to issue certificates based on determined criteria",
         icon: Award,
+        available: true,
+      },
+      {
+        id: "lesson-completion",
+        title: "Lesson Completion",
+        description:
+          "Complete video, audio and live class lessons automatically once learners watch enough",
+        icon: PlayCircle,
         available: true,
       },
       {
@@ -253,14 +270,15 @@ export const COURSE_SETTINGS_GROUPS: CourseSettingsGroup[] = [
 
 export function filterCourseSettingsGroups(query: string): CourseSettingsGroup[] {
   const normalized = query.trim().toLowerCase();
-  if (!normalized) return COURSE_SETTINGS_GROUPS;
 
   return COURSE_SETTINGS_GROUPS.map((group) => ({
     ...group,
     cards: group.cards.filter(
       (card) =>
-        card.title.toLowerCase().includes(normalized) ||
-        card.description.toLowerCase().includes(normalized),
+        !card.hiddenFromList &&
+        (!normalized ||
+          card.title.toLowerCase().includes(normalized) ||
+          card.description.toLowerCase().includes(normalized)),
     ),
   })).filter((group) => group.cards.length > 0);
 }

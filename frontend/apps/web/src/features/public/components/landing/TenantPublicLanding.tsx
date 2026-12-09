@@ -1,8 +1,15 @@
 import Link from "next/link";
-import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
 import type { z } from "zod";
 import type { PublicLandingPageSchema } from "@atlas/contracts/domain-branding/schemas/public-landing";
-import { HOW_IT_WORKS, STATS, TESTIMONIALS, WHO_ITS_FOR } from "./landing-data";
+import { DEFAULT_SUBHEADLINE } from "@atlas/contracts/domain-branding/utils/public-landing-projection";
+import {
+  FIRST_STEP_WITHOUT_DIAGNOSTIC,
+  HOW_IT_WORKS,
+  STATS,
+  TESTIMONIALS,
+  WHO_ITS_FOR,
+} from "./landing-data";
+import { LandingFooter } from "./LandingFooter";
 import { DiagnosticSection, ToolsSection } from "./LandingSections";
 import { LandingFaq, LandingCtaLink, TenantLandingFrame } from "./LandingInteractive";
 import "@/components/theme/fba-theme.css";
@@ -16,6 +23,10 @@ type TenantPublicLandingProps = {
   authCta?: { label: string; href: string } | null;
   /** The tenant's own logo; without one their initials mark is shown. */
   logoUrl?: string | null;
+  /** The academy runs an affiliate programme; otherwise the link is left out. */
+  affiliateEnabled?: boolean;
+  /** The academy's support address, for the footer's Contact link. */
+  supportEmail?: string | null;
 };
 
 function SectionEyebrow({ children }: { children: string }) {
@@ -47,13 +58,20 @@ export function TenantPublicLanding({
   landing,
   authCta = null,
   logoUrl = null,
+  affiliateEnabled = false,
+  supportEmail = null,
 }: TenantPublicLandingProps) {
   // Neutral fallback: this component is the public landing for every tenant
   // (see PublicLandingView), not just tenant #1.
   const footerBrandName = landing.publicName?.trim() ?? "Academy";
-  const heroAccent = landing.headline.includes("Trader")
-    ? landing.headline
-    : "Trader the Right Way.";
+  // The API fills in the academy's name (or "Welcome") and a generic line when
+  // nothing has been written; the homepage has better words for both (M6).
+  const customHeadline =
+    landing.headline.trim() !== "" &&
+    landing.headline !== (landing.publicName ?? "Welcome") &&
+    landing.headline !== "Welcome";
+  const customSubheadline =
+    (landing.subheadline?.trim() ?? "") !== "" && landing.subheadline !== DEFAULT_SUBHEADLINE;
   // Every diagnostic call to action fails until the academy publishes a
   // diagnostic assessment, so without one they lead to sign-up instead and the
   // diagnostic section is left out.
@@ -65,13 +83,10 @@ export function TenantPublicLanding({
     ctaPointsAtDiagnostic && !diagnosticAvailable
       ? "Get Started Free →"
       : landing.primaryCta.label || "Take the Free Diagnostic →";
+  // Step 01 said "no signup required" while linking to sign-up (M6).
   const howItWorks = diagnosticAvailable
     ? HOW_IT_WORKS
-    : HOW_IT_WORKS.map((item) =>
-        item.link.href === "#diagnostic"
-          ? { ...item, link: { href: "/signup", label: "Create a free account →" } }
-          : item,
-      );
+    : HOW_IT_WORKS.map((item) => (item.step === "01" ? FIRST_STEP_WITHOUT_DIAGNOSTIC : item));
 
   return (
     <TenantLandingFrame
@@ -94,17 +109,22 @@ export function TenantPublicLanding({
                 : "Free to Start - No Credit Card Required"}
             </span>
           </div>
-          <h1 className="mb-1 text-[58px] font-extrabold leading-[1.03] text-balance text-[var(--fba-tx)] max-[768px]:text-[40px]">
-            Become a Funded
-          </h1>
-          <h1 className="mb-[26px] text-[58px] font-extrabold leading-[1.1] text-balance text-[var(--fba-ind-tx)] max-[768px]:text-[40px]">
-            {heroAccent}
-          </h1>
+          {customHeadline ? (
+            <h1 className="mb-[26px] text-[58px] font-extrabold leading-[1.08] text-balance text-[var(--fba-tx)] max-[768px]:text-[40px]">
+              {landing.headline}
+            </h1>
+          ) : (
+            <h1 className="mb-[26px] text-[58px] font-extrabold leading-[1.06] text-balance text-[var(--fba-tx)] max-[768px]:text-[40px]">
+              <span className="block">Become a Funded</span>
+              <span className="block text-[var(--fba-ind-tx)]">Trader the Right Way.</span>
+            </h1>
+          )}
           <p className="mx-auto mb-[38px] max-w-[540px] text-[17px] leading-[1.75] text-pretty text-[var(--fba-tx2)]">
-            {landing.subheadline ||
-              (diagnosticAvailable
-                ? "Start with a free trader-readiness diagnostic, build daily habits with free tools, then go deeper with structured courses, designed to get you through your first funded evaluation."
-                : "Build daily habits with free tools, then go deeper with structured courses, designed to get you through your first funded evaluation.")}
+            {customSubheadline
+              ? landing.subheadline
+              : diagnosticAvailable
+                ? "Find out where you stand with a free readiness diagnostic, log every trade in a free journal, then learn the rules and risk habits funded evaluations test, one structured course at a time."
+                : "Size every trade with a free risk calculator, log it in a free journal, then learn the rules and risk habits funded evaluations test, one structured course at a time."}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <LandingCtaLink
@@ -114,12 +134,12 @@ export function TenantPublicLanding({
             >
               {ctaLabel}
             </LandingCtaLink>
-            <a
-              href="#courses"
+            <Link
+              href="/courses"
               className="rounded-[10px] border-[1.5px] border-[var(--fba-bdr2)] bg-[var(--fba-surf)] px-[30px] py-[17px] text-sm font-semibold text-[var(--fba-tx)] no-underline transition-colors hover:border-[var(--fba-tx3)] hover:bg-[var(--fba-bg2)]"
             >
               Browse Courses
-            </a>
+            </Link>
           </div>
           <div className="mt-5 text-xs text-[var(--fba-tx3)]">
             Trusted by <span className="font-bold text-[var(--fba-ind-tx)]">4,200+</span> traders ·
@@ -204,12 +224,12 @@ export function TenantPublicLanding({
 
       {/* Pricing */}
       <div
-        id="courses"
+        id="pricing"
         className="border-y border-[var(--fba-bdr)] bg-[var(--fba-bg2)] px-7 py-24 max-[768px]:px-4 max-[768px]:py-16"
       >
         <div className="mx-auto max-w-[1100px]">
           <div className="mb-14 text-center">
-            <SectionEyebrow>Courses &amp; Pricing</SectionEyebrow>
+            <SectionEyebrow>Pricing</SectionEyebrow>
             <h2 className="mb-3.5 text-[40px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[32px]">
               Start Free. Go Deeper When You&apos;re Ready.
             </h2>
@@ -229,7 +249,7 @@ export function TenantPublicLanding({
               </div>
               <div className="mb-7 text-[13px] text-[var(--fba-tx3)]">Always. No card needed.</div>
               <Link
-                href="/signup"
+                href="/signup?plan=starter"
                 className="mb-7 block rounded-[9px] border-[1.5px] border-[var(--fba-bdr2)] bg-[var(--fba-bg2)] py-3.5 text-center text-[13px] font-bold text-[var(--fba-tx)] no-underline transition-colors hover:border-[var(--fba-tx3)]"
               >
                 Get Started Free
@@ -256,8 +276,10 @@ export function TenantPublicLanding({
                 <div className="text-[15px] font-medium text-white/70">/month</div>
               </div>
               <div className="mb-7 text-[13px] text-white/70">or $249 billed once</div>
+              {/* No monthly plans exist yet (D3): the catalogue has real prices
+                  and checkout, and keeps the chosen plan (QA review 1 M4). */}
               <Link
-                href="/signup"
+                href="/courses?plan=foundation"
                 className="mb-7 block rounded-[9px] bg-white py-3.5 text-center text-[13px] font-bold text-[var(--fba-ind)] no-underline transition-colors hover:opacity-90"
               >
                 Start Foundation
@@ -285,7 +307,7 @@ export function TenantPublicLanding({
               </div>
               <div className="mb-7 text-[13px] text-[var(--fba-tx3)]">or $497 billed once</div>
               <Link
-                href="/signup"
+                href="/courses?plan=pro"
                 className="mb-7 block rounded-[9px] bg-[var(--fba-tx)] py-3.5 text-center text-[13px] font-bold text-[var(--fba-bg)] no-underline transition-opacity hover:opacity-90"
               >
                 Start Pro
@@ -377,7 +399,7 @@ export function TenantPublicLanding({
         </div>
       </div>
 
-      <LandingFaq />
+      <LandingFaq diagnosticAvailable={diagnosticAvailable} />
 
       {/* Final CTA */}
       <div className="bg-[var(--fba-panel)] px-7 py-[88px] text-center max-[768px]:px-4 max-[768px]:py-16">
@@ -415,86 +437,14 @@ export function TenantPublicLanding({
         </div>
       </div>
 
-      {/* Footer */}
-      <footer className="bg-[var(--fba-footer-bg)] px-7 pb-10 pt-16 max-[768px]:px-4">
-        <div className="mx-auto max-w-[1100px]">
-          <div className="mb-[52px] flex flex-wrap gap-14">
-            <div className="min-w-[220px] flex-[2]">
-              <div className="mb-[18px] flex items-center gap-2">
-                <TenantBrandMark
-                  logoUrl={logoUrl}
-                  name={footerBrandName}
-                  size={30}
-                  className="h-[30px] w-[30px] shrink-0 rounded-full"
-                />
-                <span className="text-[13px] font-extrabold leading-none text-white">
-                  {footerBrandName}
-                </span>
-              </div>
-              <p className="m-0 max-w-[260px] text-[13px] leading-[1.75] text-white/60">
-                {landing.footerText ||
-                  "The prop trading academy that prepares you to pass funded evaluations, the right way, the first time."}
-              </p>
-            </div>
-            {[
-              {
-                title: "Platform",
-                links: [
-                  ...(diagnosticAvailable
-                    ? [{ label: "Free Diagnostic", href: "/diagnostic" }]
-                    : []),
-                  { label: "Practice Tools", href: "#tools" },
-                  { label: "Courses", href: "#courses" },
-                  { label: "Pricing", href: "#courses" },
-                ],
-              },
-              {
-                title: "Company",
-                links: [
-                  { label: "About", href: "#about" },
-                  { label: "Affiliate Program", href: "/affiliate" },
-                  { label: "Blog", href: "#" },
-                  { label: "FAQ", href: "#faq" },
-                  { label: "Contact", href: "#" },
-                ],
-              },
-              {
-                title: "Legal",
-                links: [
-                  { label: "Privacy Policy", href: "/privacy" },
-                  { label: "Terms of Service", href: "/terms" },
-                  { label: "Disclaimer", href: "/disclaimer" },
-                ],
-              },
-            ].map((col) => (
-              <div key={col.title} className="min-w-[120px] flex-1">
-                <div className="mb-[18px] text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
-                  {col.title}
-                </div>
-                <div className="flex flex-col gap-[11px]">
-                  {col.links.map((link) => (
-                    <a
-                      key={link.label}
-                      href={link.href}
-                      className="text-[13px] text-white/70 no-underline transition-colors hover:text-white/80"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-[26px]">
-            <div className="text-xs text-white/70">
-              © {new Date().getFullYear()} {footerBrandName}. All rights reserved.
-            </div>
-            <div className="text-xs text-white/70">
-              Not financial advice. Trading involves significant risk of loss.
-            </div>
-          </div>
-        </div>
-      </footer>
+      <LandingFooter
+        brandName={footerBrandName}
+        footerText={landing.footerText ?? null}
+        logoUrl={logoUrl}
+        diagnosticAvailable={diagnosticAvailable}
+        affiliateEnabled={affiliateEnabled}
+        supportEmail={supportEmail}
+      />
     </TenantLandingFrame>
   );
 }

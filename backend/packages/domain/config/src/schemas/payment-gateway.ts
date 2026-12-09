@@ -38,7 +38,8 @@ export const PaymentGatewayIdParamSchema = z.object({
 });
 
 export const UpdatePaymentGatewayConfigRequestSchema = z.object({
-  userId: z.string().trim().min(1).max(500),
+  /** A name the admin recognises the account by. No gateway needs it, so it is optional (S0.3). */
+  userId: z.string().trim().max(500).optional(),
   publishableKey: z.string().trim().min(1).max(2000),
   /** Only sent when setting or rotating the secret; omitted keeps the existing one. */
   secretKey: z.string().trim().min(1).max(4000).optional(),

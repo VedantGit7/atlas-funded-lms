@@ -29,7 +29,7 @@ describe("lesson video embed", () => {
 
   it("embeds YouTube and Vimeo players by id only", () => {
     expect(render("youtube", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toContain(
-      'src="https://www.youtube.com/embed/dQw4w9WgXcQ"',
+      'src="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0"',
     );
     expect(render("vimeo", "https://vimeo.com/76979871")).toContain(
       'src="https://player.vimeo.com/video/76979871"',

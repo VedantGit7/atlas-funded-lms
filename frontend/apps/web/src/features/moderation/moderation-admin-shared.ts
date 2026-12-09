@@ -116,16 +116,27 @@ export function targetTypeMeta(targetType: string): { label: string; icon: Lucid
   return { label: "Post", icon: FileText };
 }
 
-export function decisionLabel(decisionKey: string): string {
+export function decisionLabel(
+  decisionKey: string,
+  metadata?: Record<string, unknown> | null,
+): string {
   switch (decisionKey) {
     case "begin_review":
       return "Moderator review started";
     case "actioned":
+      if (metadata?.["contentAction"] === "delete") return "Content hidden";
+      if (metadata?.["contentAction"] === "warn") return "Author warned";
       return "Content actioned";
     case "rejected":
-      return "Case rejected";
+      return "Report dismissed";
     case "closed":
-      return "Case closed";
+      return "Case resolved";
+    case "appeal_uphold":
+      return metadata?.["restored"] === true
+        ? "Appeal accepted, content restored"
+        : "Appeal accepted";
+    case "appeal_reject":
+      return "Appeal declined";
     default:
       return decisionKey.replace(/_/g, " ");
   }
@@ -151,14 +162,14 @@ export const appealConflictBannerClassName =
 
 export function formatOriginalDecisionSummary(item: {
   status: string;
-  decisions?: Array<{ decisionKey: string }>;
+  decisions?: Array<{ decisionKey: string; metadata?: Record<string, unknown> | null }>;
 }): string {
   const decisions = item.decisions ?? [];
   const terminal = [...decisions]
     .reverse()
     .find((entry) => ["actioned", "rejected", "closed"].includes(entry.decisionKey));
   if (terminal) {
-    return decisionLabel(terminal.decisionKey);
+    return decisionLabel(terminal.decisionKey, terminal.metadata ?? null);
   }
   return `Case status: ${item.status}`;
 }

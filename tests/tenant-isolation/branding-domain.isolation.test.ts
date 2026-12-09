@@ -559,7 +559,10 @@ describe("branding and domain tenant isolation", () => {
     const allowedBody: unknown = await allowed.json();
 
     expect(allowed.status).toBe(200);
-    expect(allowedBody).toEqual(tenantABranding);
+    // The route adds the logo and favicon URLs (null here: no images set).
+    expect(allowedBody).toEqual({
+      data: { ...tenantABranding.data, logoLightUrl: null, logoDarkUrl: null, faviconUrl: null },
+    });
     expect(mockReadTenantBranding).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(allowedBody)).not.toContain(tenantBContext.tenantId);
   });
