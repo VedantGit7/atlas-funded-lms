@@ -45,6 +45,9 @@ services:
       CRON_SECRET: ${CRON_SECRET:?}
       CSP_ENFORCE: "1"
       DATABASE_URL: ${DATABASE_URL:?}
+      # Our team's sign-in emails (comma separated). Only they see the admin
+      # menu's Developer area; empty hides it from everyone.
+      DEVELOPER_EMAILS: ${DEVELOPER_EMAILS:-}
       INTERNAL_WORKER_SECRET: ${INTERNAL_WORKER_SECRET:?}
       LEARNER_BILLING_ENC_KEY: ${LEARNER_BILLING_ENC_KEY:?}
       # Off until marketing email has its own provider: the SMTP agent is ZeptoMail,
