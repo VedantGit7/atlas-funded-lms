@@ -474,7 +474,7 @@ export function validateItemDefinition(input: ItemDefinitionInput): ItemDefiniti
     case "swipe": {
       const direction = raw["direction"];
       if (direction !== "left" && direction !== "right")
-        issue("direction", "Choose Known (swipe right) or Unknown (swipe left).");
+        issue("direction", "Choose True (swipe right) or False (swipe left).");
       else answerKey["direction"] = direction;
       break;
     }
