@@ -2,25 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import { ATLAS_UI_MODE_COOKIE } from "../lib/auth-cookies";
+import { documentIsDark, setDocumentThemeMode } from "./theme/theme-mode";
 
 type ThemeModeToggleProps = {
   /** Override styling so the control matches the surrounding shell tokens. */
   className?: string;
   iconClassName?: string;
+  /**
+   * Signed-in academy screens: also save the choice to the member's
+   * appearance setting, so Settings › Appearance doesn't put it back.
+   */
+  saveToAccount?: boolean;
 };
-
-function documentIsDark(): boolean {
-  if (typeof document === "undefined") return false;
-  return document.documentElement.classList.contains("dark");
-}
 
 /**
  * Reusable light/dark switch. Flips the `.dark` class for an instant change and
  * persists the choice via the same `atlas_ui_mode` cookie that ThemeInitScript
  * reads on first paint, so the preference survives reloads across the app.
  */
-export function ThemeModeToggle({ className, iconClassName }: ThemeModeToggleProps) {
+export function ThemeModeToggle({
+  className,
+  iconClassName,
+  saveToAccount = false,
+}: ThemeModeToggleProps) {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -39,8 +43,7 @@ export function ThemeModeToggle({ className, iconClassName }: ThemeModeTogglePro
 
   function toggle() {
     const next = !documentIsDark();
-    document.documentElement.classList.toggle("dark", next);
-    document.cookie = `${ATLAS_UI_MODE_COOKIE}=${next ? "dark" : "light"}; path=/; max-age=31536000; samesite=lax`;
+    setDocumentThemeMode(next ? "dark" : "light", { saveToAccount });
     setIsDark(next);
   }
 

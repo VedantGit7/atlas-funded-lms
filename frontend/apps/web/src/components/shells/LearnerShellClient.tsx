@@ -340,7 +340,10 @@ export function LearnerShellClient({
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <LearnerNotificationPopover initialUnreadCount={unreadNotificationCount} />
-            <ThemeModeToggle className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" />
+            <ThemeModeToggle
+              saveToAccount
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            />
             <Link
               href="/profile"
               prefetch={false}

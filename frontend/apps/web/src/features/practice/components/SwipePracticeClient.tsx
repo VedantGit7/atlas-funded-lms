@@ -17,6 +17,10 @@ import { MatchCard } from "./MatchCard";
 import { TestTimer } from "./TestTimer";
 import { PracticeHub } from "./PracticeHub";
 import { SwipeSessionSummaryDialog } from "./SwipeSessionSummaryDialog";
+import {
+  SwipeCardPreview,
+  type SwipeAction,
+} from "../../item-registry/components/swipe-card-preview";
 
 type DueQueueData = z.infer<typeof dueQueueResponseSchema>["data"];
 type SafeCard = z.infer<typeof safePracticeCardSchema>;
@@ -49,6 +53,10 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
   const [revealed, setRevealed] = useState(false);
   const [queuedNextCard, setQueuedNextCard] = useState<SafeCard | null>(null);
   const [feedback, setFeedback] = useState<SubmitResponseData["response"] | null>(null);
+  /** The side the learner swiped, to say whether the statement was true or false. */
+  const [lastSwipe, setLastSwipe] = useState<SwipeAction | null>(null);
+  /** The answer stays on screen until the learner moves on (explanations need reading). */
+  const [needsContinue, setNeedsContinue] = useState(false);
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [completing, setCompleting] = useState(false);
@@ -97,6 +105,8 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
     async (activeSession: SessionState, next: SafeCard | null) => {
       setFeedback(null);
       setRevealed(false);
+      setLastSwipe(null);
+      setNeedsContinue(false);
       if (next) {
         setCard(next);
         setQueuedNextCard(null);
@@ -166,13 +176,24 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
           return;
         }
 
-        if (reducedMotion) {
+        // A swipe card moves on by itself only when the learner was right and
+        // there is nothing to read; otherwise they read the answer and go on.
+        const isSwipeCard = card.rendererKey === "swipe";
+        const quickMove =
+          !reducedMotion &&
+          (!isSwipeCard ||
+            (result.data.response.isCorrect === true && !result.data.response.explanation));
+        if (!quickMove) {
+          setNeedsContinue(true);
           return;
         }
 
-        window.setTimeout(() => {
-          void advanceToNextCard(nextSession, result.data.nextCard);
-        }, 900);
+        window.setTimeout(
+          () => {
+            void advanceToNextCard(nextSession, result.data.nextCard);
+          },
+          isSwipeCard ? 1100 : 900,
+        );
       } catch (err) {
         setError(err instanceof ClientApiError ? err.message : "Unable to submit response.");
       } finally {
@@ -197,7 +218,16 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!session || feedback || submitting || completing) return;
+      if (!session || submitting || completing) return;
+      if (feedback) {
+        if (needsContinue && (event.key === "Enter" || event.key === "ArrowRight")) {
+          event.preventDefault();
+          void advanceToNextCard(session, queuedNextCard);
+        }
+        return;
+      }
+      // Swipe cards take ← and → themselves, so the card flies off first.
+      if (card?.rendererKey === "swipe") return;
       // Graded cards submit from their own control, not the keyboard.
       if (card?.rendererKey === "matching" || card?.rendererKey === "choice") return;
       // Flashcards must be revealed before they can be self-rated.
@@ -216,7 +246,18 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [card, completing, feedback, revealed, session, submitResponse, submitting]);
+  }, [
+    advanceToNextCard,
+    card,
+    completing,
+    feedback,
+    needsContinue,
+    queuedNextCard,
+    revealed,
+    session,
+    submitResponse,
+    submitting,
+  ]);
 
   async function startSession(args: {
     mode: "due" | "collection";
@@ -242,6 +283,8 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
       setCard(result.data.card);
       setRevealed(false);
       setFeedback(null);
+      setLastSwipe(null);
+      setNeedsContinue(false);
       setQueuedNextCard(null);
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Unable to start practice session.");
@@ -273,6 +316,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
   }
 
   const isFlashcard = card?.rendererKey === "flashcard";
+  const isSwipeCard = card?.rendererKey === "swipe";
 
   // When the server-set deadline passes, submit what was answered and grade it.
   const activeSession = session;
@@ -303,108 +347,146 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
         />
       </div>
 
-      <div
-        className={`flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card p-8 text-center shadow-sm ${reducedMotion ? "" : "transition-transform duration-300"}`}
-        data-testid="swipe-card"
-      >
-        <p className="text-xl font-semibold text-foreground">{readStem(card)}</p>
-        {isFlashcard && revealed ? (
-          <div className="w-full border-t border-border pt-4" data-testid="flashcard-back">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              Answer
-            </p>
-            <p className="mt-1 text-base leading-relaxed text-foreground/90">
-              {card.explanation ?? "No explanation was added for this card."}
-            </p>
+      {isSwipeCard ? (
+        feedback ? (
+          <SwipeAnswer
+            stem={readStem(card)}
+            swiped={lastSwipe}
+            isCorrect={feedback.isCorrect}
+            explanation={feedback.explanation ?? null}
+            showNext={needsContinue}
+            onNext={() => {
+              void advanceToNextCard(session, queuedNextCard);
+            }}
+          />
+        ) : submitting ? (
+          <div
+            className="mx-auto flex h-[340px] max-w-[360px] items-center justify-center rounded-[24px] border border-dashed border-border text-sm text-muted-foreground sm:h-[360px]"
+            role="status"
+          >
+            Checking your answer…
           </div>
-        ) : null}
-      </div>
-
-      {!feedback && card && card.rendererKey === "choice" ? (
-        <ChoiceCard
-          options={card.options}
-          disabled={submitting || completing}
-          onSubmit={(selectedOptionId) => {
-            void submitResponse({ selectedOptionId });
-          }}
-        />
-      ) : !feedback && card && card.itemTypeKey === "matching" ? (
-        <MatchCard
-          leftItems={card.leftItems}
-          rightItems={card.rightItems}
-          disabled={submitting || completing}
-          onSubmit={(pairs) => {
-            void submitResponse({ pairs });
-          }}
-        />
-      ) : isFlashcard && !revealed && !feedback ? (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            className="inline-flex min-w-[180px] items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 motion-safe:active:scale-95"
-            disabled={!card}
-            data-testid="flashcard-reveal-button"
-            onClick={() => {
-              setRevealed(true);
+        ) : (
+          <SwipeCardPreview
+            key={card.itemId}
+            stem={readStem(card)}
+            tone="learner"
+            keyboard
+            disabled={completing}
+            onSwipe={(action) => {
+              setLastSwipe(action);
+              void submitResponse({ action });
             }}
-          >
-            Show answer
-          </button>
-        </div>
-      ) : feedback ? (
-        <div
-          className="rounded-2xl border border-border bg-muted p-4 text-center"
-          role="status"
-          data-testid="swipe-feedback"
-        >
-          <p className="font-bold text-foreground">{feedback.feedbackLabel}</p>
-          {feedback.explanation ? (
-            <p
-              className="mx-auto mt-1 max-w-prose text-sm leading-relaxed text-foreground/90"
-              data-testid="feedback-explanation"
-            >
-              {feedback.explanation}
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">Server-confirmed result for this card.</p>
-          )}
-          {reducedMotion ? (
-            <button
-              type="button"
-              className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-              onClick={() => {
-                void advanceToNextCard(session, queuedNextCard);
-              }}
-            >
-              Continue
-            </button>
-          ) : null}
-        </div>
+          />
+        )
       ) : (
-        <div className="flex justify-center gap-4">
-          <button
-            type="button"
-            className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-bold text-foreground transition-all hover:border-[var(--destructive)] hover:text-[var(--destructive)] disabled:opacity-60 motion-safe:active:scale-95"
-            disabled={submitting || completing || !card}
-            data-testid="swipe-unknown-button"
-            onClick={() => {
-              void submitResponse({ action: "unknown" });
-            }}
+        <>
+          <div
+            className={`flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card p-8 text-center shadow-sm ${reducedMotion ? "" : "transition-transform duration-300"}`}
+            data-testid="swipe-card"
           >
-            Still learning
-          </button>
-          <button
-            type="button"
-            className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 motion-safe:active:scale-95"
-            disabled={submitting || completing || !card}
-            data-testid="swipe-known-button"
-            onClick={() => {
-              void submitResponse({ action: "known" });
-            }}
-          >
-            Got it
-          </button>
-        </div>
+            <p className="text-xl font-semibold text-foreground">{readStem(card)}</p>
+            {isFlashcard && revealed ? (
+              <div className="w-full border-t border-border pt-4" data-testid="flashcard-back">
+                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  Answer
+                </p>
+                <p className="mt-1 text-base leading-relaxed text-foreground/90">
+                  {card.explanation ?? "No explanation was added for this card."}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {!feedback && card && card.rendererKey === "choice" ? (
+            <ChoiceCard
+              options={card.options}
+              disabled={submitting || completing}
+              onSubmit={(selectedOptionId) => {
+                void submitResponse({ selectedOptionId });
+              }}
+            />
+          ) : !feedback && card && card.itemTypeKey === "matching" ? (
+            <MatchCard
+              leftItems={card.leftItems}
+              rightItems={card.rightItems}
+              disabled={submitting || completing}
+              onSubmit={(pairs) => {
+                void submitResponse({ pairs });
+              }}
+            />
+          ) : isFlashcard && !revealed && !feedback ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                className="inline-flex min-w-[180px] items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 motion-safe:active:scale-95"
+                disabled={!card}
+                data-testid="flashcard-reveal-button"
+                onClick={() => {
+                  setRevealed(true);
+                }}
+              >
+                Show answer
+              </button>
+            </div>
+          ) : feedback ? (
+            <div
+              className="rounded-2xl border border-border bg-muted p-4 text-center"
+              role="status"
+              data-testid="swipe-feedback"
+            >
+              <p className="font-bold text-foreground">{feedback.feedbackLabel}</p>
+              {feedback.explanation ? (
+                <p
+                  className="mx-auto mt-1 max-w-prose text-sm leading-relaxed text-foreground/90"
+                  data-testid="feedback-explanation"
+                >
+                  {feedback.explanation}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Server-confirmed result for this card.
+                </p>
+              )}
+              {needsContinue ? (
+                <button
+                  type="button"
+                  className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                  onClick={() => {
+                    void advanceToNextCard(session, queuedNextCard);
+                  }}
+                >
+                  Continue
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex justify-center gap-4">
+              <button
+                type="button"
+                className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-bold text-foreground transition-all hover:border-[var(--destructive)] hover:text-[var(--destructive)] disabled:opacity-60 motion-safe:active:scale-95"
+                disabled={submitting || completing || !card}
+                data-testid="swipe-unknown-button"
+                onClick={() => {
+                  void submitResponse({ action: "unknown" });
+                }}
+              >
+                Still learning
+              </button>
+              <button
+                type="button"
+                className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 motion-safe:active:scale-95"
+                disabled={submitting || completing || !card}
+                data-testid="swipe-known-button"
+                onClick={() => {
+                  void submitResponse({ action: "known" });
+                }}
+              >
+                Got it
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       {error ? (
@@ -430,5 +512,78 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
         }}
       />
     </section>
+  );
+}
+
+/** What the learner sees after swiping: right or wrong, the truth, and why. */
+function SwipeAnswer({
+  stem,
+  swiped,
+  isCorrect,
+  explanation,
+  showNext,
+  onNext,
+}: {
+  stem: string;
+  swiped: SwipeAction | null;
+  isCorrect: boolean | null;
+  explanation: string | null;
+  showNext: boolean;
+  onNext: () => void;
+}) {
+  const nextRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (showNext) nextRef.current?.focus();
+  }, [showNext]);
+
+  // The server says whether the swipe was right; the side swiped tells us which
+  // answer that was.
+  const statementTrue =
+    swiped === null || isCorrect === null ? null : (swiped === "known") === isCorrect;
+  const tone = isCorrect ? "var(--success)" : "var(--destructive)";
+
+  return (
+    <div
+      className="mx-auto flex min-h-[340px] max-w-[360px] flex-col rounded-[24px] border-2 bg-card p-6 shadow-sm motion-safe:animate-[swipe-card-enter_0.4s_cubic-bezier(0.16,1,0.3,1)] sm:min-h-[360px]"
+      style={{ borderColor: `color-mix(in srgb, ${tone} 55%, var(--border))` }}
+      role="status"
+      data-testid="swipe-feedback"
+    >
+      <p className="text-2xl font-black tracking-tight" style={{ color: tone }}>
+        {isCorrect ? "Correct" : "Not quite"}
+      </p>
+      {statementTrue !== null ? (
+        <p className="mt-1 text-sm font-semibold text-foreground">
+          This statement is {statementTrue ? "true" : "false"}.
+        </p>
+      ) : null}
+
+      <p className="mt-5 text-lg font-semibold leading-snug text-foreground/80">{stem}</p>
+
+      {explanation ? (
+        <p
+          className="mt-4 border-t border-border pt-4 text-sm leading-relaxed text-foreground/90"
+          data-testid="feedback-explanation"
+        >
+          {explanation}
+        </p>
+      ) : null}
+
+      <div className="mt-auto pt-6">
+        {showNext ? (
+          <button
+            ref={nextRef}
+            type="button"
+            className="w-full rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            data-testid="swipe-next-button"
+            onClick={onNext}
+          >
+            Next card
+          </button>
+        ) : (
+          <p className="text-center text-xs text-muted-foreground">Next card coming up…</p>
+        )}
+      </div>
+    </div>
   );
 }

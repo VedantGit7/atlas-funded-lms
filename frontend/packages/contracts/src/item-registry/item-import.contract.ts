@@ -45,7 +45,10 @@ const ORDERING_STEPS = 10;
 const FILL_BLANK_BLANKS = 5;
 
 export const TRUE_FALSE_VALUES = ["TRUE", "FALSE"] as const;
-export const SWIPE_VALUES = ["Known (right)", "Unknown (left)"] as const;
+/** A swipe card is a statement: right means true, left means false. */
+export const SWIPE_VALUES = ["True (right)", "False (left)"] as const;
+const SWIPE_RIGHT_WORDS = new Set(["true (right)", "true", "right", "known (right)", "known"]);
+const SWIPE_LEFT_WORDS = new Set(["false (left)", "false", "left", "unknown (left)", "unknown"]);
 
 export type ImportCell = string | number | boolean | Date | null | undefined;
 export type ImportRow = Record<string, ImportCell>;
@@ -383,7 +386,7 @@ function typeColumns(type: ValidatedItemTypeKey): ImportColumn[] {
         choice(
           "correct_swipe",
           "Correct swipe",
-          "Known (right) if learners should know this card, Unknown (left) if not.",
+          "True (right) if the statement is true, False (left) if it is false.",
           SWIPE_VALUES,
         ),
       ];
@@ -600,7 +603,7 @@ export function itemImportExamples(type: ImportTemplateType): ImportRow[] {
       return [
         {
           question: "Risk only money you can afford to lose.",
-          correct_swipe: "Known (right)",
+          correct_swipe: "True (right)",
           ...common("risk"),
         },
       ];
@@ -657,7 +660,7 @@ export function itemImportInstructions(type: ImportTemplateType): string[] {
       "Extra right items are wrong choices, to make the question harder.",
     ],
     ordering: ["Write the steps in the correct order, starting at Step 1, without gaps."],
-    swipe: ["Each row is one card. Correct swipe is Known (right) or Unknown (left)."],
+    swipe: ["Each row is one card. Correct swipe is True (right) or False (left)."],
   };
   return [
     `This template is for ${name} questions only. Use the matching template for other types, or the Mixed template for several types in one file.`,
@@ -1002,16 +1005,12 @@ export function rowToItemDefinition(
 
     case "swipe": {
       const raw = get("correct_swipe").toLowerCase();
-      if (raw === "known (right)" || raw === "known" || raw === "right")
-        answerKey["direction"] = "right";
-      else if (raw === "unknown (left)" || raw === "unknown" || raw === "left")
-        answerKey["direction"] = "left";
-      else if (!raw) issue(["correct_swipe"], "Choose Known (right) or Unknown (left).");
+      // Sheets made before cards were true/false say Known / Unknown.
+      if (SWIPE_RIGHT_WORDS.has(raw)) answerKey["direction"] = "right";
+      else if (SWIPE_LEFT_WORDS.has(raw)) answerKey["direction"] = "left";
+      else if (!raw) issue(["correct_swipe"], "Choose True (right) or False (left).");
       else
-        issue(
-          ["correct_swipe"],
-          `"${get("correct_swipe")}" is not Known (right) or Unknown (left).`,
-        );
+        issue(["correct_swipe"], `"${get("correct_swipe")}" is not True (right) or False (left).`);
       break;
     }
   }

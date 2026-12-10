@@ -274,13 +274,13 @@ describe("item definition contract", () => {
     });
   });
 
-  it("swipe needs Known or Unknown", () => {
+  it("swipe needs True or False", () => {
     expect(check({ itemTypeKey: "swipe", answerKeyJson: { direction: "right" } })).toMatchObject({
       ok: true,
       answerKey: { direction: "right" },
     });
     expect(messages({ itemTypeKey: "swipe", answerKeyJson: {} })).toContain(
-      "Choose Known (swipe right) or Unknown (swipe left).",
+      "Choose True (swipe right) or False (swipe left).",
     );
   });
 

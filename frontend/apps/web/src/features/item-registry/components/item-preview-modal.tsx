@@ -253,8 +253,8 @@ export function ItemPreviewModal({
               Answer key expects{" "}
               <span className="font-semibold text-[var(--admin-on-surface)]">
                 {parsedAnswerKey.value["direction"] === "left"
-                  ? "Unknown (swipe left)"
-                  : "Known (swipe right)"}
+                  ? "False (swipe left)"
+                  : "True (swipe right)"}
               </span>
             </p>
           ) : null}
