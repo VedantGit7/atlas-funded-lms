@@ -12,7 +12,7 @@ const OBJECTIVE_ITEM_TYPES = new Set([
   "fill_blank",
   "matching",
   "ordering",
-  // A card the learner marks Known (right) or Unknown (left). It used to fall
+  // A statement the learner swipes True (right) or False (left). It used to fall
   // through to manual grading, so one card in a quiz held the whole score back
   // although the preview already checked it against the key.
   "swipe",

@@ -140,8 +140,8 @@ export function AnswerKeyEditor({
     typeEditor = (
       <div className={`${editorPanelClassName} grid grid-cols-2 gap-3`}>
         {[
-          { label: "Known (swipe right)", direction: "right" as const },
-          { label: "Unknown (swipe left)", direction: "left" as const },
+          { label: "True (swipe right)", direction: "right" as const },
+          { label: "False (swipe left)", direction: "left" as const },
         ].map((choice) => (
           <button
             key={choice.direction}

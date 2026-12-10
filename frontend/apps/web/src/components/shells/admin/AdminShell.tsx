@@ -514,7 +514,10 @@ export function AdminShell({
               </Link>
             )}
 
-            <ThemeModeToggle className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--admin-on-surface-variant)] transition-colors hover:text-[var(--admin-primary)]" />
+            <ThemeModeToggle
+              saveToAccount
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--admin-on-surface-variant)] transition-colors hover:text-[var(--admin-primary)]"
+            />
 
             <AdminNotificationPopover />
 
