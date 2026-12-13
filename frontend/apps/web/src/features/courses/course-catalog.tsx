@@ -335,8 +335,8 @@ export function CourseCatalog({ initialItems, pageInfo, initialFilters }: Course
         </section>
       ) : null}
 
-      {/* Sticky filter + sort bar */}
-      <div className="sticky top-16 z-30 -mx-4 flex flex-wrap items-center justify-between gap-3 border-y border-border bg-background/85 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
+      {/* Sticky filter + sort bar; no higher than the phone's bottom menu (ShellBottomNav), which it hid. */}
+      <div className="sticky top-16 z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-y border-border bg-background/85 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search
