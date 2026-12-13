@@ -2,6 +2,7 @@ import type { TenantTx } from "@atlas/db";
 import { auditWriter } from "@atlas/audit";
 import { findRolePermissionGrant } from "@atlas/authorization";
 import { outbox } from "@atlas/events";
+import { loadAnswerMarks, publishMarksChanged } from "./attempt-marks";
 import { describeGradeFeedback } from "./grade-feedback";
 import { GRADEABLE_TASK_STATUSES } from "./grading.constants";
 import {
@@ -455,10 +456,18 @@ async function recordGrade(
     wasGraded &&
     (parseGradingResult(task.result_json)?.everPassed === true || isPass(attempt.scorePct));
 
+  const marksBefore = await loadAnswerMarks(tx, attempt.id);
   await gradingRepository.updateTaskGraded(tx, {
     taskId: task.id,
     resultJson: { ...resultJson, everPassed: passed || passedBefore },
     ...(args.rubricJson ? { rubricJson: args.rubricJson } : {}),
+  });
+  await publishMarksChanged(tx, ctx, {
+    attemptId: attempt.id,
+    assessmentId: attempt.assessmentId,
+    membershipId: attempt.membershipId,
+    before: marksBefore,
+    after: await loadAnswerMarks(tx, attempt.id),
   });
 
   const pendingTasks = await gradingRepository.countPendingTasksForAttempt(tx, attempt.id);

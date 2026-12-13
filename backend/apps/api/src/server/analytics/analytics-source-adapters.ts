@@ -16,6 +16,10 @@ import { certificateIssuedOutboxPayloadSchema } from "../certificates/certificat
 import { moderationReportedPayloadSchema } from "../moderation/moderation.events";
 import { attemptsRepository } from "../attempts/attempts.repository";
 import { assessmentsRepository } from "../assessments/assessments.repository";
+import {
+  ASSESSMENT_MARKS_CHANGED_EVENT,
+  assessmentMarksChangedPayloadSchema,
+} from "../grading/attempt-marks";
 
 function dayBucket(date = new Date()): { periodStart: Date; periodEnd: Date; day: Date } {
   const periodStart = startOfUtcDay(date);
@@ -178,7 +182,9 @@ registerAnalyticsSourceAdapter({
   supportedEvents: ["assessment.submitted"],
   async buildMutations(tx, ctx, event) {
     const payload = gamificationAssessmentSubmittedPayloadSchema.parse(event.payload);
-    const bucket = dayBucket();
+    // The day it was submitted, also when the event is delivered or replayed later.
+    const attempt = await attemptsRepository.findById(tx, payload.attemptId);
+    const bucket = dayBucket(attempt?.submitted_at ?? new Date());
     const mutations: AnalyticsProjectionMutation[] = [
       rollupMutation({
         rollupKey: "assessments_submitted",
@@ -232,6 +238,23 @@ registerAnalyticsSourceAdapter({
 
     mutations.push(...(await buildAssessmentItemMutations(tx, payload.attemptId)));
     return mutations;
+  },
+});
+
+registerAnalyticsSourceAdapter({
+  sourceContext: "assessment",
+  supportedEvents: [ASSESSMENT_MARKS_CHANGED_EVENT],
+  buildMutations(_tx, _ctx, event) {
+    const payload = assessmentMarksChangedPayloadSchema.parse(event.payload);
+
+    return Promise.resolve(
+      payload.items.map((item) => ({
+        kind: "item_correction" as const,
+        itemId: item.itemId,
+        windowKey: "all_time",
+        correctDelta: item.correctDelta,
+      })),
+    );
   },
 });
 
@@ -342,6 +365,7 @@ export const ANALYTICS_SOURCE_EVENTS = [
   "lesson.completed",
   "path.step_completed",
   "assessment.submitted",
+  ASSESSMENT_MARKS_CHANGED_EVENT,
   "practice.session_completed",
   "certificate.issued",
   "community.post.created",

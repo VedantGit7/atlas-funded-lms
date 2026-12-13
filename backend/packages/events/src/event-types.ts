@@ -24,6 +24,7 @@ export const APPROVED_EVENT_TYPES = new Set<string>([
   "assessment.started",
   "assessment.submitted",
   "assessment.graded",
+  "assessment.marks_changed",
   "practice.session_completed",
   "diagnostic.completed",
   "competency.signal_recorded",

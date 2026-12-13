@@ -13,6 +13,7 @@ import {
 import { scoreAttempt, type ScoringItem } from "../assessments/scoring.service";
 import { attemptsRepository } from "../attempts/attempts.repository";
 import { itemsInAttempt, readPresentationOrder } from "../attempts/presentation-order";
+import { loadAnswerMarks, publishMarksChanged } from "../grading/attempt-marks";
 import { gradingRepository, parseGradingResult } from "../grading/grading.repository";
 import { computeScorePercent, isMarkingComplete, marksOnTask } from "../grading/grading.service";
 import { decodeExplanationJson } from "../item-registry/item-registry.repository";
@@ -175,6 +176,7 @@ export async function regradeScoreAttempts(
       continue;
     }
 
+    const marksBefore = await loadAnswerMarks(tx, attemptId);
     const answers = await tx.$queryRaw<Array<{ assessment_item_id: string; answer_json: unknown }>>`
       select assessment_item_id::text as assessment_item_id, answer_json
       from attempt_answers
@@ -286,6 +288,13 @@ export async function regradeScoreAttempts(
       where id = ${attemptId}::uuid
         and tenant_id = current_setting('app.tenant_id', true)::uuid
     `;
+    await publishMarksChanged(tx, ctx, {
+      attemptId,
+      assessmentId,
+      membershipId: attempt.membership_id,
+      before: marksBefore,
+      after: await loadAnswerMarks(tx, attemptId),
+    });
     await auditWriter.write(
       tx,
       {

@@ -3,6 +3,7 @@ export { APPROVED_EVENT_TYPES, assertApprovedEventType } from "@atlas/events/eve
 export const COMPETENCY_CONSUMED_EVENT_TYPES = [
   "assessment.submitted",
   "assessment.graded",
+  "assessment.marks_changed",
   "practice.session_completed",
 ] as const;
 

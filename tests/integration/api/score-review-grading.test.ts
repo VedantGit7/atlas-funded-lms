@@ -16,6 +16,15 @@ import {
   saveAttemptGrading,
 } from "../../../backend/apps/api/src/server/reports/progress-score-attempt-review.service";
 import { regradeScoreAttempts } from "../../../backend/apps/api/src/server/reports/progress-score-regrade.service";
+import {
+  publishScoringConfig,
+  replaceProfileBands,
+} from "../../../backend/apps/api/src/server/competency/scoring-config.service";
+import {
+  createAnalyticsOutboxConsumers,
+  createCompetencyOutboxConsumers,
+} from "../../../backend/apps/api/src/events/outbox-consumers";
+import { analyticsRepository } from "@atlas/domain/analytics/analytics.repository";
 import { progressScoreQuizDetailRepository } from "@atlas/domain/reports/progress-score-quiz-detail.repository";
 import {
   adminCtx,
@@ -25,6 +34,11 @@ import {
   learnerCtx,
   publishAssessmentFixture,
 } from "../../fixtures/assessment-fixture";
+import {
+  seedDimension,
+  seedScoringProfile,
+  type CompetencyConfigFixture,
+} from "../../fixtures/competency-config-fixture";
 
 const describeWithDb =
   process.env["DATABASE_URL"] && process.env["PLATFORM_DATABASE_URL"] ? describe : describe.skip;
@@ -165,6 +179,23 @@ const gradedEvents = (fixture: Fixture, attemptId: string) =>
     `;
     return rows[0]?.count ?? 0;
   });
+
+/** The author swaps the correct option of the choice question. */
+const swapCorrectOption = async (fixture: Fixture) => {
+  await withTenantTx(authoringTenantTx(fixture), async (tx) => {
+    await tx.$executeRaw`
+      update item_options set is_correct = not is_correct
+      where item_id = ${fixture.mcqItemId}::uuid
+    `;
+    await tx.$executeRaw`
+      update items set explanation_json = jsonb_build_object('answerKey', jsonb_build_object(
+        'correctOptionId',
+        (select id::text from item_options where item_id = items.id and is_correct)
+      ))
+      where id = ${fixture.mcqItemId}::uuid
+    `;
+  });
+};
 
 describeWithDb("score review marking", () => {
   it("marks one question, leaves the others waiting, then finishes the attempt", async () => {
@@ -317,20 +348,7 @@ describeWithDb("bulk regrade", () => {
       { assessmentItemId: long.id, pointsAwarded: long.points },
     ]);
 
-    // The author swaps the correct option.
-    await withTenantTx(authoringTenantTx(fixture), async (tx) => {
-      await tx.$executeRaw`
-        update item_options set is_correct = not is_correct
-        where item_id = ${fixture.mcqItemId}::uuid
-      `;
-      await tx.$executeRaw`
-        update items set explanation_json = jsonb_build_object('answerKey', jsonb_build_object(
-          'correctOptionId',
-          (select id::text from item_options where item_id = items.id and is_correct)
-        ))
-        where id = ${fixture.mcqItemId}::uuid
-      `;
-    });
+    await swapCorrectOption(fixture);
     expect((await regrade(fixture, attemptId)).data).toMatchObject({ regradedCount: 1 });
 
     const total = choice.points + short.points + long.points;
@@ -363,5 +381,203 @@ describeWithDb("bulk regrade", () => {
     const after = await review(fixture, attemptId);
     expect(after.attempt).toMatchObject({ status: "SUBMITTED", scorePct: null });
     expect(after.summary.needsGradingCount).toBe(2);
+  });
+});
+
+describeWithDb("marks in skill scores and question statistics", () => {
+  type Submitted = Awaited<ReturnType<typeof submittedAttempt>>;
+
+  /** One skill that the choice and the long question count towards equally. */
+  async function withSkill(submitted: Submitted) {
+    const fixture = submitted.fixture as CompetencyConfigFixture;
+    const ctx = adminCtx(fixture, "req_skill_setup");
+    const dimensionId = await seedDimension(fixture, { key: "planning", name: "Planning" });
+    const profileId = await seedScoringProfile(fixture, { key: "default", name: "Default" });
+    await withTenantTx(authoringTenantTx(fixture, fixture.adminMembershipId), async (tx) => {
+      for (const { item_id } of [submitted.choice, submitted.long]) {
+        await tx.$executeRaw`
+          insert into item_dimension_weights (id, tenant_id, item_id, dimension_id, weight, created_at)
+          values (gen_random_uuid(), ${fixture.tenantId}::uuid, ${item_id}::uuid,
+            ${dimensionId}::uuid, 1, now())
+        `;
+      }
+      await replaceProfileBands(tx, ctx, profileId, {
+        bands: [{ key: "all", label: "All", minScore: 0, maxScore: 100, sortOrder: 1 }],
+      });
+      await publishScoringConfig(tx, ctx, profileId, {});
+    });
+    return submitted;
+  }
+
+  /** Delivers the attempt's events that haven't been delivered yet, as the worker does. */
+  function worker({ fixture, attemptId }: Submitted) {
+    const delivered = new Set<string>();
+    return async (order: "oldest" | "newest" = "oldest") => {
+      const events = await withTenantTx(
+        authoringTenantTx(fixture),
+        (tx) => tx.$queryRaw<Array<{ id: string; event_type: string; payload_json: unknown }>>`
+          select id::text, event_type, payload_json from outbox_events
+          where aggregate_id = ${attemptId}
+            and event_type like 'assessment.%' and event_type <> 'assessment.started'
+          order by occurred_at asc
+        `,
+      );
+      const waiting = events.filter((event) => !delivered.has(event.id));
+      if (order === "newest") waiting.reverse();
+      for (const event of waiting) {
+        delivered.add(event.id);
+        for (const consumers of [
+          createCompetencyOutboxConsumers(),
+          createAnalyticsOutboxConsumers(),
+        ]) {
+          for (const handler of consumers[event.event_type] ?? []) {
+            await handler.handle({
+              id: event.id,
+              eventType: event.event_type,
+              tenantId: fixture.tenantId,
+              payload: event.payload_json,
+              requestId: `req_worker_${event.id}`,
+              idempotencyKey: event.id,
+              attempt: 1,
+            });
+          }
+        }
+      }
+      return waiting.map((event) => event.event_type);
+    };
+  }
+
+  const skillScore = ({ fixture }: Submitted) =>
+    withTenantTx(authoringTenantTx(fixture), async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ score: number }>>`
+        select score::float as score from competency_scores
+        where membership_id = ${fixture.learnerMembershipId}::uuid
+      `;
+      return rows[0]?.score ?? null;
+    });
+
+  /** Correct out of answered, from the stored totals and from the last 30 days. */
+  const questionStats = ({ fixture }: Submitted, itemId: string) =>
+    withTenantTx(authoringTenantTx(fixture), async (tx) => {
+      const read = async (windowKey: string, rollingCutoff: Date | null) => {
+        const rows = await analyticsRepository.listItemStatisticsForAssessment(tx, {
+          itemIds: [itemId],
+          windowKey,
+          cursor: null,
+          limit: 10,
+          rollingCutoff,
+        });
+        return rows.map((row) => `${row.correct_count}/${row.attempts_count}`).join();
+      };
+      return {
+        total: await read("all_time", null),
+        recent: await read("rolling_30d", new Date(Date.now() - 86_400_000)),
+      };
+    });
+
+  it("leaves written answers out until they are marked, then counts their marks", async () => {
+    const submitted = await withSkill(await submittedAttempt());
+    const { fixture, attemptId, short, long } = submitted;
+    const deliver = worker(submitted);
+
+    await deliver();
+    // The choice question alone; the long answer isn't a 0.
+    expect(await skillScore(submitted)).toBe(100);
+    expect(await questionStats(submitted, long.item_id)).toEqual({ total: "0/1", recent: "0/1" });
+
+    // Half marked: the learner doesn't have the marks yet.
+    await mark(fixture, attemptId, [{ assessmentItemId: long.id, pointsAwarded: 1 }]);
+    expect(await deliver()).toEqual([]);
+    expect(await skillScore(submitted)).toBe(100);
+
+    await mark(fixture, attemptId, [{ assessmentItemId: short.id, pointsAwarded: short.points }]);
+    expect((await deliver()).sort()).toEqual(["assessment.graded", "assessment.marks_changed"]);
+    // 100 for the choice question and 50 for the long answer, each counted once.
+    expect(await skillScore(submitted)).toBe(75);
+    expect(await questionStats(submitted, long.item_id)).toEqual({ total: "0/1", recent: "0/1" });
+    expect(await questionStats(submitted, short.item_id)).toEqual({ total: "1/1", recent: "1/1" });
+
+    // A changed mark replaces the earlier one.
+    await mark(fixture, attemptId, [{ assessmentItemId: long.id, pointsAwarded: long.points }]);
+    expect(await deliver()).toEqual(["assessment.marks_changed"]);
+    expect(await skillScore(submitted)).toBe(100);
+    expect(await questionStats(submitted, long.item_id)).toEqual({ total: "1/1", recent: "1/1" });
+
+    // Saving the same marks again changes nothing.
+    await mark(fixture, attemptId, [{ assessmentItemId: long.id, pointsAwarded: long.points }]);
+    expect(await deliver()).toEqual([]);
+  });
+
+  it("counts a submission on the day it was submitted, also when it is counted later", async () => {
+    const submitted = await submittedAttempt();
+    const { fixture, attemptId } = submitted;
+    await withTenantTx(
+      authoringTenantTx(fixture),
+      (tx) => tx.$executeRaw`
+        update attempts
+        set started_at = '2026-11-03T09:00:00Z', submitted_at = '2026-11-03T10:00:00Z'
+        where id = ${attemptId}::uuid
+      `,
+    );
+    await worker(submitted)();
+    const days = await withTenantTx(
+      authoringTenantTx(fixture),
+      (tx) => tx.$queryRaw<Array<{ day: string; count: number }>>`
+        select (period_start at time zone 'UTC')::date::text as day,
+          (metrics_json->>'count')::int as count
+        from analytics_rollups
+        where tenant_id = ${fixture.tenantId}::uuid
+          and rollup_key = 'assessments_submitted' and subject_type = 'tenant'
+      `,
+    );
+    expect(days).toEqual([{ day: "2026-11-03", count: 1 }]);
+  });
+
+  it("follows a regrade, and a regrade back", async () => {
+    const submitted = await withSkill(await submittedAttempt());
+    const { fixture, attemptId, choice, short, long } = submitted;
+    const deliver = worker(submitted);
+    await mark(fixture, attemptId, [
+      { assessmentItemId: short.id, pointsAwarded: short.points },
+      { assessmentItemId: long.id, pointsAwarded: long.points },
+    ]);
+    await deliver();
+    expect(await skillScore(submitted)).toBe(100);
+    expect(await questionStats(submitted, choice.item_id)).toEqual({ total: "1/1", recent: "1/1" });
+
+    await swapCorrectOption(fixture);
+    await regrade(fixture, attemptId);
+    expect(await deliver()).toEqual(["assessment.marks_changed"]);
+    expect(await skillScore(submitted)).toBe(50);
+    expect(await questionStats(submitted, choice.item_id)).toEqual({ total: "0/1", recent: "0/1" });
+    expect(await questionStats(submitted, long.item_id)).toEqual({ total: "1/1", recent: "1/1" });
+
+    // The same answer key again: nothing to count.
+    await regrade(fixture, attemptId);
+    expect(await deliver()).toEqual([]);
+
+    await swapCorrectOption(fixture);
+    await regrade(fixture, attemptId);
+    await deliver();
+    expect(await skillScore(submitted)).toBe(100);
+    expect(await questionStats(submitted, choice.item_id)).toEqual({ total: "1/1", recent: "1/1" });
+  });
+
+  it("gives the same numbers when the submission is counted last", async () => {
+    const submitted = await withSkill(await submittedAttempt());
+    const { fixture, attemptId, choice, short, long } = submitted;
+    const deliver = worker(submitted);
+    await mark(fixture, attemptId, [
+      { assessmentItemId: short.id, pointsAwarded: short.points },
+      { assessmentItemId: long.id, pointsAwarded: 1 },
+    ]);
+    await swapCorrectOption(fixture);
+    await regrade(fixture, attemptId);
+
+    expect((await deliver("newest")).at(-1)).toBe("assessment.submitted");
+    expect(await skillScore(submitted)).toBe(25);
+    expect(await questionStats(submitted, choice.item_id)).toEqual({ total: "0/1", recent: "0/1" });
+    expect(await questionStats(submitted, short.item_id)).toEqual({ total: "1/1", recent: "1/1" });
+    expect(await questionStats(submitted, long.item_id)).toEqual({ total: "0/1", recent: "0/1" });
   });
 });
