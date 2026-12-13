@@ -102,6 +102,7 @@ export const ITEM_IMPORT_TYPE_NAMES: Record<ValidatedItemTypeKey, string> = {
   ordering: "Ordering",
   file_upload: "File upload",
   swipe: "Swipe card",
+  flashcard: "Flashcard",
 };
 
 export function isImportableItemType(key: string): key is ValidatedItemTypeKey {
@@ -111,25 +112,56 @@ export function isImportableItemType(key: string): key is ValidatedItemTypeKey {
 /** The template whose rows can be any type, each naming its own (S3.4b). */
 export const ITEM_IMPORT_MIXED = "mixed";
 
-/** A template: one question type, or mixed. */
-export type ImportTemplateType = ValidatedItemTypeKey | typeof ITEM_IMPORT_MIXED;
+/**
+ * Practice games' Learn and Test (owner, 11 Dec 2026): multiple choice and
+ * true/false questions in one file, each row naming its type.
+ */
+export const ITEM_IMPORT_PRACTICE_QUIZ = "practice_quiz";
 
-export const ITEM_IMPORT_TEMPLATE_TYPES = [...VALIDATED_ITEM_TYPES, ITEM_IMPORT_MIXED] as const;
+type MultiTypeTemplate = typeof ITEM_IMPORT_MIXED | typeof ITEM_IMPORT_PRACTICE_QUIZ;
+
+/** A template: one question type, or several with each row naming its own. */
+export type ImportTemplateType = ValidatedItemTypeKey | MultiTypeTemplate;
+
+export const ITEM_IMPORT_TEMPLATE_TYPES = [
+  ...VALIDATED_ITEM_TYPES,
+  ITEM_IMPORT_MIXED,
+  ITEM_IMPORT_PRACTICE_QUIZ,
+] as const;
+
+const PRACTICE_QUIZ_TYPES = ["mcq_single", "true_false"] as const;
 
 export function isImportTemplateType(key: string): key is ImportTemplateType {
-  return key === ITEM_IMPORT_MIXED || isImportableItemType(key);
+  return isMultiTypeTemplate(key) || isImportableItemType(key);
+}
+
+/** Whether each row of this template says its own question type. */
+export function isMultiTypeTemplate(type: string): type is MultiTypeTemplate {
+  return type === ITEM_IMPORT_MIXED || type === ITEM_IMPORT_PRACTICE_QUIZ;
+}
+
+/** The question types this template's rows may be. */
+export function importTemplateRowTypes(type: ImportTemplateType): readonly ValidatedItemTypeKey[] {
+  if (type === ITEM_IMPORT_MIXED) return VALIDATED_ITEM_TYPES;
+  if (type === ITEM_IMPORT_PRACTICE_QUIZ) return PRACTICE_QUIZ_TYPES;
+  return [type];
 }
 
 /** What a template is called, for messages and the download's name. */
 export function importTemplateName(type: ImportTemplateType): string {
-  return type === ITEM_IMPORT_MIXED ? "Mixed (any type)" : ITEM_IMPORT_TYPE_NAMES[type];
+  if (type === ITEM_IMPORT_MIXED) return "Mixed (any type)";
+  if (type === ITEM_IMPORT_PRACTICE_QUIZ) return "Quiz (multiple choice and true or false)";
+  return ITEM_IMPORT_TYPE_NAMES[type];
 }
 
-/** The question type a mixed template's row names: its name, or its key. */
-export function readImportRowType(value: string): ValidatedItemTypeKey | null {
+/** The question type a row names: its name, or its key, among those allowed. */
+export function readImportRowType(
+  value: string,
+  allowed: readonly ValidatedItemTypeKey[] = VALIDATED_ITEM_TYPES,
+): ValidatedItemTypeKey | null {
   const wanted = value.trim().toLocaleLowerCase();
   if (!wanted) return null;
-  for (const type of VALIDATED_ITEM_TYPES) {
+  for (const type of allowed) {
     if (
       ITEM_IMPORT_TYPE_NAMES[type].toLocaleLowerCase() === wanted ||
       type === wanted.replace(/[\s/-]+/g, "_")
@@ -390,6 +422,17 @@ function typeColumns(type: ValidatedItemTypeKey): ImportColumn[] {
           SWIPE_VALUES,
         ),
       ];
+    case "flashcard":
+      return [
+        text(
+          "back",
+          "Back",
+          true,
+          "The answer on the back of the card, shown when the learner flips it.",
+          L.flashcardBackMaxLength,
+          50,
+        ),
+      ];
   }
 }
 
@@ -397,9 +440,9 @@ function typeColumns(type: ValidatedItemTypeKey): ImportColumn[] {
  * The mixed template's own columns: every type's columns once each, saying
  * which types use them. A row fills only the ones its type needs.
  */
-function mixedTypeColumns(): ImportColumn[] {
+function mixedTypeColumns(rowTypes: readonly ValidatedItemTypeKey[]): ImportColumn[] {
   const byKey = new Map<string, { column: ImportColumn; types: ValidatedItemTypeKey[] }>();
-  for (const type of VALIDATED_ITEM_TYPES) {
+  for (const type of rowTypes) {
     for (const column of typeColumns(type)) {
       const entry = byKey.get(column.key);
       if (entry) entry.types.push(type);
@@ -417,9 +460,10 @@ export function itemImportColumns(
   type: ImportTemplateType,
   dimensions: ImportDimension[],
 ): ImportColumn[] {
-  const typeNames = VALIDATED_ITEM_TYPES.map((key) => ITEM_IMPORT_TYPE_NAMES[key]);
+  const rowTypes = importTemplateRowTypes(type);
+  const typeNames = rowTypes.map((key) => ITEM_IMPORT_TYPE_NAMES[key]);
   return [
-    ...(type === ITEM_IMPORT_MIXED
+    ...(isMultiTypeTemplate(type)
       ? [
           choice(
             "question_type",
@@ -429,15 +473,26 @@ export function itemImportColumns(
           ),
         ]
       : []),
-    text(
-      "question",
-      "Question",
-      true,
-      "The question exactly as learners will see it.",
-      L.stemMaxLength,
-      50,
-    ),
-    ...(type === ITEM_IMPORT_MIXED ? mixedTypeColumns() : typeColumns(type)),
+    type === "flashcard"
+      ? text(
+          "question",
+          "Front",
+          true,
+          "The front of the card: the term or question the learner sees first.",
+          L.stemMaxLength,
+          50,
+        )
+      : text(
+          "question",
+          "Question",
+          true,
+          rowTypes.includes("flashcard")
+            ? "The question exactly as learners will see it (for a flashcard, its front)."
+            : "The question exactly as learners will see it.",
+          L.stemMaxLength,
+          50,
+        ),
+    ...(isMultiTypeTemplate(type) ? mixedTypeColumns(rowTypes) : typeColumns(type)),
     text(
       "explanation",
       "Explanation",
@@ -478,8 +533,8 @@ export function itemImportColumns(
 
 /** One complete, valid example per type, shown on the Examples sheet. */
 export function itemImportExamples(type: ImportTemplateType): ImportRow[] {
-  if (type === ITEM_IMPORT_MIXED) {
-    return VALIDATED_ITEM_TYPES.flatMap((each) =>
+  if (isMultiTypeTemplate(type)) {
+    return importTemplateRowTypes(type).flatMap((each) =>
       itemImportExamples(each).map((row) => ({
         question_type: ITEM_IMPORT_TYPE_NAMES[each],
         ...row,
@@ -606,12 +661,49 @@ export function itemImportExamples(type: ImportTemplateType): ImportRow[] {
           correct_swipe: "True (right)",
           ...common("risk"),
         },
+        {
+          question: "Moving your stop-loss further away is good discipline.",
+          correct_swipe: "False (left)",
+          explanation: "Widening a stop after entry raises the risk you planned to take.",
+          ...common("risk"),
+        },
+      ];
+    case "flashcard":
+      return [
+        {
+          question: "Stop-loss order",
+          back: "An order that closes a trade automatically at a set price, to limit the loss.",
+          ...common("orders"),
+        },
+        {
+          question: "What does risk-reward ratio compare?",
+          back: "How much you risk on a trade against how much you aim to make.",
+          ...common("risk"),
+        },
       ];
   }
 }
 
+/** Where the questions go once imported, said once for every template. */
+const PUBLISH_NOTE =
+  "Questions imported in the Question bank start as Drafts, so you can review them first. Questions added in Practice games go live in that game straight away.";
+
 /** Plain-language instructions for the template's first sheet. */
 export function itemImportInstructions(type: ImportTemplateType): string[] {
+  if (type === ITEM_IMPORT_PRACTICE_QUIZ) {
+    return [
+      "This template is for the Learn and Test practice games: multiple choice and true or false questions in one file.",
+      "Fill in the Questions sheet: one question per row, starting on row 2.",
+      "Choose each row's Question type first: Multiple choice (single) or True / False.",
+      "Multiple choice: fill Option A and Option B, and up to Option H. Correct option is the letter of the one right answer.",
+      "True / False: write the question as a statement. Correct answer is TRUE or FALSE.",
+      "Explanation is shown to learners after they answer in Learn, and in Test's results.",
+      "Do not rename, move or delete the header row or its columns.",
+      `Up to ${ITEM_IMPORT_MAX_ROWS.toLocaleString("en")} questions per file. Empty rows are skipped.`,
+      "The Examples sheet shows complete questions. It is never imported.",
+      PUBLISH_NOTE,
+    ];
+  }
   if (type === ITEM_IMPORT_MIXED) {
     return [
       "This template takes questions of any type in one file.",
@@ -623,7 +715,7 @@ export function itemImportInstructions(type: ImportTemplateType): string[] {
       "Short answer: add keywords to mark it automatically; leave them empty for a person to mark it.",
       "Tags are separated by commas. Weight columns take a number from 0 to 1 and can be left empty.",
       "The Examples sheet shows one complete question of each type. It is never imported.",
-      "Every imported question starts as a Draft, so you can review it before learners see it.",
+      PUBLISH_NOTE,
     ];
   }
   const name = ITEM_IMPORT_TYPE_NAMES[type];
@@ -660,7 +752,14 @@ export function itemImportInstructions(type: ImportTemplateType): string[] {
       "Extra right items are wrong choices, to make the question harder.",
     ],
     ordering: ["Write the steps in the correct order, starting at Step 1, without gaps."],
-    swipe: ["Each row is one card. Correct swipe is True (right) or False (left)."],
+    swipe: [
+      "Each row is one card: a statement learners swipe right if it is true, left if it is false.",
+      "Correct swipe is True (right) or False (left). The explanation is shown after they swipe.",
+    ],
+    flashcard: [
+      "Each row is one card. Front is the term or question; Back is the answer, shown when the learner flips the card.",
+      "Learners then say whether they knew it, and cards they did not know come back sooner.",
+    ],
   };
   return [
     `This template is for ${name} questions only. Use the matching template for other types, or the Mixed template for several types in one file.`,
@@ -671,7 +770,7 @@ export function itemImportInstructions(type: ImportTemplateType): string[] {
     ...typeNotes[type],
     "Tags are separated by commas. Weight columns take a number from 0 to 1 and can be left empty.",
     "The Examples sheet shows complete questions. It is never imported.",
-    "Every imported question starts as a Draft, so you can review it before learners see it.",
+    PUBLISH_NOTE,
   ];
 }
 
@@ -756,6 +855,8 @@ function columnsForField(type: ValidatedItemTypeKey, field: string): string[] {
       return Array.from({ length: ORDERING_STEPS }, (_, i) => `step_${String(i + 1)}`);
     case "direction":
       return ["correct_swipe"];
+    case "back":
+      return ["back"];
     default:
       return [];
   }
@@ -777,20 +878,23 @@ export function rowToItemDefinition(
     issues.push({ columns, message });
   };
 
-  // A mixed template's row names its own type (S3.4b).
+  // A mixed or quiz template's row names its own type (S3.4b).
   let type: ValidatedItemTypeKey;
-  if (templateType === ITEM_IMPORT_MIXED) {
+  if (isMultiTypeTemplate(templateType)) {
     const named = cellText(row["question_type"]);
-    const resolved = readImportRowType(named);
+    const allowed = importTemplateRowTypes(templateType);
+    const resolved = readImportRowType(named, allowed);
     if (!resolved) {
       return {
         ok: false,
         issues: [
           {
             columns: ["question_type"],
-            message: named
-              ? `"${named}" is not a question type. Choose one from the list.`
-              : "Choose the question type.",
+            message: !named
+              ? "Choose the question type."
+              : readImportRowType(named)
+                ? `${named} questions can't go in this template. Choose ${allowed.map((each) => ITEM_IMPORT_TYPE_NAMES[each]).join(" or ")}.`
+                : `"${named}" is not a question type. Choose one from the list.`,
           },
         ],
       };
@@ -1002,6 +1106,10 @@ export function rowToItemDefinition(
       answerKey["items"] = items;
       break;
     }
+
+    case "flashcard":
+      answerKey["back"] = get("back");
+      break;
 
     case "swipe": {
       const raw = get("correct_swipe").toLowerCase();

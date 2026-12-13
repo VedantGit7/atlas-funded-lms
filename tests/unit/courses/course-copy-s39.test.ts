@@ -7,6 +7,7 @@ import {
   findCourseLayout,
   isCourseTemplate,
 } from "../../../backend/apps/api/src/server/courses/course-copy.contract";
+import { LESSON_TITLE_MAX_LENGTH } from "../../../backend/apps/api/src/server/lessons/lesson-title.contract";
 import { studioLessonTypeCreateSchema } from "../../../backend/apps/api/src/server/lessons/lesson-schemas";
 import { createCourseBodySchema } from "../../../backend/apps/api/src/server/courses/course-authoring-schemas";
 
@@ -21,6 +22,10 @@ describe("S3.9 course copies and layouts", () => {
       "Risk basics (copy 3)",
     );
     expect(copyTitle("x".repeat(200)).length).toBe(200);
+    // Lesson titles can be longer, and keep their "(copy)".
+    expect(copyTitle("x".repeat(300), [], LESSON_TITLE_MAX_LENGTH)).toBe(
+      `${"x".repeat(300)} (copy)`,
+    );
   });
 
   it("tells a template from a course by its flag only", () => {

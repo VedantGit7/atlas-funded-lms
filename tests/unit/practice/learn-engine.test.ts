@@ -18,7 +18,8 @@ describe("learn engine item selection", () => {
   it("keeps the other engines on their own pools", () => {
     expect(itemTypeKeysForEngine("match")).toEqual(["matching"]);
     expect(itemTypeKeysForEngine("swipe")).toEqual(["swipe"]);
-    expect(itemTypeKeysForEngine("flashcards")).toEqual(["swipe"]);
+    // Flashcards have their own question type (owner, 11 Dec 2026).
+    expect(itemTypeKeysForEngine("flashcards")).toEqual(["flashcard"]);
   });
 
   it("accepts learn on session start", () => {

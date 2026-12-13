@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useState, type ComponentProps, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
-import { FAQ_DATA } from "./landing-data";
+import { FAQ_DATA, SHOW_PRICING } from "./landing-data";
 import { captureLandingCtaClick } from "./landing-analytics";
 import { FbaDarkModeButton } from "@/components/theme/FbaDarkModeButton";
 import "./fba-landing.css";
@@ -173,7 +173,7 @@ export function LandingNav({
       : []),
     { label: "Courses", href: "/courses" },
     { label: "Free Tools", href: "/tools" },
-    { label: "Pricing", href: "/#pricing", sectionId: "pricing" },
+    ...(SHOW_PRICING ? [{ label: "Pricing", href: "/#pricing", sectionId: "pricing" }] : []),
     { label: "FAQ", href: "/#faq", sectionId: "faq" },
   ];
 

@@ -404,6 +404,10 @@ export function AdminScoreAttemptReviewPage({
       const points = Number(draft.pointsAwarded);
       if (!Number.isFinite(points)) continue;
       const feedbackChanged = (draft.feedback || "") !== (question.feedback ?? "");
+      // An ungraded question with an empty box is untouched, not a regrade to 0.
+      if (draft.pointsAwarded.trim() === "" && question.pointsAwarded == null && !feedbackChanged) {
+        continue;
+      }
       const pointsChanged =
         question.pointsAwarded == null || Math.abs(question.pointsAwarded - points) > 0.001;
       if (pointsChanged || feedbackChanged) {

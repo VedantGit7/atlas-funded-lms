@@ -257,8 +257,8 @@ describeWithDb("gamification leaderboard windows", () => {
     const fixture = await createGamificationFixture();
     const learner = learnerCtx(fixture, "req_level_up");
 
-    // 95 XP + 8 XP for practice.session_completed crosses the level_2 threshold (100).
-    await seedProfile(fixture, fixture.learnerMembershipId, 95);
+    // 99 XP + 1 XP for a one-card practice round reaches the level_2 threshold (100).
+    await seedProfile(fixture, fixture.learnerMembershipId, 99);
 
     await withTenantTx(authoringTenantTx(fixture, fixture.learnerMembershipId), async (tx) =>
       processGamificationSourceEvent(tx, learner, {
@@ -293,6 +293,6 @@ describeWithDb("gamification leaderboard windows", () => {
     expect(payload?.membershipId).toBe(fixture.learnerMembershipId);
     expect(payload?.previousLevelKey).toBe("level_1");
     expect(payload?.levelKey).toBe("level_2");
-    expect(payload?.xpTotal).toBe(103);
+    expect(payload?.xpTotal).toBe(100);
   });
 });

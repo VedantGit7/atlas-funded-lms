@@ -360,7 +360,7 @@ export function PublicMarketingFormClient({
         {form.kind === "SIGNUP" && form.googleSignupEnabled ? (
           <div className="space-y-3">
             <a
-              href={`/auth/oauth/google?remember=0&next=${encodeURIComponent("/")}`}
+              href={`/auth/oauth/google?remember=1&next=${encodeURIComponent("/")}`}
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>

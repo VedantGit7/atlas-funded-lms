@@ -7,6 +7,7 @@ import {
   ListItemsQuerySchema,
 } from "../../../backend/apps/api/src/server/item-registry/schemas";
 import {
+  adminCtx,
   authoringTenantTx,
   createItemRegistryFixture,
   instructorCtx,
@@ -163,6 +164,24 @@ describeWithDb("item bulk status", () => {
     expect(byFilter.data).toMatchObject({ updated: 1, remaining: 0, skipped: 1 });
   });
 
+  it("lets an admin publish every author's items (owner, 11 Dec)", async () => {
+    const fixture = await createItemRegistryFixture();
+    const mine = await addSwipes(fixture, ["Admin mine"], ["admin-publish"]);
+    const theirs = await addSwipes(
+      fixture,
+      ["Admin theirs"],
+      ["admin-publish"],
+      otherInstructorCtx(fixture),
+    );
+
+    const result = await bulk(
+      fixture,
+      { status: "PUBLISHED", itemIds: [...mine, ...theirs] },
+      adminCtx(fixture),
+    );
+    expect(result.data).toMatchObject({ updated: 2, remaining: 0, skipped: 0 });
+  });
+
   it("asks for either ids or a filter", () => {
     expect(BulkItemStatusBodySchema.safeParse({ status: "PUBLISHED" }).success).toBe(false);
     expect(
@@ -232,6 +251,53 @@ describeWithDb("item delete", () => {
     const result = await bulkDelete(fixture, { filter: { q: "sweeping" } });
     expect(result.data).toMatchObject({ deleted: 2, remaining: 0, inUse: 0, skipped: 1 });
     expect((await list(fixture, { q: "sweeping" })).page.total).toBe(1);
+  });
+
+  it("lets an admin delete every author's items, one or many (owner, 11 Dec)", async () => {
+    const fixture = await createItemRegistryFixture();
+    await addSwipes(fixture, ["Admin sweep one"], ["admin-sweeping"]);
+    await addSwipes(
+      fixture,
+      ["Admin sweep theirs"],
+      ["admin-sweeping"],
+      otherInstructorCtx(fixture),
+    );
+    const [single] = await addSwipes(
+      fixture,
+      ["Admin single theirs"],
+      ["admin-single"],
+      otherInstructorCtx(fixture),
+    );
+
+    const result = await bulkDelete(
+      fixture,
+      { filter: { q: "admin-sweeping" } },
+      adminCtx(fixture),
+    );
+    expect(result.data).toMatchObject({ deleted: 2, remaining: 0, inUse: 0, skipped: 0 });
+    expect((await list(fixture, { q: "admin-sweeping" })).page.total).toBe(0);
+
+    await inTx(fixture, (tx) =>
+      itemRegistryService.deleteItem(tx, adminCtx(fixture), single ?? ""),
+    );
+    expect((await list(fixture, { q: "admin-single" })).page.total).toBe(0);
+  });
+
+  it("still keeps an instructor off another author's single item", async () => {
+    const fixture = await createItemRegistryFixture();
+    const [theirs] = await addSwipes(
+      fixture,
+      ["Not yours"],
+      ["not-yours"],
+      otherInstructorCtx(fixture),
+    );
+
+    await expect(
+      inTx(fixture, (tx) =>
+        itemRegistryService.deleteItem(tx, instructorCtx(fixture), theirs ?? ""),
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+    expect((await list(fixture, { q: "not-yours" })).page.total).toBe(1);
   });
 
   it("refuses to delete a single item that is in use", async () => {

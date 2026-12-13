@@ -36,7 +36,7 @@ export function readMatchPairs(answerKeyJson: unknown): Record<string, string> {
  * Deterministic-free shuffle. The right column must not be returned in the same
  * order as the left column, otherwise the index alone reveals the pairing.
  */
-function shuffle<T>(input: T[]): T[] {
+export function shuffle<T>(input: T[]): T[] {
   const items = [...input];
   for (let i = items.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));

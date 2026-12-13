@@ -167,6 +167,8 @@ export const itemRegistryRepository = {
     args: {
       status: string;
       actorMembershipId: string;
+      /** Owners and admins: every author's items, not only the actor's. */
+      anyAuthor: boolean;
       max: number;
       itemIds: string[] | null;
       itemTypeKey: string | null;
@@ -177,6 +179,7 @@ export const itemRegistryRepository = {
   ) {
     const target = args.status;
     const actor = args.actorMembershipId;
+    const anyAuthor = args.anyAuthor;
     const ids = args.itemIds;
     const type = args.itemTypeKey;
     const from = args.fromStatus;
@@ -188,7 +191,7 @@ export const itemRegistryRepository = {
         from items i
        where i.deleted_at is null
          and i.status::text <> ${target}::text
-         and i.created_by_membership_id = ${actor}::uuid
+         and (${anyAuthor}::boolean or i.created_by_membership_id = ${actor}::uuid)
          and (${ids}::uuid[] is null or i.id = any(${ids}::uuid[]))
          and (${type}::text is null or i.item_type_key = ${type}::text)
          and (${from}::text is null or i.status::text = ${from}::text)
@@ -212,8 +215,10 @@ export const itemRegistryRepository = {
 
     const counted = await tx.$queryRaw<Array<{ remaining: number; others: number; found: number }>>`
       select count(*) filter (where i.status::text <> ${target}::text
-                                and i.created_by_membership_id = ${actor}::uuid)::int as remaining,
+                                and (${anyAuthor}::boolean
+                                     or i.created_by_membership_id = ${actor}::uuid))::int as remaining,
              count(*) filter (where i.status::text <> ${target}::text
+                                and not ${anyAuthor}::boolean
                                 and i.created_by_membership_id is distinct from ${actor}::uuid)::int as others,
              count(*)::int as found
         from items i
@@ -250,7 +255,8 @@ export const itemRegistryRepository = {
   },
 
   /**
-   * Soft-deletes up to `max` of the author's items that nothing uses (see
+   * Soft-deletes up to `max` of the author's items (anyone's with
+   * anyAuthor) that nothing uses (see
    * isItemInUse): the listed ids, or the items matching the filter. Returns
    * the deleted items with their previous status, how many deletable items
    * remain (repeat the call), how many matching items are in use, and how
@@ -260,6 +266,8 @@ export const itemRegistryRepository = {
     tx: TenantTx,
     args: {
       actorMembershipId: string;
+      /** Owners and admins: every author's items, not only the actor's. */
+      anyAuthor: boolean;
       max: number;
       itemIds: string[] | null;
       itemTypeKey: string | null;
@@ -269,6 +277,7 @@ export const itemRegistryRepository = {
     },
   ) {
     const actor = args.actorMembershipId;
+    const anyAuthor = args.anyAuthor;
     const ids = args.itemIds;
     const type = args.itemTypeKey;
     const status = args.status;
@@ -280,7 +289,7 @@ export const itemRegistryRepository = {
         select i.id, i.status::text as status
           from items i
          where i.deleted_at is null
-           and i.created_by_membership_id = ${actor}::uuid
+           and (${anyAuthor}::boolean or i.created_by_membership_id = ${actor}::uuid)
            and (${ids}::uuid[] is null or i.id = any(${ids}::uuid[]))
            and (${type}::text is null or i.item_type_key = ${type}::text)
            and (${status}::text is null or i.status::text = ${status}::text)
@@ -312,7 +321,8 @@ export const itemRegistryRepository = {
       Array<{ remaining: number; in_use: number; others: number; found: number }>
     >`
       with matching as (
-        select i.id, i.created_by_membership_id = ${actor}::uuid as mine,
+        select i.id,
+               (${anyAuthor}::boolean or i.created_by_membership_id = ${actor}::uuid) as mine,
                (exists (select 1 from item_collection_items x
                          where x.tenant_id = i.tenant_id and x.item_id = i.id)
                 or exists (select 1 from assessment_items x

@@ -13,6 +13,7 @@ export const STUDIO_PRIMARY_NAV: readonly StudioNavItem[] = [
   { href: "/studio/courses", label: "Courses", mobilePrimary: true },
   { href: "/studio/items", label: "Question bank" },
   { href: "/studio/item-collections", label: "Collections" },
+  { href: "/studio/practice-games", label: "Practice games" },
   { href: "/studio/assessments", label: "Assessments", mobilePrimary: true },
   { href: "/studio/learning-paths", label: "Learning Paths" },
   { href: "/studio/grading", label: "Grading", mobilePrimary: true },

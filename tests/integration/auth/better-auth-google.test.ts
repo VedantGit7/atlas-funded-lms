@@ -7,6 +7,7 @@ import { closeAuthPrismaForTests } from "@atlas/db/auth-client";
 import { withGlobalDb } from "@atlas/db/global-db";
 import {
   completeGoogleCallback,
+  extendSessionWithBetterAuth,
   listLoginMethods,
   loginWithPassword,
   requireBetterAuthUser,
@@ -104,12 +105,14 @@ async function passwordUser(email: string): Promise<{ cookie: string; principalI
 async function throughGoogle(
   start: { url: string; cookies: { setCookies: string[] } },
   cookie?: string,
+  rememberMe = true,
 ) {
   const state = new URL(start.url).searchParams.get("state") ?? "";
   return completeGoogleCallback({
     ctx: authRequestContext(request(cookieHeader(start.cookies.setCookies, cookie))),
     code: "google-code",
     state,
+    rememberMe,
   });
 }
 
@@ -265,6 +268,51 @@ suite("Better Auth Google sign-in", () => {
     expect(await principalIdOf(email)).toBeUndefined();
   });
 
+  // Owner, 13 December 2026: people on phones were signed out again and again.
+  it("keeps a remembered Google sign-in for 30 days, whatever an earlier sign-in chose", async () => {
+    const email = freshEmail();
+    await passwordUser(email);
+    googleProfile = { sub: randomUUID(), email, email_verified: true, name: "Phone Learner" };
+    const forgotten = await loginWithPassword({
+      db: perStatement,
+      input: { email, password: PASSWORD, rememberMe: false },
+      req: request(),
+    });
+    const leftover = cookieHeader(forgotten.session.setCookies);
+    expect(leftover).toContain("atlas.dont_remember=");
+
+    const start = await startGoogleSignIn({ ctx: authRequestContext(request(leftover)) });
+    const result = await throughGoogle(start, leftover);
+
+    const session = result.cookies.setCookies.find((cookie) => cookie.startsWith("atlas_session="));
+    expect(session).toMatch(/Max-Age=2592000/);
+    expect(result.cookies.setCookies).toContainEqual(
+      expect.stringMatching(/^atlas\.dont_remember=; Max-Age=0/),
+    );
+  });
+
+  it("ends an unremembered Google sign-in with the browser, and never extends it", async () => {
+    const email = freshEmail();
+    const { principalId } = await passwordUser(email);
+    googleProfile = { sub: randomUUID(), email, email_verified: true, name: "Shared Computer" };
+
+    const start = await startGoogleSignIn({ ctx: authRequestContext(request()) });
+    const result = await throughGoogle(start, undefined, false);
+    const session = result.cookies.setCookies.find((cookie) => cookie.startsWith("atlas_session="));
+    expect(session).toBeDefined();
+    expect(session).not.toMatch(/Max-Age|Expires/i);
+
+    const cookie = cookieHeader(result.cookies.setCookies);
+    expect((await requireBetterAuthUser(request(cookie))).principalId).toBe(principalId);
+    await owner.query(
+      "update auth_sessions set expires_at = now() + interval '10 days' where user_id = $1",
+      [principalId],
+    );
+    expect(await extendSessionWithBetterAuth({ ctx: authRequestContext(request(cookie)) })).toEqual(
+      { setCookies: [] },
+    );
+  });
+
   it("refuses a callback whose state cookie is missing", async () => {
     googleProfile = { sub: randomUUID(), email: freshEmail(), email_verified: true, name: "X" };
     const start = await startGoogleSignIn({ ctx: authRequestContext(request()) });
@@ -274,6 +322,7 @@ suite("Better Auth Google sign-in", () => {
         ctx: authRequestContext(request()),
         code: "google-code",
         state: new URL(start.url).searchParams.get("state") ?? "",
+        rememberMe: true,
       }),
     ).rejects.toMatchObject({ status: 401 });
   });

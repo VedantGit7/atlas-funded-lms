@@ -25,6 +25,8 @@ type CourseDetailProps = {
   /** Every chapter and lesson; with the learner's progress once enrolled. */
   outline?: LearnerCourseOutline | null;
   tagId?: string;
+  /** Live practice sets for this course the learner can play (owner, 11 Dec 2026). */
+  practiceSetCount?: number;
 };
 
 const LEVEL_LABELS: Record<NonNullable<CourseDetailData["level"]>, string> = {
@@ -47,7 +49,13 @@ function initials(name: string): string {
  * on, what learners will learn, every chapter and lesson (before enrolling
  * too), the full description, the FAQs and the reviews.
  */
-export function CourseDetail({ course, modules, outline = null, tagId }: CourseDetailProps) {
+export function CourseDetail({
+  course,
+  modules,
+  outline = null,
+  tagId,
+  practiceSetCount = 0,
+}: CourseDetailProps) {
   const enrolled = course.enrollmentStatus === "enrolled";
   const eyebrow = [course.category, course.level ? LEVEL_LABELS[course.level] : null]
     .filter(Boolean)
@@ -112,7 +120,7 @@ export function CourseDetail({ course, modules, outline = null, tagId }: CourseD
         </header>
 
         <div className="lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <CourseActionCard course={course} outline={outline} />
+          <CourseActionCard course={course} outline={outline} practiceSetCount={practiceSetCount} />
         </div>
 
         <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-2">

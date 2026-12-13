@@ -168,11 +168,23 @@ function ProgressBar({ progress, label }: { progress: ImportProgress; label: str
 export function ItemImportWizard({
   itemTypes,
   initialType,
+  lockedType,
+  importButtonLabel,
   onImported,
   onBusyChange,
 }: {
   itemTypes: ItemTypeDto[];
   initialType: string | null;
+  /**
+   * Only this template, with no type to choose: Practice games (owner,
+   * 11 Dec 2026) give each game its own template.
+   */
+  lockedType?: ImportTemplateType;
+  /**
+   * The import button's words, for flows where the questions don't stay
+   * Drafts (Practice games make them live). Defaults to "Import N as Drafts".
+   */
+  importButtonLabel?: (count: number) => string;
   /**
    * Set where the import is for something else, such as a quiz in the course
    * editor: called with the finished import instead of showing the bank's
@@ -187,6 +199,7 @@ export function ItemImportWizard({
     [itemTypes],
   );
   const [type, setType] = useState<ImportTemplateType>(() => {
+    if (lockedType) return lockedType;
     if (initialType && isImportTemplateType(initialType)) return initialType;
     const first = importable[0]?.key;
     return first && isImportableItemType(first) ? first : "mcq_single";
@@ -461,55 +474,57 @@ export function ItemImportWizard({
         <>
           <section className={cardClass} aria-labelledby="import-step-type">
             <p id="import-step-type" className={stepLabelClass}>
-              Step 1 of 3 · Question type
+              {lockedType ? "Step 1 of 3 · Download the template" : "Step 1 of 3 · Question type"}
             </p>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Question type">
-              {importable.map((itemType) => {
-                const visual = getItemTypeVisual(itemType.key);
-                const Icon = visual.icon;
-                const selected = itemType.key === type;
-                return (
-                  <button
-                    key={itemType.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={busy}
-                    onClick={() => {
-                      if (isImportableItemType(itemType.key)) setType(itemType.key);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
-                      selected
-                        ? visual.chipClassName
-                        : "border-[var(--admin-border)] bg-[var(--admin-surface-low)] text-[var(--admin-on-surface-variant)] hover:bg-[var(--admin-surface-high)]"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    {isImportableItemType(itemType.key)
-                      ? ITEM_IMPORT_TYPE_NAMES[itemType.key]
-                      : itemType.name}
-                  </button>
-                );
-              })}
-              {/* Several types in one file, each row naming its own (S3.4b). */}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={type === ITEM_IMPORT_MIXED}
-                disabled={busy}
-                onClick={() => {
-                  setType(ITEM_IMPORT_MIXED);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
-                  type === ITEM_IMPORT_MIXED
-                    ? "border-[var(--admin-primary)] bg-[color-mix(in_srgb,var(--admin-primary)_10%,var(--admin-surface))] text-[var(--admin-primary)]"
-                    : "border-[var(--admin-border)] bg-[var(--admin-surface-low)] text-[var(--admin-on-surface-variant)] hover:bg-[var(--admin-surface-high)]"
-                }`}
-              >
-                <Shapes className="h-4 w-4" aria-hidden="true" />
-                {importTemplateName(ITEM_IMPORT_MIXED)}
-              </button>
-            </div>
+            {lockedType ? null : (
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Question type">
+                {importable.map((itemType) => {
+                  const visual = getItemTypeVisual(itemType.key);
+                  const Icon = visual.icon;
+                  const selected = itemType.key === type;
+                  return (
+                    <button
+                      key={itemType.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={busy}
+                      onClick={() => {
+                        if (isImportableItemType(itemType.key)) setType(itemType.key);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+                        selected
+                          ? visual.chipClassName
+                          : "border-[var(--admin-border)] bg-[var(--admin-surface-low)] text-[var(--admin-on-surface-variant)] hover:bg-[var(--admin-surface-high)]"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {isImportableItemType(itemType.key)
+                        ? ITEM_IMPORT_TYPE_NAMES[itemType.key]
+                        : itemType.name}
+                    </button>
+                  );
+                })}
+                {/* Several types in one file, each row naming its own (S3.4b). */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={type === ITEM_IMPORT_MIXED}
+                  disabled={busy}
+                  onClick={() => {
+                    setType(ITEM_IMPORT_MIXED);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+                    type === ITEM_IMPORT_MIXED
+                      ? "border-[var(--admin-primary)] bg-[color-mix(in_srgb,var(--admin-primary)_10%,var(--admin-surface))] text-[var(--admin-primary)]"
+                      : "border-[var(--admin-border)] bg-[var(--admin-surface-low)] text-[var(--admin-on-surface-variant)] hover:bg-[var(--admin-surface-high)]"
+                  }`}
+                >
+                  <Shapes className="h-4 w-4" aria-hidden="true" />
+                  {importTemplateName(ITEM_IMPORT_MIXED)}
+                </button>
+              </div>
+            )}
             {type === ITEM_IMPORT_MIXED ? (
               <p className="text-sm text-[var(--admin-on-surface-variant)]">
                 One file for questions of any type: each row says its type in the first column.
@@ -613,6 +628,7 @@ export function ItemImportWizard({
           onImport={() => {
             void onImport(preview.file, preview.rows);
           }}
+          importButtonLabel={importButtonLabel}
           onReset={reset}
         />
       )}
@@ -636,6 +652,7 @@ function PreviewPanel(props: {
   reportPending: boolean;
   onReport: () => void;
   onImport: () => void;
+  importButtonLabel: ((count: number) => string) | undefined;
   onReset: () => void;
 }) {
   const { file, rows, importing } = props;
@@ -854,7 +871,9 @@ function PreviewPanel(props: {
             <Upload className="h-4 w-4" aria-hidden="true" />
             {toImport === 0
               ? "No questions to import"
-              : `Import ${plural(toImport, "question", "questions")} as Drafts`}
+              : props.importButtonLabel
+                ? props.importButtonLabel(toImport)
+                : `Import ${plural(toImport, "question", "questions")} as Drafts`}
           </button>
           {invalid + duplicates > 0 ? (
             <button

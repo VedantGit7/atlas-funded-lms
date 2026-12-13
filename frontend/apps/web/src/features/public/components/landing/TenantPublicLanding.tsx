@@ -5,6 +5,7 @@ import { DEFAULT_SUBHEADLINE } from "@atlas/contracts/domain-branding/utils/publ
 import {
   FIRST_STEP_WITHOUT_DIAGNOSTIC,
   HOW_IT_WORKS,
+  SHOW_PRICING,
   STATS,
   TESTIMONIALS,
   WHO_ITS_FOR,
@@ -50,6 +51,113 @@ function CheckRow({ children, light }: { children: string; light?: boolean }) {
       >
         {children}
       </span>
+    </div>
+  );
+}
+
+function PricingSection({ diagnosticAvailable }: { diagnosticAvailable: boolean }) {
+  return (
+    <div
+      id="pricing"
+      className="border-y border-[var(--fba-bdr)] bg-[var(--fba-bg2)] px-7 py-24 max-[768px]:px-4 max-[768px]:py-16"
+    >
+      <div className="mx-auto max-w-[1100px]">
+        <div className="mb-14 text-center">
+          <SectionEyebrow>Pricing</SectionEyebrow>
+          <h2 className="mb-3.5 text-[40px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[32px]">
+            Start Free. Go Deeper When You&apos;re Ready.
+          </h2>
+          <p className="mx-auto max-w-[480px] text-base leading-[1.7] text-[var(--fba-tx2)]">
+            Everything starts free. Upgrade to structured courses when you&apos;re ready for real
+            depth.
+          </p>
+        </div>
+        <div className="flex items-stretch gap-5 max-[900px]:flex-col">
+          {/* Starter */}
+          <div className="flex flex-1 flex-col rounded-2xl border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] p-8">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fba-tx3)]">
+              Starter
+            </div>
+            <div className="mb-1.5 text-[38px] font-extrabold leading-none text-[var(--fba-tx)]">
+              Free
+            </div>
+            <div className="mb-7 text-[13px] text-[var(--fba-tx3)]">Always. No card needed.</div>
+            <Link
+              href="/signup?plan=starter"
+              className="mb-7 block rounded-[9px] border-[1.5px] border-[var(--fba-bdr2)] bg-[var(--fba-bg2)] py-3.5 text-center text-[13px] font-bold text-[var(--fba-tx)] no-underline transition-colors hover:border-[var(--fba-tx3)]"
+            >
+              Get Started Free
+            </Link>
+            <div className="mb-6 h-px bg-[var(--fba-bdr)]" />
+            <div className="flex flex-1 flex-col gap-[13px]">
+              {diagnosticAvailable ? <CheckRow>Trader Readiness Diagnostic</CheckRow> : null}
+              <CheckRow>Daily Habit Tracker</CheckRow>
+              <CheckRow>Risk Calculator</CheckRow>
+              <CheckRow>Trade Journal</CheckRow>
+              <CheckRow>Community (read access)</CheckRow>
+            </div>
+          </div>
+          {/* Foundation */}
+          <div className="relative flex flex-1 flex-col rounded-2xl border-2 border-[var(--fba-panel)] bg-[var(--fba-panel)] p-8">
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[40px] bg-[var(--fba-gld)] px-3.5 py-[5px] text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--fba-on-gld)]">
+              Most Popular
+            </div>
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
+              Foundation
+            </div>
+            <div className="mb-1.5 flex items-baseline gap-1.5">
+              <div className="text-[38px] font-extrabold leading-none text-white">$49</div>
+              <div className="text-[15px] font-medium text-white/70">/month</div>
+            </div>
+            <div className="mb-7 text-[13px] text-white/70">or $249 billed once</div>
+            {/* No monthly plans exist yet (D3): the catalogue has real prices
+                  and checkout, and keeps the chosen plan (QA review 1 M4). */}
+            <Link
+              href="/courses?plan=foundation"
+              className="mb-7 block rounded-[9px] bg-white py-3.5 text-center text-[13px] font-bold text-[var(--fba-ind)] no-underline transition-colors hover:opacity-90"
+            >
+              Start Foundation
+            </Link>
+            <div className="mb-6 h-px bg-white/15" />
+            <div className="flex flex-1 flex-col gap-[13px]">
+              <CheckRow light>Everything in Starter</CheckRow>
+              <CheckRow light>8 structured video courses</CheckRow>
+              <CheckRow light>Evaluation strategy templates</CheckRow>
+              <CheckRow light>Quiz assessments &amp; progress</CheckRow>
+              <CheckRow light>Full community access</CheckRow>
+              <CheckRow light>Firm-specific playbooks</CheckRow>
+            </div>
+          </div>
+          {/* Pro */}
+          <div className="flex flex-1 flex-col rounded-2xl border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] p-8">
+            <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fba-tx3)]">
+              Pro
+            </div>
+            <div className="mb-1.5 flex items-baseline gap-1.5">
+              <div className="text-[38px] font-extrabold leading-none text-[var(--fba-tx)]">
+                $99
+              </div>
+              <div className="text-[15px] font-medium text-[var(--fba-tx3)]">/month</div>
+            </div>
+            <div className="mb-7 text-[13px] text-[var(--fba-tx3)]">or $497 billed once</div>
+            <Link
+              href="/courses?plan=pro"
+              className="mb-7 block rounded-[9px] bg-[var(--fba-tx)] py-3.5 text-center text-[13px] font-bold text-[var(--fba-bg)] no-underline transition-opacity hover:opacity-90"
+            >
+              Start Pro
+            </Link>
+            <div className="mb-6 h-px bg-[var(--fba-bdr)]" />
+            <div className="flex flex-1 flex-col gap-[13px]">
+              <CheckRow>Everything in Foundation</CheckRow>
+              <CheckRow>Advanced strategy courses (12 total)</CheckRow>
+              <CheckRow>Weekly live Q&amp;A sessions</CheckRow>
+              <CheckRow>Personalized diagnostic review</CheckRow>
+              <CheckRow>1-on-1 course feedback</CheckRow>
+              <CheckRow>Priority support</CheckRow>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -222,109 +330,7 @@ export function TenantPublicLanding({
       {diagnosticAvailable ? <DiagnosticSection /> : null}
       <ToolsSection />
 
-      {/* Pricing */}
-      <div
-        id="pricing"
-        className="border-y border-[var(--fba-bdr)] bg-[var(--fba-bg2)] px-7 py-24 max-[768px]:px-4 max-[768px]:py-16"
-      >
-        <div className="mx-auto max-w-[1100px]">
-          <div className="mb-14 text-center">
-            <SectionEyebrow>Pricing</SectionEyebrow>
-            <h2 className="mb-3.5 text-[40px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[32px]">
-              Start Free. Go Deeper When You&apos;re Ready.
-            </h2>
-            <p className="mx-auto max-w-[480px] text-base leading-[1.7] text-[var(--fba-tx2)]">
-              Everything starts free. Upgrade to structured courses when you&apos;re ready for real
-              depth.
-            </p>
-          </div>
-          <div className="flex items-stretch gap-5 max-[900px]:flex-col">
-            {/* Starter */}
-            <div className="flex flex-1 flex-col rounded-2xl border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] p-8">
-              <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fba-tx3)]">
-                Starter
-              </div>
-              <div className="mb-1.5 text-[38px] font-extrabold leading-none text-[var(--fba-tx)]">
-                Free
-              </div>
-              <div className="mb-7 text-[13px] text-[var(--fba-tx3)]">Always. No card needed.</div>
-              <Link
-                href="/signup?plan=starter"
-                className="mb-7 block rounded-[9px] border-[1.5px] border-[var(--fba-bdr2)] bg-[var(--fba-bg2)] py-3.5 text-center text-[13px] font-bold text-[var(--fba-tx)] no-underline transition-colors hover:border-[var(--fba-tx3)]"
-              >
-                Get Started Free
-              </Link>
-              <div className="mb-6 h-px bg-[var(--fba-bdr)]" />
-              <div className="flex flex-1 flex-col gap-[13px]">
-                {diagnosticAvailable ? <CheckRow>Trader Readiness Diagnostic</CheckRow> : null}
-                <CheckRow>Daily Habit Tracker</CheckRow>
-                <CheckRow>Risk Calculator</CheckRow>
-                <CheckRow>Trade Journal</CheckRow>
-                <CheckRow>Community (read access)</CheckRow>
-              </div>
-            </div>
-            {/* Foundation */}
-            <div className="relative flex flex-1 flex-col rounded-2xl border-2 border-[var(--fba-panel)] bg-[var(--fba-panel)] p-8">
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[40px] bg-[var(--fba-gld)] px-3.5 py-[5px] text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--fba-on-gld)]">
-                Most Popular
-              </div>
-              <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
-                Foundation
-              </div>
-              <div className="mb-1.5 flex items-baseline gap-1.5">
-                <div className="text-[38px] font-extrabold leading-none text-white">$49</div>
-                <div className="text-[15px] font-medium text-white/70">/month</div>
-              </div>
-              <div className="mb-7 text-[13px] text-white/70">or $249 billed once</div>
-              {/* No monthly plans exist yet (D3): the catalogue has real prices
-                  and checkout, and keeps the chosen plan (QA review 1 M4). */}
-              <Link
-                href="/courses?plan=foundation"
-                className="mb-7 block rounded-[9px] bg-white py-3.5 text-center text-[13px] font-bold text-[var(--fba-ind)] no-underline transition-colors hover:opacity-90"
-              >
-                Start Foundation
-              </Link>
-              <div className="mb-6 h-px bg-white/15" />
-              <div className="flex flex-1 flex-col gap-[13px]">
-                <CheckRow light>Everything in Starter</CheckRow>
-                <CheckRow light>8 structured video courses</CheckRow>
-                <CheckRow light>Evaluation strategy templates</CheckRow>
-                <CheckRow light>Quiz assessments &amp; progress</CheckRow>
-                <CheckRow light>Full community access</CheckRow>
-                <CheckRow light>Firm-specific playbooks</CheckRow>
-              </div>
-            </div>
-            {/* Pro */}
-            <div className="flex flex-1 flex-col rounded-2xl border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] p-8">
-              <div className="mb-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fba-tx3)]">
-                Pro
-              </div>
-              <div className="mb-1.5 flex items-baseline gap-1.5">
-                <div className="text-[38px] font-extrabold leading-none text-[var(--fba-tx)]">
-                  $99
-                </div>
-                <div className="text-[15px] font-medium text-[var(--fba-tx3)]">/month</div>
-              </div>
-              <div className="mb-7 text-[13px] text-[var(--fba-tx3)]">or $497 billed once</div>
-              <Link
-                href="/courses?plan=pro"
-                className="mb-7 block rounded-[9px] bg-[var(--fba-tx)] py-3.5 text-center text-[13px] font-bold text-[var(--fba-bg)] no-underline transition-opacity hover:opacity-90"
-              >
-                Start Pro
-              </Link>
-              <div className="mb-6 h-px bg-[var(--fba-bdr)]" />
-              <div className="flex flex-1 flex-col gap-[13px]">
-                <CheckRow>Everything in Foundation</CheckRow>
-                <CheckRow>Advanced strategy courses (12 total)</CheckRow>
-                <CheckRow>Weekly live Q&amp;A sessions</CheckRow>
-                <CheckRow>Personalized diagnostic review</CheckRow>
-                <CheckRow>1-on-1 course feedback</CheckRow>
-                <CheckRow>Priority support</CheckRow>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {SHOW_PRICING ? <PricingSection diagnosticAvailable={diagnosticAvailable} /> : null}
 
       {/* Testimonials */}
       <div className="px-7 py-24 max-[768px]:px-4 max-[768px]:py-16">
@@ -352,11 +358,13 @@ export function TenantPublicLanding({
                     <div className="text-[13px] font-bold text-[var(--fba-tx)]">{t.name}</div>
                     <div className="mt-[5px] text-[11px] text-[var(--fba-tx3)]">{t.detail}</div>
                   </div>
-                  <div className="rounded-md bg-[var(--fba-ind-l)] px-2.5 py-[5px]">
-                    <div className="text-[10px] font-semibold text-[var(--fba-ind-tx)]">
-                      {t.badge}
+                  {t.badge ? (
+                    <div className="rounded-md bg-[var(--fba-ind-l)] px-2.5 py-[5px]">
+                      <div className="text-[10px] font-semibold text-[var(--fba-ind-tx)]">
+                        {t.badge}
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
                 </div>
               </div>
             ))}

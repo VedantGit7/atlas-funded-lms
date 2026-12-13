@@ -20,6 +20,7 @@ import type {
 } from "@atlas/contracts/courses/schemas";
 import type { learnerCourseOutlineResponseSchema } from "@atlas/contracts/courses/course-outline.schemas";
 import { courseOutlinePath } from "../../../features/lessons/course-outline-model";
+import { practiceServerApi } from "@/modules/practice/practice.server-api";
 
 type CourseDetailResponse = z.infer<typeof courseDetailResponseSchema>;
 type CourseModulesResponse = z.infer<typeof courseModulesResponseSchema>;
@@ -65,6 +66,18 @@ export default async function CourseDetailPage({ params, searchParams }: CourseD
       .get<LearnerCourseOutlineResponse>(courseOutlinePath(id))
       .then((response) => response.data)
       .catch(() => null);
+    // Enrolled learners get a link to the practice sets made for this course;
+    // the page loads without it if Practice can't be reached.
+    const practiceSetCount =
+      course.data.enrollmentStatus === "enrolled"
+        ? await practiceServerApi
+            .getDueQueue({ limit: 1 })
+            .then(
+              (response) =>
+                response.data.availableDecks.filter((deck) => deck.courseId === id).length,
+            )
+            .catch(() => 0)
+        : 0;
 
     return (
       <PageGate state="ready" title={course.data.title}>
@@ -72,6 +85,7 @@ export default async function CourseDetailPage({ params, searchParams }: CourseD
           course={course.data}
           modules={modules.data.items}
           outline={outline}
+          practiceSetCount={practiceSetCount}
           {...(tagId ? { tagId } : {})}
         />
         {/* A coupon only matters for a paid course the learner hasn't bought (QA review 2). */}

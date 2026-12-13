@@ -29,7 +29,12 @@ import {
   isSwipeItemType,
   scoreSwipeResponse,
 } from "./swipe-scoring.service";
-import { buildMatchOptions, isMatchItemType, scoreMatchResponse } from "./match-scoring.service";
+import {
+  buildMatchOptions,
+  isMatchItemType,
+  scoreMatchResponse,
+  shuffle,
+} from "./match-scoring.service";
 import { scoreAttempt } from "../assessments/scoring.service";
 
 type ServiceCtx = {
@@ -85,7 +90,18 @@ function readExplanationText(answerKeyJson: unknown): string | null {
 export function itemTypeKeysForEngine(engine: PracticeEngine): string[] {
   if (engine === "match") return ["matching"];
   if (engine === "learn" || engine === "test") return ["mcq_single", "true_false"];
+  // Flashcards have their own question type (owner, 11 Dec 2026): a front and a back.
+  if (engine === "flashcards") return ["flashcard"];
   return ["swipe"];
+}
+
+/** The back of a flashcard: the answer shown when it is flipped. */
+function readFlashcardBack(answerKeyJson: unknown): string | null {
+  if (answerKeyJson && typeof answerKeyJson === "object" && !Array.isArray(answerKeyJson)) {
+    const value = (answerKeyJson as Record<string, unknown>)["back"];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return null;
 }
 
 /** Engines that grade on the server and submit a choice. */
@@ -185,7 +201,7 @@ function toSafeCard(
       itemTypeKey: "swipe" as const,
       rendererKey: "flashcard" as const,
       contentJson,
-      explanation: readExplanationText(decoded.answerKeyJson),
+      explanation: readFlashcardBack(decoded.answerKeyJson),
     };
   }
 
@@ -256,12 +272,15 @@ async function selectSessionItemIds(
 ): Promise<{ itemIds: string[]; collectionId: string | null }> {
   const selected: string[] = [];
   const itemTypeKeys = itemTypeKeysForEngine(input.engine);
+  // Only questions in practice sets the learner can see (owner, 11 Dec 2026).
+  const deckIds = await practiceRepository.listVisibleAcademyDeckIds(tx, ctx.actorMembershipId);
 
   if (input.mode === "due") {
     const dueRows = await practiceRepository.listDueStates(tx, {
       membershipId: ctx.actorMembershipId,
       limit: maxItems,
       itemTypeKeys,
+      deckIds,
     });
 
     for (const row of dueRows.slice(0, maxItems)) {
@@ -270,9 +289,11 @@ async function selectSessionItemIds(
 
     if (selected.length < maxItems) {
       const unseen = await practiceRepository.listEligibleSwipeItems(tx, {
+        membershipId: ctx.actorMembershipId,
         itemTypeKeys,
         excludeItemIds: selected,
         limit: maxItems - selected.length,
+        deckIds,
       });
 
       for (const item of unseen) {
@@ -288,15 +309,23 @@ async function selectSessionItemIds(
     throw practiceCollectionNotFound();
   }
 
-  const collection = await practiceRepository.findPublishedDeckCollection(tx, collectionId);
+  const collection = await practiceRepository.findPublishedDeckCollection(
+    tx,
+    collectionId,
+    ctx.actorMembershipId,
+    deckIds,
+  );
   if (!collection) {
     throw practiceCollectionNotFound();
   }
 
   const collectionItems = await practiceRepository.listEligibleSwipeItems(tx, {
+    membershipId: ctx.actorMembershipId,
     itemTypeKeys,
     collectionId,
     limit: maxItems,
+    deckIds,
+    ownDeck: collection.ownDeck,
   });
 
   return {
@@ -332,8 +361,10 @@ export async function getDueQueue(
   ctx: ServiceCtx,
   query: { cursor?: string | undefined; limit: number; collectionId?: string | undefined },
 ) {
+  const deckIds = await practiceRepository.listVisibleAcademyDeckIds(tx, ctx.actorMembershipId);
   const rows = await practiceRepository.listDueStates(tx, {
     membershipId: ctx.actorMembershipId,
+    deckIds,
     limit: query.limit,
     // The queue preview and `dueTotal` both report swipe cards.
     itemTypeKeys: ["swipe"],
@@ -374,8 +405,8 @@ export async function getDueQueue(
   }
 
   const [availableDecks, dueTotal] = await Promise.all([
-    practiceRepository.listPublishedDeckOptions(tx, ctx.actorMembershipId),
-    practiceRepository.countDueTotal(tx, ctx.actorMembershipId),
+    practiceRepository.listPublishedDeckOptions(tx, ctx.actorMembershipId, deckIds),
+    practiceRepository.countDueTotal(tx, ctx.actorMembershipId, deckIds),
   ]);
 
   return {
@@ -423,7 +454,8 @@ export async function startPracticeSession(
     mode: input.mode,
     engine: input.engine,
     ...(deadline ? { expiresAt: deadline } : {}),
-    selectedItemIds: selection.itemIds,
+    // Shuffled, so a small set doesn't come up in the same order every round.
+    selectedItemIds: shuffle(selection.itemIds),
     answeredItemIds: [],
   };
 
@@ -560,7 +592,10 @@ export async function submitPracticeResponse(
     if (!submittedOptionId) {
       throw invalidPracticeItem();
     }
-  } else if (!isSwipeItemType(item.item_type_key) || !submittedAction) {
+  } else if (
+    !(isSwipeItemType(item.item_type_key) || item.item_type_key === "flashcard") ||
+    !submittedAction
+  ) {
     throw invalidPracticeItem();
   }
 
@@ -595,6 +630,9 @@ export async function submitPracticeResponse(
       answerKeyJson: decoded.answerKeyJson,
       pairs: submittedPairs,
     });
+  } else if (item.item_type_key === "flashcard") {
+    // Self-rated: the learner says whether they knew the back.
+    isCorrect = submittedAction === "known";
   } else {
     isCorrect = scoreSwipeResponse({
       itemTypeKey: item.item_type_key,

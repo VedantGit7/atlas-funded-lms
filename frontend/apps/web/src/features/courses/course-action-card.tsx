@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, Dumbbell } from "lucide-react";
 import { formatDate } from "../../lib/format/academy-format";
 import { outlineProgressLabel, type LearnerCourseOutline } from "../lessons/course-outline-model";
 import { LessonTrack } from "../lessons/lesson-track";
@@ -24,6 +24,8 @@ type CourseActionCardProps = {
     enrolledAt: string | null;
   };
   outline: LearnerCourseOutline | null;
+  /** Live practice sets linked to this course that the learner can play. */
+  practiceSetCount?: number;
 };
 
 const primaryAction =
@@ -35,7 +37,7 @@ const primaryAction =
  * The lesson track shows the course's shape before enrolling and the
  * learner's place in it after.
  */
-export function CourseActionCard({ course, outline }: CourseActionCardProps) {
+export function CourseActionCard({ course, outline, practiceSetCount = 0 }: CourseActionCardProps) {
   const enrolled = course.enrollmentStatus === "enrolled";
   const embedUrl = promoVideoEmbedUrl(course.promoVideoUrl);
   const next = enrolled ? courseNextStep(outline) : null;
@@ -74,7 +76,27 @@ export function CourseActionCard({ course, outline }: CourseActionCardProps) {
             next={next}
             enrolledAt={course.enrolledAt}
           />
-        ) : (
+        ) : null}
+        {enrolled && practiceSetCount > 0 ? (
+          <Link
+            href={`/practice?course=${course.id}`}
+            className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            <Dumbbell className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-foreground">
+                Practise this course
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {practiceSetCount === 1
+                  ? "1 practice set for this course"
+                  : `${String(practiceSetCount)} practice sets for this course`}
+              </span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        ) : null}
+        {enrolled ? null : (
           <>
             <p className="text-2xl font-bold tracking-tight text-foreground">
               <CoursePrice course={course} />

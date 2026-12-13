@@ -26,25 +26,12 @@ function oauthCallbackInvalid(): AtlasHttpError {
   });
 }
 
-/**
- * "Keep me signed in" off: drop the session cookie's lifetime so the browser
- * forgets it on close. Better Auth's social sign-in has no rememberMe of its own.
- */
-function forBrowserSessionOnly(setCookies: string[]): string[] {
-  return setCookies.map((cookie) =>
-    /^(__Secure-)?atlas_session=/.test(cookie)
-      ? cookie.replace(/;\s*Max-Age=\d+/i, "").replace(/;\s*Expires=[^;]+/i, "")
-      : cookie,
-  );
-}
-
 export const POST = createPublicRouteHandler(routeMetadata, async ({ req, requestId }) => {
   const host = resolveRequestHostFromHeaders(req.headers);
 
   const rawBody: unknown = await req.json();
   rejectClientTenantId(rawBody);
   const input = PublicOAuthCallbackRequestSchema.parse(rawBody);
-  const persistent = input.rememberMe ?? false;
 
   // The console offers no Google sign-in: its Google clients register academy
   // addresses only.
@@ -57,6 +44,7 @@ export const POST = createPublicRouteHandler(routeMetadata, async ({ req, reques
     ctx: authRequestContext(req),
     code: input.code,
     state: input.state,
+    rememberMe: input.rememberMe ?? false,
   });
   // A new account from an address Google hasn't verified gets our
   // verification email and no session.
@@ -71,11 +59,6 @@ export const POST = createPublicRouteHandler(routeMetadata, async ({ req, reques
     );
   }
   const principalId = result.principalId;
-  const session = {
-    setCookies: persistent
-      ? result.cookies.setCookies
-      : forBrowserSessionOnly(result.cookies.setCookies),
-  };
 
   // A global table: read on its own connection, never inside the tenant
   // transaction. Self-service sign-up needs the normalized email (an
@@ -124,6 +107,6 @@ export const POST = createPublicRouteHandler(routeMetadata, async ({ req, reques
   );
 
   const response = NextResponse.json(body);
-  applyAuthSession({ response, session });
+  applyAuthSession({ response, session: result.cookies });
   return response;
 });

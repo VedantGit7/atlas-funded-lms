@@ -28,7 +28,13 @@ export const deckItemQuerySchema = z
   })
   .strict();
 
-export const practiceItemTypeSchema = z.enum(["swipe", "matching", "mcq_single", "true_false"]);
+export const practiceItemTypeSchema = z.enum([
+  "swipe",
+  "flashcard",
+  "matching",
+  "mcq_single",
+  "true_false",
+]);
 
 /** Browsable item summary. Stems only: answer keys never reach the client. */
 export const practiceItemSchema = z.object({

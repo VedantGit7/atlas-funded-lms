@@ -13,6 +13,7 @@ import { notificationRepository } from "../notifications/notification.repository
 import { buildSafeInboxPayload } from "../notifications/notification.service";
 import { escapeHtml } from "../notifications/security-notification.templates";
 import { readTenantEmailChannel } from "../tenant-settings/tenant-settings.service";
+import { shortLessonTitle } from "./lesson-title.contract";
 import { lessonLiveSessionsRepository } from "./live-class-sessions.repository";
 import {
   LIVE_CLASS_PROVIDER_LABELS,
@@ -166,8 +167,8 @@ export function buildLiveClassReminderNotice(args: {
   const minutes = Math.max(0, Math.round((start.getTime() - args.now.getTime()) / 60_000));
   const when = formatEventWhen(start, liveClassEnd(args.live), args.live.timeZone);
   return {
-    title: `Live class ${describeTimeUntil(minutes)}: ${args.lessonTitle}`,
-    body: `${args.courseTitle}: ${args.lessonTitle}, ${when}. Open the lesson to join when it starts.`,
+    title: `Live class ${describeTimeUntil(minutes)}: ${shortLessonTitle(args.lessonTitle)}`,
+    body: `${args.courseTitle}: ${shortLessonTitle(args.lessonTitle)}, ${when}. Open the lesson to join when it starts.`,
   };
 }
 
@@ -188,7 +189,7 @@ export function buildLiveClassReminderEmail(args: {
   const minutes = Math.max(0, Math.round((start.getTime() - args.now.getTime()) / 60_000));
   const soon = describeTimeUntil(minutes);
   const when = formatEventWhen(start, liveClassEnd(args.live), args.live.timeZone);
-  const subject = `Live class ${soon}: ${args.lessonTitle}`;
+  const subject = `Live class ${soon}: ${shortLessonTitle(args.lessonTitle)}`;
   const greeting = args.recipientName?.trim() ? `Hi ${args.recipientName.trim()},` : "Hi,";
   const platform = args.live.provider ? LIVE_CLASS_PROVIDER_LABELS[args.live.provider] : null;
 

@@ -118,6 +118,18 @@ export async function saveAssessmentItems(
     }
   }
 
+  // Flashcards are for practice games only (owner, 11 Dec 2026): a quiz has
+  // nothing to mark them against.
+  const flashcards = await assessmentsRepository.countFlashcardItems(
+    tx,
+    args.items.map((item) => item.itemId),
+  );
+  if (flashcards > 0) {
+    throw assessmentItemConflict(
+      "Flashcards are for practice games only and can't go in a quiz. Remove them and try again.",
+    );
+  }
+
   try {
     await assessmentsRepository.replaceAssessmentItems(tx, args);
   } catch (error) {

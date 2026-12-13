@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { TenantTx } from "@atlas/db";
 import { auditWriter } from "@atlas/audit";
+import { can, createTenantResourceRef } from "@atlas/authorization";
 import {
   describeItemDefinitionIssues,
   isOptionItemType,
@@ -266,10 +267,46 @@ function changedKeys(before: Record<string, unknown>, after: Record<string, unkn
   );
 }
 
-async function requireOwnedItem(tx: TenantTx, ctx: ServiceCtx, itemId: string) {
+/**
+ * Whether the actor may act on questions someone else wrote: the same check
+ * the routes run, asked about a question with no author. Owners and admins
+ * pass (their roles skip the author rule); instructors keep to their own.
+ */
+export async function mayActOnAnyAuthorsItem(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  permission: "item.update" | "item.delete",
+): Promise<boolean> {
+  const decision = await can({
+    tx,
+    actor: { tenantId: ctx.tenantId, membershipId: ctx.actorMembershipId },
+    permission,
+    resource: createTenantResourceRef({
+      type: "item",
+      id: ctx.tenantId,
+      tenantId: ctx.tenantId,
+      ownerMembershipId: null,
+    }),
+    ctx: { tenantId: ctx.tenantId, requestId: ctx.requestId },
+  });
+  return decision.allowed;
+}
+
+async function requireOwnedItem(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  itemId: string,
+  permission: "item.update" | "item.delete",
+) {
   const item = await itemRegistryRepository.findItemById(tx, itemId);
 
-  if (!item || item.created_by_membership_id !== ctx.actorMembershipId) {
+  if (!item) {
+    throw itemNotFound();
+  }
+  if (
+    item.created_by_membership_id !== ctx.actorMembershipId &&
+    !(await mayActOnAnyAuthorsItem(tx, ctx, permission))
+  ) {
     throw itemNotFound();
   }
 
@@ -351,7 +388,7 @@ export const itemRegistryService = {
   },
 
   async updateItem(tx: TenantTx, ctx: ServiceCtx, itemId: string, input: UpdateItemInput) {
-    const existing = await requireOwnedItem(tx, ctx, itemId);
+    const existing = await requireOwnedItem(tx, ctx, itemId, "item.update");
     const current = await hydrateItem(tx, itemId);
     const before = itemSnapshot(current);
 
@@ -419,14 +456,16 @@ export const itemRegistryService = {
   },
 
   /**
-   * Publishes, unpublishes or archives many of the author's items at once,
-   * at most BULK_ITEM_STATUS_MAX per request (remaining says how many are
-   * left). Each change is audited like a single edit.
+   * Publishes, unpublishes or archives many items at once, at most
+   * BULK_ITEM_STATUS_MAX per request (remaining says how many are left): the
+   * author's own, or anyone's for owners and admins. Each change is audited
+   * like a single edit.
    */
   async bulkSetItemStatus(tx: TenantTx, ctx: ServiceCtx, input: BulkItemStatusInput) {
     const result = await itemRegistryRepository.bulkSetStatus(tx, {
       status: input.status,
       actorMembershipId: ctx.actorMembershipId,
+      anyAuthor: await mayActOnAnyAuthorsItem(tx, ctx, "item.update"),
       max: BULK_ITEM_STATUS_MAX,
       itemIds: input.itemIds ?? null,
       itemTypeKey: input.filter?.itemTypeKey ?? null,
@@ -456,13 +495,15 @@ export const itemRegistryService = {
   },
 
   /**
-   * Deletes many of the author's items at once, at most BULK_ITEM_STATUS_MAX
-   * per request (remaining says how many are left). Items in use are kept and
-   * counted; each deletion is audited like a single one.
+   * Deletes many items at once, at most BULK_ITEM_STATUS_MAX per request
+   * (remaining says how many are left): the author's own, or anyone's for
+   * owners and admins. Items in use are kept and counted; each deletion is
+   * audited like a single one.
    */
   async bulkDeleteItems(tx: TenantTx, ctx: ServiceCtx, input: BulkDeleteItemsInput) {
     const result = await itemRegistryRepository.bulkDelete(tx, {
       actorMembershipId: ctx.actorMembershipId,
+      anyAuthor: await mayActOnAnyAuthorsItem(tx, ctx, "item.delete"),
       max: BULK_ITEM_STATUS_MAX,
       itemIds: input.itemIds ?? null,
       itemTypeKey: input.filter?.itemTypeKey ?? null,
@@ -492,7 +533,7 @@ export const itemRegistryService = {
   },
 
   async deleteItem(tx: TenantTx, ctx: ServiceCtx, itemId: string) {
-    const existing = await requireOwnedItem(tx, ctx, itemId);
+    const existing = await requireOwnedItem(tx, ctx, itemId, "item.delete");
     if (await itemRegistryRepository.isItemInUse(tx, itemId)) {
       throw itemInUse();
     }

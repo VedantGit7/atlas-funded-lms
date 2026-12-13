@@ -5,6 +5,7 @@ import {
   lessonProgressBodySchema,
   updateLessonBodySchema,
 } from "../../../backend/apps/api/src/server/lessons/lesson-schemas";
+import { UpdateAssessmentBodySchema } from "../../../backend/apps/api/src/server/assessments/schemas";
 
 describe("lesson schemas", () => {
   it("accepts all studio lesson types on create", () => {
@@ -35,6 +36,16 @@ describe("lesson schemas", () => {
       durationSeconds: 300,
     });
     expect(parsed.title).toBe("Intro");
+  });
+
+  it("accepts titles up to 1000 characters on create and update", () => {
+    const longest = "x".repeat(1000);
+    expect(createLessonBodySchema.parse({ title: longest }).title).toBe(longest);
+    expect(updateLessonBodySchema.parse({ title: longest }).title).toBe(longest);
+    expect(createLessonBodySchema.safeParse({ title: `${longest}x` }).success).toBe(false);
+    expect(updateLessonBodySchema.safeParse({ title: `${longest}x` }).success).toBe(false);
+    // A quiz in a course takes its lesson's title, and must stay editable.
+    expect(UpdateAssessmentBodySchema.safeParse({ title: longest }).success).toBe(true);
   });
 
   it("accepts legacy lesson types on update", () => {

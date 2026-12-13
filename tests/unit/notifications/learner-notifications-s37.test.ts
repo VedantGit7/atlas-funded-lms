@@ -77,6 +77,8 @@ describe("learner emails in System emails", () => {
     expect(describeLessonTitles(["Position sizing"])).toBe("Position sizing");
     expect(describeLessonTitles(["A", "B"])).toBe("A and B");
     expect(describeLessonTitles([])).toBe("");
+    // A very long title is cut: this goes in an email subject.
+    expect(describeLessonTitles(["x".repeat(1000)])).toBe(`${"x".repeat(119)}…`);
     expect(describeScore(79.6)).toBe("80%");
   });
 

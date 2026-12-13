@@ -3,6 +3,7 @@ import { isHttpUrl } from "../core/text/safe-text";
 import { mutationBodySchema } from "../membership/schemas/shared";
 import { publishStatusStudioSchema } from "../courses/course-authoring-schemas";
 import { tagSummarySchema } from "../tags/tag-schemas";
+import { LESSON_TITLE_MAX_LENGTH } from "./lesson-title.contract";
 import { LIVE_CLASS_PROVIDERS } from "./live-class.contract";
 
 export const videoProviderSchema = z.enum(["youtube", "vimeo", "bunny"]);
@@ -70,7 +71,7 @@ export const studioLessonTypeSchema = z.enum([
 export type StudioLessonType = z.output<typeof studioLessonTypeSchema>;
 
 export const createLessonBodySchema = mutationBodySchema({
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(LESSON_TITLE_MAX_LENGTH),
   description: z.string().trim().max(5000).optional(),
   lessonType: studioLessonTypeCreateSchema.optional(),
   content: lessonContentSchema,
@@ -92,7 +93,7 @@ export const createLessonBodySchema = mutationBodySchema({
 export type CreateLessonBody = z.output<typeof createLessonBodySchema>;
 
 export const updateLessonBodySchema = mutationBodySchema({
-  title: z.string().trim().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(LESSON_TITLE_MAX_LENGTH).optional(),
   description: z.string().trim().max(5000).optional(),
   lessonType: studioLessonTypeSchema.optional(),
   content: lessonContentSchema,

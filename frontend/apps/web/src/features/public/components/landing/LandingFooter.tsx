@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
+import { SHOW_PRICING } from "./landing-data";
 
 type FooterLink = { label: string; href: string };
 
@@ -33,7 +34,7 @@ export function LandingFooter({
         ...(diagnosticAvailable ? [{ label: "Free Diagnostic", href: "/diagnostic" }] : []),
         { label: "Free Tools", href: "/tools" },
         { label: "Courses", href: "/courses" },
-        { label: "Pricing", href: "/#pricing" },
+        ...(SHOW_PRICING ? [{ label: "Pricing", href: "/#pricing" }] : []),
       ],
     },
     {

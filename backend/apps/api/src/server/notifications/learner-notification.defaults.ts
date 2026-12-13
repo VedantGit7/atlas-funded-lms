@@ -1,3 +1,4 @@
+import { shortLessonTitle } from "../lessons/lesson-title.contract";
 import type { LearnerEmailNotificationKey } from "./notification.events";
 
 /**
@@ -76,7 +77,7 @@ export const LEARNER_NOTIFICATION_DEFAULTS: Record<
 
 /** "Position sizing", "Position sizing and Stops", "Position sizing, Stops and 2 more". */
 export function describeLessonTitles(titles: readonly string[]): string {
-  const [first, second] = titles;
+  const [first, second] = titles.map(shortLessonTitle);
   if (!first) return "";
   if (!second) return first;
   if (titles.length === 2) return `${first} and ${second}`;

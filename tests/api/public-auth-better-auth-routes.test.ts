@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   requestReset: vi.fn(),
   resetWithToken: vi.fn(),
   signOut: vi.fn(),
+  extendSession: vi.fn(),
   sendAuthEmails: vi.fn(),
   notifyPasswordReset: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("@atlas/auth", async (importOriginal) => ({
   requestPasswordResetWithBetterAuth: (...args: unknown[]) => mocks.requestReset(...args),
   resetPasswordWithBetterAuth: (...args: unknown[]) => mocks.resetWithToken(...args),
   signOutWithBetterAuth: (...args: unknown[]) => mocks.signOut(...args),
+  extendSessionWithBetterAuth: (...args: unknown[]) => mocks.extendSession(...args),
 }));
 vi.mock("../../backend/apps/api/src/lib/auth-email", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -31,6 +33,7 @@ vi.mock("../../backend/apps/api/src/lib/account-security-orchestrator", () => ({
 
 import { POST as forgotPassword } from "../../backend/apps/api/src/app/api/v1/public/auth/forgot-password/route";
 import { POST as logout } from "../../backend/apps/api/src/app/api/v1/public/auth/logout/route";
+import { POST as extendSession } from "../../backend/apps/api/src/app/api/v1/public/auth/session/extend/route";
 import { POST as resetPassword } from "../../backend/apps/api/src/app/api/v1/public/auth/reset-password/route";
 
 function request(path: string, body: object, cookie?: string) {
@@ -134,6 +137,23 @@ describe("POST /api/v1/public/auth/logout", () => {
   it("answers the same with no session", async () => {
     const response = await logout(request("/api/v1/public/auth/logout", {}));
     expect(await response.json()).toEqual({ data: { ok: true } });
+  });
+});
+
+describe("POST /api/v1/public/auth/session/extend", () => {
+  it("passes the extended cookie on, and answers the same without one", async () => {
+    const extended = "atlas_session=opaque.signature; Max-Age=2592000; Path=/; HttpOnly";
+    mocks.extendSession.mockResolvedValueOnce({ setCookies: [extended] });
+    const first = await extendSession(
+      request("/api/v1/public/auth/session/extend", {}, "atlas_session=opaque.signature"),
+    );
+    expect(first.status).toBe(200);
+    expect(first.headers.getSetCookie()).toEqual([extended]);
+
+    mocks.extendSession.mockResolvedValueOnce({ setCookies: [] });
+    const second = await extendSession(request("/api/v1/public/auth/session/extend", {}));
+    expect(await second.json()).toEqual(await first.json());
+    expect(second.headers.getSetCookie()).toEqual([]);
   });
 });
 

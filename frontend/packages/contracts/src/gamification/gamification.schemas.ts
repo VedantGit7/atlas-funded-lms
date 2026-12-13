@@ -189,8 +189,14 @@ export const gamificationXpRuleSchema = z
     eventType: consumedEventTypeSchema,
     points: z.number().int().min(0).max(10000),
     condition: z.literal("pass").optional(),
+    perCard: z.boolean().optional(),
+    dailyMax: z.number().int().min(1).max(100000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((rule) => rule.perCard !== true || rule.eventType === "practice.session_completed", {
+    message: "Only practice can earn XP per card.",
+    path: ["perCard"],
+  });
 
 export const gamificationLevelThresholdSchema = z
   .object({
@@ -236,6 +242,8 @@ export const gamificationRulesDtoSchema = z.object({
       eventType: z.string(),
       points: z.number().int(),
       condition: z.literal("pass").optional(),
+      perCard: z.boolean().optional(),
+      dailyMax: z.number().int().optional(),
     }),
   ),
   levelThresholds: z.array(

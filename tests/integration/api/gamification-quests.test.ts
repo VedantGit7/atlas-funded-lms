@@ -151,12 +151,12 @@ describeWithDb("gamification quests", () => {
     expect(done.data.items[0]?.progressStatus).toBe("completed");
     expect(done.data.items[0]?.completedAt).not.toBeNull();
 
-    // 2 practice sessions × 8 XP + 100 quest reward. Replay adds nothing.
+    // 2 one-card practice sessions × 1 XP + 100 quest reward. Replay adds nothing.
     const profile = await withTenantTx(
       authoringTenantTx(fixture, fixture.learnerMembershipId),
       async (tx) => gamificationRepository.findProfileByMembership(tx, fixture.learnerMembershipId),
     );
-    expect(profile?.xp_total).toBe(8 + 8 + 100);
+    expect(profile?.xp_total).toBe(1 + 1 + 100);
 
     // Reward badge awarded exactly once.
     const awards = await withTenantTx(

@@ -95,7 +95,7 @@ describeWithDb("gamification rewards shop", () => {
 
   it("credits currency from XP accrual idempotently", async () => {
     const fixture = await createGamificationFixture();
-    await seedCoins(fixture, 4); // 1 coin per 4 XP
+    await seedCoins(fixture, 1); // 1 coin per XP
     const learner = learnerCtx(fixture, "req_coin_earn");
 
     const event = {
@@ -122,8 +122,8 @@ describeWithDb("gamification rewards shop", () => {
       async (tx) => getMyRewards(tx, learner),
     );
 
-    // 8 XP practice event → floor(8/4) = 2 coins.
-    expect(mine.data.balances.find((b) => b.currencyKey === "coins")?.balance).toBe(2);
+    // 1 XP for a one-card practice round → 1 coin.
+    expect(mine.data.balances.find((b) => b.currencyKey === "coins")?.balance).toBe(1);
   });
 
   it("redeems rewards atomically with stock, fulfillment, and audit trail", async () => {

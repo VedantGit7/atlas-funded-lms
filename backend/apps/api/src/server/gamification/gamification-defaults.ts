@@ -14,7 +14,9 @@ export const DEFAULT_GAMIFICATION_RULES: GamificationRulesConfig = {
     {
       key: "practice.session_completed",
       eventType: "practice.session_completed",
-      points: 8,
+      points: 1,
+      perCard: true,
+      dailyMax: 50,
     },
     {
       key: "diagnostic.completed",

@@ -208,7 +208,9 @@ export function LoginForm() {
   // review 5.3, finding 2).
   const codeStepFromSignIn = searchParams.get("step") === "mfa";
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  // On unless turned off: without it a phone signs the person out whenever it
+  // closes the browser, which it does by itself.
+  const [rememberMe, setRememberMe] = useState(true);
   // True once the user dismisses a verification failure to retry; reset on each
   // new MFA submission so a fresh rejection re-shows the failure screen.
   const [mfaRetried, setMfaRetried] = useState(false);
@@ -430,6 +432,33 @@ export function LoginForm() {
         </div>
       ) : null}
 
+      {oauthFailed && !loginState.message ? (
+        <p role="alert" className="mb-4 text-[13px] text-[var(--fba-red-tx)]">
+          {identityBlocked ?? "We couldn't sign you in with Google. Please try again."}
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-3">
+        {SOCIAL_PROVIDERS.map((provider) => (
+          <a
+            key={provider.id}
+            href={buildSocialHref(provider.id)}
+            className="flex items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] px-4 py-3 text-[15px] font-semibold text-[var(--fba-tx)] transition-colors hover:border-[var(--fba-tx3)] hover:bg-[var(--fba-bg2)]"
+          >
+            {provider.icon}
+            Sign in with {provider.label}
+          </a>
+        ))}
+      </div>
+
+      <div className="my-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-[var(--fba-bdr)]" aria-hidden />
+        <span className="text-[12px] font-medium text-[var(--fba-tx3)]">
+          Or sign in with your email
+        </span>
+        <span className="h-px flex-1 bg-[var(--fba-bdr)]" aria-hidden />
+      </div>
+
       <form
         aria-labelledby="login-title"
         className="space-y-4"
@@ -521,10 +550,10 @@ export function LoginForm() {
             }}
             className="h-[18px] w-[18px] rounded border-[1.5px] border-[var(--fba-bdr2)] accent-[var(--fba-ind)]"
           />
-          <span className="text-[13px] font-medium text-[var(--fba-tx2)]">Remember me</span>
+          <span className="text-[13px] font-medium text-[var(--fba-tx2)]">Keep me signed in</span>
         </label>
 
-        {loginState.message || oauthFailed ? (
+        {loginState.message ? (
           <p
             role="alert"
             className={
@@ -533,8 +562,7 @@ export function LoginForm() {
                 : "text-[13px] text-[var(--fba-red-tx)]"
             }
           >
-            {loginState.message ||
-              (identityBlocked ?? "We couldn't sign you in with that provider. Please try again.")}
+            {loginState.message}
           </p>
         ) : null}
 
@@ -548,25 +576,6 @@ export function LoginForm() {
       </form>
 
       <MagicLinkPanel />
-
-      <div className="my-6 flex items-center gap-3" aria-hidden>
-        <span className="h-px flex-1 bg-[var(--fba-bdr)]" />
-        <span className="text-[12px] font-medium text-[var(--fba-tx3)]">Or continue with</span>
-        <span className="h-px flex-1 bg-[var(--fba-bdr)]" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-3">
-        {SOCIAL_PROVIDERS.map((provider) => (
-          <a
-            key={provider.id}
-            href={buildSocialHref(provider.id)}
-            className="flex items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] px-4 py-3 text-[14px] font-semibold text-[var(--fba-tx)] transition-colors hover:border-[var(--fba-tx3)] hover:bg-[var(--fba-bg2)]"
-          >
-            {provider.icon}
-            {provider.label}
-          </a>
-        ))}
-      </div>
 
       <p className="mt-6 text-center text-[12px] leading-[1.6] text-[var(--fba-tx3)]">
         By signing in, you acknowledge that you have read, understood, and agree to our{" "}

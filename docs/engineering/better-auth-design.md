@@ -33,6 +33,8 @@ Better Auth always keeps a session row. Its "JWT" options don't replace that: th
 
 "Keep me signed in" maps to Better Auth's `rememberMe: false`, which makes the cookie last only for the browser session, as `atlas_session_persistent` does today.
 
+It is on by default since 13 December 2026: phones close the browser by themselves, which signed people out. Turned off, a password session also lasts at most a day. Better Auth keeps the choice in a signed `dont_remember` cookie that outlives the session; every sign-in here settles it, so an earlier choice can't undo a later one, and Google sign-in, which has no rememberMe, sets or clears the same cookie.
+
 ### 2. `auth_principals` is the user table
 
 Better Auth's user model is pointed at the existing `AuthPrincipal` model (`user.modelName: "authPrincipal"`), with its field names mapped to our columns:
@@ -180,7 +182,7 @@ There are no production accounts.
 
 - **Resetting a forgotten password** needs no authenticator code: it ends every session and starts none, and signing in still asks for the code.
 - **Changing the password** keeps this session and ends the others. Better Auth's own option would swap this session's token, and the change-password route can't set a new cookie.
-- **Sessions don't slide yet.** The session check can't rewrite the cookie, so a session lasts 30 days from sign-in. Sliding it means returning Better Auth's cookie from the web proxy: an open item.
+- **Sessions slide from the browser, not the session check** (13 December 2026). The session check can't rewrite the cookie, so signed-in pages call `POST /public/auth/session/extend` at most twice a day (`SessionKeepAlive`), also when a phone brings an old tab back to the front. It gives a remembered session older than a day its 30 days again, and only ever passes an extension on, never a removal.
 - **Placeholders are claimed at first sign-in.** An unclaimed principal is claimed when its owner first signs in with a proven address, in the session hook, because Better Auth's verify step doesn't say which user it updated. The hook checks for a platform grant, so `atlas_auth` may now read `platform_operators` (migration 128).
 
 ## Task 3.3: Google sign-in and login methods (as built, 1 November 2026)
@@ -406,5 +408,4 @@ The review and its findings are in [login-security-review-2026-11-16.md](login-s
 
 ## Open items for the flow tasks
 
-- **Sliding sessions.** Pass Better Auth's refreshed cookie back through the web proxy, so a session used every day doesn't end 30 days after sign-in.
 - **After launch, cleanup.** Better Auth deletes expired verification rows when it reads them, but expired sessions stay. Add a periodic delete of expired `auth_sessions` and `auth_verifications` rows to the API.

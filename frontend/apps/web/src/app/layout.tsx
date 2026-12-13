@@ -10,6 +10,7 @@ import "../styles/ibm-plex-mono.css";
 import "../styles/skins/sky-glass.css";
 
 import { AppProviders } from "@/components/providers/AppProviders";
+import { SessionKeepAlive } from "@/components/providers/SessionKeepAlive";
 import { AnalyticsConsentBridge } from "../observability/AnalyticsConsentBridge";
 import { BrowserSentryStarter } from "../observability/BrowserSentryStarter";
 import { LazyMarketingSnippets } from "../features/marketing/LazyMarketingSnippets";
@@ -186,6 +187,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           <AnalyticsConsentBridge hasSession={hasSession}>
             <LazyMarketingSnippets />
             <BrowserSentryStarter />
+            {hasSession ? <SessionKeepAlive /> : null}
             {children}
           </AnalyticsConsentBridge>
         </AppProviders>

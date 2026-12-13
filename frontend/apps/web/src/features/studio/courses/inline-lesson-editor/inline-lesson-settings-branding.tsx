@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
-import { LESSON_TITLE_MAX_LENGTH } from "../lesson-type-options";
+import { LESSON_TITLE_MAX_LENGTH } from "@atlas/contracts/lessons/lesson-title.contract";
 import {
   LESSON_SHORT_DESCRIPTION_MAX_LENGTH,
   type LessonSettingsFormState,

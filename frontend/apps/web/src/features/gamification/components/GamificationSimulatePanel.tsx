@@ -207,6 +207,11 @@ export function GamificationSimulatePanel({ members, events }: GamificationSimul
                         ? ` (${String(result.seasonalMultiplier)}× seasonal multiplier)`
                         : null}
                     </p>
+                    {result.eventType === "practice.session_completed" ? (
+                      <p className="mt-1 text-xs text-[var(--admin-on-surface-variant)]">
+                        For a round of 10 cards, within what is left of today&apos;s limit.
+                      </p>
+                    ) : null}
                     {result.xp.entries.length > 0 ? (
                       <ul className="mt-2 space-y-1 text-xs text-[var(--admin-on-surface-variant)]">
                         {result.xp.entries.map((entry) => (
