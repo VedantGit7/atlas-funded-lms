@@ -7,6 +7,12 @@ type FaqEntry = {
   diagnosticOnly?: boolean;
 };
 
+/**
+ * The home page's Pricing section and the menu and footer links to it. Hidden
+ * at the owner's request (13 Dec 2026); set to true to bring all three back.
+ */
+export const SHOW_PRICING: boolean = false;
+
 export const FAQ_DATA: readonly FaqEntry[] = [
   {
     q: "Do I need trading experience to get started?",
@@ -33,7 +39,7 @@ export const FAQ_DATA: readonly FaqEntry[] = [
   },
   {
     q: "How long does it take to complete the courses?",
-    a: "Foundation courses take 2-3 weeks at a comfortable pace. Pro adds another 4-6 weeks of deeper content. Most students feel evaluation-ready within a month of starting.",
+    a: "The core courses take 2-3 weeks at a comfortable pace. The advanced courses add another 4-6 weeks of deeper content. Most students feel evaluation-ready within a month of starting.",
   },
 ];
 
@@ -79,7 +85,7 @@ export const TESTIMONIALS = [
       "After 3 failed evaluations I finally understood what I was doing wrong. The diagnostic pinpointed my risk management issues immediately. It saved me another $400 in challenge fees.",
     name: "Jordan M.",
     detail: "Now funded at $25K",
-    badge: "Foundation",
+    badge: null,
   },
   {
     quote:
@@ -93,7 +99,7 @@ export const TESTIMONIALS = [
       "The structured courses gave me a framework I could actually stick to. Real, applicable content, not generic theory. Cleared a $100K challenge within 6 weeks of completing the Pro course.",
     name: "Michael T.",
     detail: "Cleared $100K challenge",
-    badge: "Pro",
+    badge: null,
   },
 ] as const;
 

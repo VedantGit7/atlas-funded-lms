@@ -581,4 +581,16 @@ export const assessmentsRepository = {
 
     return rows[0]?.exists === true;
   },
+
+  /** How many of these questions are flashcards, which only practice games use. */
+  async countFlashcardItems(tx: TenantTx, itemIds: string[]): Promise<number> {
+    if (itemIds.length === 0) return 0;
+    const rows = await tx.$queryRaw<Array<{ count: bigint }>>`
+      select count(*)::bigint as count
+      from items
+      where id = any(${itemIds}::uuid[])
+        and item_type_key = 'flashcard'
+    `;
+    return Number(rows[0]?.count ?? 0n);
+  },
 };

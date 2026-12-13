@@ -24,6 +24,7 @@ export const BUILTIN_ITEM_TYPE_KEYS = [
   "ordering",
   "file_upload",
   "swipe",
+  "flashcard",
 ] as const;
 
 export type BuiltinItemTypeKey = (typeof BUILTIN_ITEM_TYPE_KEYS)[number];
@@ -114,6 +115,13 @@ export const SwipeAnswerKeySchema = z
   })
   .loose();
 
+/** Flashcard (owner, 11 Dec 2026): the stem is the front, `back` the answer. */
+export const FlashcardAnswerKeySchema = z
+  .object({
+    back: z.string(),
+  })
+  .loose();
+
 export const ManualAnswerKeySchema = z.object({
   rubric: z.string().optional(),
   modelAnswer: z.string().optional(),
@@ -137,6 +145,7 @@ export type ItemResponseUiState =
   | { type: "matching"; pairs: Record<string, string> }
   | { type: "ordering"; order: string[] }
   | { type: "swipe"; action: "known" | "unknown" | null }
+  | { type: "flashcard"; action: "known" | "unknown" | null }
   | {
       type: "file_upload";
       fileName: string;
@@ -167,7 +176,8 @@ export type ItemAnswerKeyUiState =
       acceptedFileTypes: string[];
       maxFileSizeMb: number | null;
     }
-  | { type: "swipe"; direction: "left" | "right" };
+  | { type: "swipe"; direction: "left" | "right" }
+  | { type: "flashcard"; back: string };
 
 export function isBuiltinItemTypeKey(key: string): key is BuiltinItemTypeKey {
   return (BUILTIN_ITEM_TYPE_KEYS as readonly string[]).includes(key);
@@ -211,6 +221,8 @@ export function defaultAnswerKeyForType(itemTypeKey: string): Record<string, unk
       return { rubric: "", acceptedFileTypes: [] };
     case "swipe":
       return { direction: "right" };
+    case "flashcard":
+      return { back: "" };
     default:
       return {};
   }
@@ -270,6 +282,8 @@ function answerKeySchemaForType(itemTypeKey: string): z.ZodType<Record<string, u
       return StructuredAnswerKeySchema.loose();
     case "swipe":
       return SwipeAnswerKeySchema;
+    case "flashcard":
+      return FlashcardAnswerKeySchema;
     case "short_answer":
     case "long_answer":
     case "file_upload":
@@ -353,6 +367,8 @@ export function answerKeyToUiState(
         type: "swipe",
         direction: raw["direction"] === "left" ? "left" : "right",
       };
+    case "flashcard":
+      return { type: "flashcard", back: typeof raw["back"] === "string" ? raw["back"] : "" };
     default:
       return { type: "true_false", value: true };
   }
@@ -399,6 +415,8 @@ export function uiStateToAnswerKey(state: ItemAnswerKeyUiState): Record<string, 
       };
     case "swipe":
       return { direction: state.direction };
+    case "flashcard":
+      return { back: state.back };
   }
 }
 
@@ -423,7 +441,8 @@ export function supportsAutoCheck(itemTypeKey: string): boolean {
     itemTypeKey === "fill_blank" ||
     itemTypeKey === "matching" ||
     itemTypeKey === "ordering" ||
-    itemTypeKey === "swipe"
+    itemTypeKey === "swipe" ||
+    itemTypeKey === "flashcard"
   );
 }
 
@@ -601,7 +620,7 @@ export function scorePreviewAnswer(args: {
         return {
           kind: "incorrect",
           title: "No swipe yet",
-          detail: "Drag the card right (Known) or left (Unknown) before checking.",
+          detail: "Swipe the card right (True) or left (False) before checking.",
         };
       }
       const expectedDirection = answerKey["direction"] === "left" ? "left" : "right";
@@ -611,13 +630,30 @@ export function scorePreviewAnswer(args: {
         ? {
             kind: "correct",
             title: "Correct",
-            detail: `That's right: this card is marked ${action === "known" ? "Known" : "Unknown"}.`,
+            detail: `That's right: this statement is ${action === "known" ? "true" : "false"}.`,
           }
         : {
             kind: "incorrect",
             title: "Incorrect",
-            detail: `This card should be marked ${expectedDirection === "right" ? "Known (swipe right)" : "Unknown (swipe left)"}.`,
+            detail: `This statement is ${expectedDirection === "right" ? "true (swipe right)" : "false (swipe left)"}.`,
           };
+    }
+    case "flashcard": {
+      // Learners rate themselves: there is nothing to mark wrong.
+      const back = typeof answerKey["back"] === "string" ? answerKey["back"] : "";
+      const action = answerJson["action"];
+      if (action !== "known" && action !== "unknown") {
+        return {
+          kind: "neutral",
+          title: "Flip the card",
+          detail: "Flip the card, then say whether you knew it.",
+        };
+      }
+      return {
+        kind: action === "known" ? "correct" : "neutral",
+        title: action === "known" ? "Knew it" : "Still learning",
+        detail: back ? `Back: ${back}` : "This card has no back yet.",
+      };
     }
     default:
       return {
@@ -715,6 +751,14 @@ export function schemaJsonForItemType(itemTypeKey: string): ItemTypeSchemaJson {
       return {
         fields: ["stem"],
         answerKeyShape: '{ direction: "left" | "right" }',
+        responseShape: '{ action: "known" | "unknown" }',
+        requiresOptions: false,
+        gradingMode: "auto",
+      };
+    case "flashcard":
+      return {
+        fields: ["stem"],
+        answerKeyShape: "{ back: string }",
         responseShape: '{ action: "known" | "unknown" }',
         requiresOptions: false,
         gradingMode: "auto",

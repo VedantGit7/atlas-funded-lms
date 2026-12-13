@@ -26,6 +26,8 @@ type PointsXpRulesPanelProps = {
   onSaved: (rules: GamificationRules) => void;
 };
 
+const PRACTICE_EVENT = "practice.session_completed";
+
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -74,6 +76,8 @@ export function PointsXpRulesPanel({ rules, events, onSaved }: PointsXpRulesPane
             eventType: rule.eventType,
             points: rule.points,
             ...(rule.condition ? { condition: rule.condition } : {}),
+            ...(rule.eventType === PRACTICE_EVENT ? { perCard: rule.perCard === true } : {}),
+            ...(rule.dailyMax !== undefined ? { dailyMax: rule.dailyMax } : {}),
           })),
           levelThresholds: sortedThresholds.map((entry) => ({
             levelKey: entry.levelKey.trim(),
@@ -175,6 +179,9 @@ export function PointsXpRulesPanel({ rules, events, onSaved }: PointsXpRulesPane
                               ...(eventType !== "assessment.graded"
                                 ? { condition: undefined }
                                 : {}),
+                              ...(eventType !== PRACTICE_EVENT
+                                ? { perCard: undefined, dailyMax: undefined }
+                                : {}),
                             }
                           : entry,
                       ),
@@ -186,7 +193,9 @@ export function PointsXpRulesPanel({ rules, events, onSaved }: PointsXpRulesPane
                   }))}
                 />
                 <label className="block">
-                  <span className={labelClassName}>Points</span>
+                  <span className={labelClassName}>
+                    {rule.perCard ? "Points per card" : "Points"}
+                  </span>
                   <input
                     type="number"
                     min={0}
@@ -231,6 +240,44 @@ export function PointsXpRulesPanel({ rules, events, onSaved }: PointsXpRulesPane
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
+                {rule.eventType === PRACTICE_EVENT ? (
+                  <div className="flex flex-wrap items-end gap-x-6 gap-y-3 sm:col-span-full">
+                    <label className="flex items-center gap-2 pb-2 text-sm text-[var(--admin-on-surface)]">
+                      <input
+                        type="checkbox"
+                        checked={rule.perCard === true}
+                        onChange={(e) => {
+                          const perCard = e.target.checked;
+                          setXpRules((current) =>
+                            current.map((entry, i) =>
+                              i === index ? { ...entry, perCard } : entry,
+                            ),
+                          );
+                        }}
+                      />
+                      Give the points for each card answered
+                    </label>
+                    <label className="block">
+                      <span className={labelClassName}>Most XP a day (empty for no limit)</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100000}
+                        className={`${fieldClassName} mt-1.5`}
+                        value={rule.dailyMax ?? ""}
+                        onChange={(e) => {
+                          const value = Math.floor(Number(e.target.value));
+                          const dailyMax = value >= 1 ? Math.min(100000, value) : undefined;
+                          setXpRules((current) =>
+                            current.map((entry, i) =>
+                              i === index ? { ...entry, dailyMax } : entry,
+                            ),
+                          );
+                        }}
+                      />
+                    </label>
+                  </div>
+                ) : null}
               </div>
             ))
           )}

@@ -55,5 +55,3 @@ export const LESSON_TYPE_OPTIONS: LessonTypeOption[] = [
 export const ADDABLE_LESSON_TYPE_OPTIONS = LESSON_TYPE_OPTIONS.filter(
   (option) => !option.hiddenWhenAdding,
 );
-
-export const LESSON_TITLE_MAX_LENGTH = 60;

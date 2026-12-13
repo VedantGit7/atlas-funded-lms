@@ -8,6 +8,7 @@ import {
   changePasswordWithBetterAuth,
   completeSignup,
   forgetPrincipalSessions,
+  extendSessionWithBetterAuth,
   getAtlasAuth,
   loginWithPassword,
   requestMagicLinkWithBetterAuth,
@@ -288,6 +289,80 @@ suite("Better Auth password flows", () => {
         req: request(),
       }),
     ).rejects.toMatchObject({ status: 401 });
+  });
+
+  describe("staying signed in", () => {
+    const daysLeft = async (principalId: string) => {
+      const { rows } = await owner.query<{ days: number }>(
+        `select (extract(epoch from max(expires_at) - now()) / 86400)::float as days
+           from auth_sessions where user_id = $1`,
+        [principalId],
+      );
+      return rows[0]?.days ?? 0;
+    };
+    const signIn = async (email: string, rememberMe: boolean) => {
+      await owner.query(
+        "delete from auth_sessions where user_id = (select id from auth_principals where email_normalized = $1)",
+        [email],
+      );
+      const { session } = await loginWithPassword({
+        db: perStatement,
+        input: { email, password: PASSWORD, rememberMe },
+        req: request(),
+      });
+      return session.setCookies
+        .map((cookie) => cookie.split(";")[0] ?? "")
+        .filter((pair) => pair && !pair.endsWith("="))
+        .join("; ");
+    };
+    const age = (principalId: string, days: number) =>
+      owner.query(
+        "update auth_sessions set expires_at = expires_at - make_interval(days => $2) where user_id = $1",
+        [principalId, days],
+      );
+    const extend = (cookie?: string) =>
+      extendSessionWithBetterAuth({ ctx: authRequestContext(request(cookie)) });
+
+    it("gives a remembered session in use its 30 days again, with the same cookie value", async () => {
+      const email = freshEmail();
+      const { principalId } = await signUpAndVerify(email);
+      const cookie = await signIn(email, true);
+      await age(principalId, 25);
+      expect(await daysLeft(principalId)).toBeLessThan(6);
+
+      const { setCookies } = await extend(cookie);
+
+      expect(setCookies).toHaveLength(1);
+      expect(setCookies[0]).toMatch(/^atlas_session=.+Max-Age=2592000/);
+      expect(setCookies[0]?.split(";")[0]).toBe(cookie);
+      expect(await daysLeft(principalId)).toBeGreaterThan(29);
+    });
+
+    it("writes nothing for a session extended within the last day", async () => {
+      const email = freshEmail();
+      await signUpAndVerify(email);
+      expect(await extend(await signIn(email, true))).toEqual({ setCookies: [] });
+    });
+
+    it("leaves a session that isn't to be remembered alone", async () => {
+      const email = freshEmail();
+      const { principalId } = await signUpAndVerify(email);
+      const cookie = await signIn(email, false);
+      expect(await daysLeft(principalId)).toBeLessThanOrEqual(1);
+
+      expect(await extend(cookie)).toEqual({ setCookies: [] });
+      expect(await daysLeft(principalId)).toBeLessThanOrEqual(1);
+    });
+
+    it("revives nothing, and clears nothing, for an expired session or none", async () => {
+      const email = freshEmail();
+      const { principalId } = await signUpAndVerify(email);
+      const cookie = await signIn(email, true);
+      await age(principalId, 31);
+
+      expect(await extend(cookie)).toEqual({ setCookies: [] });
+      expect(await extend()).toEqual({ setCookies: [] });
+    });
   });
 
   it("claims an unclaimed placeholder when its owner signs up and verifies", async () => {

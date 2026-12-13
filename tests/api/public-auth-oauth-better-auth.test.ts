@@ -239,40 +239,34 @@ describe("POST /api/v1/public/auth/oauth/callback", () => {
     expect(mocks.buildResponse).toHaveBeenCalledWith(expect.objectContaining({ membership: null }));
   });
 
-  it("signs in and sets a browser-session cookie when 'keep me signed in' is off", async () => {
-    mocks.completeGoogle.mockResolvedValue({
-      kind: "signed_in",
-      principalId: "principal-1",
-      cookies: { setCookies: [sessionCookie] },
-      emails: [],
-    });
+  // How the cookies differ is tested against Better Auth itself, in
+  // tests/integration/auth/better-auth-google.test.ts.
+  it.each([
+    [{}, false],
+    [{ rememberMe: false }, false],
+    [{ rememberMe: true }, true],
+  ])(
+    "signs in with 'keep me signed in' as %j asks, and passes the cookies on",
+    async (choice, rememberMe) => {
+      mocks.completeGoogle.mockResolvedValue({
+        kind: "signed_in",
+        principalId: "principal-1",
+        cookies: { setCookies: [sessionCookie] },
+        emails: [],
+      });
 
-    const response = await callback(
-      request("/api/v1/public/auth/oauth/callback", { code: "c", state: "s1" }),
-    );
+      const response = await callback(
+        request("/api/v1/public/auth/oauth/callback", { code: "c", state: "s1", ...choice }),
+      );
 
-    expect(await response.json()).toEqual({ data: { status: "AUTHENTICATED", redirectTo: "/" } });
-    expect(mocks.findMembership).toHaveBeenCalledWith(
-      expect.objectContaining({ authPrincipalId: "principal-1" }),
-    );
-    const [cookie] = response.headers.getSetCookie();
-    expect(cookie).toMatch(/^atlas_session=token\.sig/);
-    expect(cookie).not.toMatch(/Max-Age/i);
-  });
-
-  it("keeps the cookie's lifetime with 'keep me signed in'", async () => {
-    mocks.completeGoogle.mockResolvedValue({
-      kind: "signed_in",
-      principalId: "principal-1",
-      cookies: { setCookies: [sessionCookie] },
-      emails: [],
-    });
-
-    const response = await callback(
-      request("/api/v1/public/auth/oauth/callback", { code: "c", state: "s1", rememberMe: true }),
-    );
-    expect(response.headers.getSetCookie()[0]).toMatch(/Max-Age=2592000/);
-  });
+      expect(await response.json()).toEqual({ data: { status: "AUTHENTICATED", redirectTo: "/" } });
+      expect(mocks.completeGoogle).toHaveBeenCalledWith(expect.objectContaining({ rememberMe }));
+      expect(mocks.findMembership).toHaveBeenCalledWith(
+        expect.objectContaining({ authPrincipalId: "principal-1" }),
+      );
+      expect(response.headers.getSetCookie()).toEqual([sessionCookie]);
+    },
+  );
 
   it("sends a person who linked Google back to their security settings", async () => {
     mocks.completeGoogle.mockResolvedValue({

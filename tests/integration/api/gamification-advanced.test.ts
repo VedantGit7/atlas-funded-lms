@@ -39,7 +39,7 @@ describeWithDb("gamification advanced mechanics", () => {
     const admin = adminCtx(fixture, "req_compound_admin");
     const learner = learnerCtx(fixture, "req_compound_learner");
 
-    // AND badge: needs 8 XP AND 2 practice sessions.
+    // AND badge: needs 1 XP AND 2 practice sessions.
     await withTenantTx(authoringTenantTx(fixture, fixture.adminMembershipId), async (tx) =>
       mutateBadges(tx, admin, {
         operation: "create",
@@ -50,7 +50,7 @@ describeWithDb("gamification advanced mechanics", () => {
             type: "compound",
             operator: "all",
             criteria: [
-              { type: "xp_total", minXp: 8 },
+              { type: "xp_total", minXp: 1 },
               { type: "event_count", eventType: "practice.session_completed", minCount: 2 },
             ],
           },
@@ -94,8 +94,8 @@ describeWithDb("gamification advanced mechanics", () => {
     expect(andBadge?.awarded).toBe(false);
     expect(andBadge?.operator).toBe("all");
     expect(andBadge?.progress).toHaveLength(2);
-    // XP condition already satisfied (8/8); session count is 1/2.
-    expect(andBadge?.progress[0]?.progress).toBe(8);
+    // XP condition already satisfied (1/1); session count is 1/2.
+    expect(andBadge?.progress[0]?.progress).toBe(1);
     expect(andBadge?.progress[1]?.progress).toBe(1);
     expect(andBadge?.progress[1]?.target).toBe(2);
 
@@ -132,7 +132,7 @@ describeWithDb("gamification advanced mechanics", () => {
       authoringTenantTx(fixture, fixture.learnerMembershipId),
       async (tx) => getMyGamificationProfile(tx, learner),
     );
-    expect(after.data.weeklyXp).toBe(8);
+    expect(after.data.weeklyXp).toBe(1);
     expect(after.data.league).toBe("bronze");
   });
 
@@ -173,7 +173,8 @@ describeWithDb("gamification advanced mechanics", () => {
         }),
     );
 
-    expect(report.data.xp.total).toBe(8);
+    // Tried out as a round of 10 cards, at 1 XP a card.
+    expect(report.data.xp.total).toBe(10);
     expect(report.data.seasonalMultiplier).toBe(1);
     expect(report.data.streaks.some((entry) => entry.wouldAdvance)).toBe(true);
     expect(report.data.badges.map((badge) => badge.key)).toContain("first-practice");

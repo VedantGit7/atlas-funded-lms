@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LESSON_TITLE_MAX_LENGTH } from "../lessons/lesson-title.contract";
 
 export const IdSchema = z.uuid();
 
@@ -69,7 +70,8 @@ export const CreateAssessmentBodySchema = z.object({
 });
 
 export const UpdateAssessmentBodySchema = z.object({
-  title: z.string().trim().min(2).max(180).optional(),
+  // A quiz in a course is named after its lesson, so it can be as long.
+  title: z.string().trim().min(2).max(LESSON_TITLE_MAX_LENGTH).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   assessmentType: AssessmentTypeSchema.optional(),
   config: AssessmentConfigPartialSchema.optional(),

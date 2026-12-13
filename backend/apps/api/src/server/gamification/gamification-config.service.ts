@@ -1,10 +1,27 @@
 import type { TenantTx } from "@atlas/db";
 import { DEFAULT_GAMIFICATION_RULES } from "./gamification-defaults";
-import type { GamificationRulesConfig } from "./gamification.types";
+import type { GamificationRulesConfig, GamificationXpRule } from "./gamification.types";
 
 type TenantGamificationConfigJson = {
   gamification?: Partial<GamificationRulesConfig>;
 };
+
+/**
+ * Saving the XP rules stores every rule, so an academy that once saved them
+ * also stored the old practice default: 8 XP a round, whatever its length, with
+ * no limit. That rule is read as today's default (owner, 13 Dec 2026). A flat
+ * 8 XP chosen since then is saved with `perCard: false` and is kept.
+ */
+function upgradeOldPracticeRule(rule: GamificationXpRule): GamificationXpRule {
+  const isOldDefault =
+    rule.key === "practice.session_completed" &&
+    rule.eventType === "practice.session_completed" &&
+    rule.points === 8 &&
+    rule.perCard === undefined &&
+    rule.dailyMax === undefined;
+  if (!isOldDefault) return rule;
+  return DEFAULT_GAMIFICATION_RULES.xpRules.find((entry) => entry.key === rule.key) ?? rule;
+}
 
 function mergeRules(
   tenantPartial: Partial<GamificationRulesConfig> | undefined,
@@ -14,7 +31,8 @@ function mergeRules(
   }
 
   return {
-    xpRules: tenantPartial.xpRules ?? DEFAULT_GAMIFICATION_RULES.xpRules,
+    xpRules:
+      tenantPartial.xpRules?.map(upgradeOldPracticeRule) ?? DEFAULT_GAMIFICATION_RULES.xpRules,
     levelThresholds: tenantPartial.levelThresholds ?? DEFAULT_GAMIFICATION_RULES.levelThresholds,
     streaks: tenantPartial.streaks ?? DEFAULT_GAMIFICATION_RULES.streaks,
     defaultFreezeInventory:

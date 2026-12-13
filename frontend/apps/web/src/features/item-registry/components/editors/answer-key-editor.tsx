@@ -160,6 +160,28 @@ export function AnswerKeyEditor({
         ))}
       </div>
     );
+  } else if (uiState.type === "flashcard") {
+    // Practice games only (owner, 11 Dec 2026): the question is the front.
+    typeEditor = (
+      <div className={editorPanelClassName}>
+        <label htmlFor="flashcard-back" className={editorLabelClassName}>
+          Back of the card
+        </label>
+        <p className={editorHintClassName}>
+          The answer learners see when they flip the card. The question above is the front.
+        </p>
+        <textarea
+          id="flashcard-back"
+          rows={3}
+          value={uiState.back}
+          onChange={(event) => {
+            commit({ type: "flashcard", back: event.target.value });
+          }}
+          placeholder="For example: An order that closes a trade automatically at a set price."
+          className={`${editorInputClassName} resize-y leading-relaxed`}
+        />
+      </div>
+    );
   } else if (uiState.type === "short_answer") {
     typeEditor = (
       <div className="space-y-4">

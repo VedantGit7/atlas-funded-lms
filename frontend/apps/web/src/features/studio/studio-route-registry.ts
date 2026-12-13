@@ -12,7 +12,8 @@ export type StudioScreenId =
   | "I11"
   | "I12"
   | "I13"
-  | "I14";
+  | "I14"
+  | "I15";
 
 export type StudioRouteEntitlement = "analytics.dashboard.view";
 
@@ -46,6 +47,11 @@ export const STUDIO_ROUTE_REGISTRY: readonly StudioRouteContract[] = [
   { screenId: "I12", pathPattern: "/studio/courses/:id/learners" },
   { screenId: "I13", pathPattern: "/studio/analytics", entitlement: "analytics.dashboard.view" },
   { screenId: "I14", pathPattern: "/studio/review" },
+  {
+    screenId: "I15",
+    pathPattern: "/studio/practice-games",
+    detailPathPattern: "/studio/practice-games/:game",
+  },
 ] as const;
 
 export function getStudioRouteByScreenId(screenId: StudioScreenId): StudioRouteContract {

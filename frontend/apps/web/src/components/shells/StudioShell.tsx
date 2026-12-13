@@ -6,7 +6,7 @@ import { STUDIO_PRIMARY_NAV } from "../../features/studio/studio-navigation";
  * Studio shell navigation contract:
  * /studio /studio/courses /studio/items /studio/item-collections
  * /studio/assessments /studio/learning-paths /studio/grading /studio/analytics
- * /studio/review (when workflow.transition.act is available)
+ * /studio/review (when workflow.transition.act is available) /studio/practice-games
  */
 export const studioShellNavigationContract = STUDIO_PRIMARY_NAV;
 

@@ -169,12 +169,16 @@ export function countLayoutLessons(layout: CourseLayout): number {
 }
 
 /** "Lesson 1 (copy)", then "Lesson 1 (copy 2)" when that name is taken. */
-export function copyTitle(title: string, taken: ReadonlyArray<string> = []): string {
+export function copyTitle(
+  title: string,
+  taken: ReadonlyArray<string> = [],
+  maxLength = 200,
+): string {
   const base = title.replace(/ \(copy(?: \d+)?\)$/, "");
   const used = new Set(taken);
   const first = `${base} (copy)`;
-  if (!used.has(first)) return first.slice(0, 200);
+  if (!used.has(first)) return first.slice(0, maxLength);
   let n = 2;
   while (used.has(`${base} (copy ${String(n)})`)) n += 1;
-  return `${base} (copy ${String(n)})`.slice(0, 200);
+  return `${base} (copy ${String(n)})`.slice(0, maxLength);
 }

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { isAPIError } from "better-auth/api";
 import { resolveRequestHostFromHeaders } from "@atlas/tenancy";
 
@@ -64,6 +64,61 @@ function cookiesFrom(headers: Headers): BetterAuthCookies {
   return { setCookies: headers.getSetCookie() };
 }
 
+/**
+ * "Keep me signed in" on Better Auth. A sign-in without it leaves a signed
+ * `dont_remember` cookie beside the session, which Better Auth reads to keep
+ * the session short and unextended. It outlives that session, so a later
+ * sign-in that should be remembered would find it and be forgotten too: each
+ * sign-in here settles it one way or the other.
+ */
+const DONT_REMEMBER_COOKIE = /^(__Secure-)?atlas\.dont_remember$/;
+const LIVE_SESSION_COOKIE = /^(__Secure-)?atlas_session=[^;]+/;
+
+/** The request as a new sign-in sees it, without an earlier sign-in's choice. */
+function withoutDontRemember(ctx: AuthRequestContext): AuthRequestContext {
+  if (!ctx.cookie) return ctx;
+  const kept = ctx.cookie
+    .split(";")
+    .map((pair) => pair.trim())
+    .filter((pair) => pair && !DONT_REMEMBER_COOKIE.test(pair.split("=")[0] ?? ""));
+  return { ...ctx, cookie: kept.join("; ") || null };
+}
+
+/** Clears an earlier sign-in's choice from the browser; this one is remembered. */
+async function remembered(cookies: BetterAuthCookies): Promise<BetterAuthCookies> {
+  const { name } = (await getAtlasAuth().$context).authCookies.dontRememberToken;
+  const secure = name.startsWith("__Secure-") ? "; Secure" : "";
+  return {
+    setCookies: [
+      ...cookies.setCookies,
+      `${name}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${secure}`,
+    ],
+  };
+}
+
+/**
+ * Ends the session with the browser: the session cookie loses its lifetime,
+ * and Better Auth's own `dont_remember` cookie, signed as it signs it, keeps
+ * the session from being extended later. Google sign-in has no rememberMe.
+ */
+async function forBrowserSessionOnly(cookies: BetterAuthCookies): Promise<BetterAuthCookies> {
+  if (!cookies.setCookies.some((cookie) => LIVE_SESSION_COOKIE.test(cookie))) return cookies;
+  const context = await getAtlasAuth().$context;
+  const { name } = context.authCookies.dontRememberToken;
+  const signature = createHmac("sha256", context.secret).update("true").digest("base64");
+  const secure = name.startsWith("__Secure-") ? "; Secure" : "";
+  return {
+    setCookies: [
+      ...cookies.setCookies.map((cookie) =>
+        LIVE_SESSION_COOKIE.test(cookie)
+          ? cookie.replace(/;\s*Max-Age=\d+/i, "").replace(/;\s*Expires=[^;]+/i, "")
+          : cookie,
+      ),
+      `${name}=${encodeURIComponent(`true.${signature}`)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
+    ],
+  };
+}
+
 function errorCode(error: unknown): string | undefined {
   if (!isAPIError(error)) return undefined;
   const body = error.body as { code?: unknown } | undefined;
@@ -115,16 +170,18 @@ export async function signInWithBetterAuth(args: {
   try {
     const { headers, response } = await getAtlasAuth().api.signInEmail({
       body: { email: args.email, password: args.password, rememberMe: args.rememberMe },
-      headers: headersFor(args.ctx),
+      headers: headersFor(withoutDontRemember(args.ctx)),
       returnHeaders: true,
     });
+    // Also while the authenticator code is pending: verifying it reads this choice.
+    const cookies = args.rememberMe ? await remembered(cookiesFrom(headers)) : cookiesFrom(headers);
     if ("twoFactorRedirect" in response && response.twoFactorRedirect) {
       const principal = await principalByEmail(args.db, args.email);
       if (!principal) throw invalidCredentials();
-      return { status: "mfa_required", principalId: principal.id, cookies: cookiesFrom(headers) };
+      return { status: "mfa_required", principalId: principal.id, cookies };
     }
     if (!("user" in response)) throw invalidCredentials();
-    return { status: "signed_in", principalId: response.user.id, cookies: cookiesFrom(headers) };
+    return { status: "signed_in", principalId: response.user.id, cookies };
   } catch (error) {
     if (error instanceof AtlasHttpError) throw error;
     const code = errorCode(error);
@@ -383,7 +440,7 @@ export async function verifyMagicLinkWithBetterAuth(args: {
         callbackURL: OAUTH_DONE_PATH,
         errorCallbackURL: OAUTH_ERROR_PATH,
       },
-      headers: headersFor(args.ctx),
+      headers: headersFor(withoutDontRemember(args.ctx)),
       asResponse: true,
     });
   } catch {
@@ -395,7 +452,7 @@ export async function verifyMagicLinkWithBetterAuth(args: {
     target.pathname === OAUTH_DONE_PATH ? await sessionPrincipal(args.ctx, cookies) : null;
   // Expired, used, or forged, or no session for this principal.
   if (!principalId) throw invalidCredentials();
-  return { principalId, cookies };
+  return { principalId, cookies: await remembered(cookies) };
 }
 
 /**
@@ -643,6 +700,8 @@ export async function completeGoogleCallback(args: {
   ctx: AuthRequestContext;
   code: string;
   state: string;
+  /** "Keep me signed in", as chosen before going to Google. */
+  rememberMe: boolean;
 }): Promise<GoogleCallback> {
   const auth = getAtlasAuth();
   const { result: response, emails } = await captureAuthEmails(() =>
@@ -650,7 +709,7 @@ export async function completeGoogleCallback(args: {
       method: "GET",
       params: { id: "google" },
       query: { code: args.code, state: args.state },
-      headers: headersFor(args.ctx),
+      headers: headersFor(withoutDontRemember(args.ctx)),
       asResponse: true,
     }),
   );
@@ -674,7 +733,37 @@ export async function completeGoogleCallback(args: {
       })
     : null;
   if (!session) throw socialSignInRefused("unable_to_create_session");
-  return { kind: "signed_in", principalId: session.user.id, cookies, emails };
+  return {
+    kind: "signed_in",
+    principalId: session.user.id,
+    cookies: await (args.rememberMe ? remembered(cookies) : forBrowserSessionOnly(cookies)),
+    emails,
+  };
+}
+
+/**
+ * Extends a remembered session that is in use, so someone who comes back every
+ * day isn't signed out 30 days after signing in. Better Auth writes at most
+ * once a day (SESSION_UPDATE_AGE_SECONDS) and leaves a session that wasn't to
+ * be remembered alone. Only an extension is passed on, never a removal: this
+ * can't be what signs anyone out.
+ */
+export async function extendSessionWithBetterAuth(args: {
+  ctx: AuthRequestContext;
+}): Promise<BetterAuthCookies> {
+  if (!args.ctx.cookie) return { setCookies: [] };
+  try {
+    const { headers } = await getAtlasAuth().api.getSession({
+      headers: headersFor(args.ctx),
+      query: { disableCookieCache: true },
+      returnHeaders: true,
+    });
+    return {
+      setCookies: headers.getSetCookie().filter((cookie) => LIVE_SESSION_COOKIE.test(cookie)),
+    };
+  } catch {
+    throw authProviderUnavailable();
+  }
 }
 
 export type LoginMethod = { id: string; provider: string; createdAt: string | null };
@@ -875,9 +964,7 @@ export async function verifySecondFactor(args: {
   }
 
   const cookies = cookiesFrom(headers);
-  const newSession = cookies.setCookies.some((cookie) =>
-    /^(__Secure-)?atlas_session=[^;]+/.test(cookie),
-  );
+  const newSession = cookies.setCookies.some((cookie) => LIVE_SESSION_COOKIE.test(cookie));
   if (newSession) {
     const principalId = await sessionPrincipal(args.ctx, cookies);
     if (!principalId) throw mfaCodeRejected();
@@ -1002,10 +1089,10 @@ async function createAccountFromProvenAddress(args: {
   try {
     const { headers } = await auth.api.signInEmail({
       body: { email: args.email, password: args.password, rememberMe: true },
-      headers: headersFor(args.ctx),
+      headers: headersFor(withoutDontRemember(args.ctx)),
       returnHeaders: true,
     });
-    return { principalId: user.id, cookies: cookiesFrom(headers) };
+    return { principalId: user.id, cookies: await remembered(cookiesFrom(headers)) };
   } catch {
     // A disabled principal, or one awaiting a platform decision: refused here as at sign-in.
     throw accountDisabled();

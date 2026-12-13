@@ -8,6 +8,7 @@ import { courseCoverPath } from "@atlas/storage/course-cover.service";
 import { readTenantDefaultTimezone } from "../tenant-settings/tenant-settings.service";
 import { lessonQuizSlug } from "../lessons/lesson-quiz.service";
 import { syncLessonLiveSession } from "../lessons/lesson-live-class.service";
+import { LESSON_TITLE_MAX_LENGTH } from "../lessons/lesson-title.contract";
 import { readStoredLiveClass } from "../lessons/live-class.contract";
 import { quizAssessmentIdOf } from "../lessons/quiz-lessons";
 import { lessonNotFound } from "../lessons/lessons.errors";
@@ -547,7 +548,9 @@ export async function duplicateLesson(
   const sameSection = target.id === lesson.moduleId;
   const titles = await courseCopyRepository.lessonTitlesInModule(tx, target.id);
   const title =
-    sameSection || titles.includes(lesson.title) ? copyTitle(lesson.title, titles) : lesson.title;
+    sameSection || titles.includes(lesson.title)
+      ? copyTitle(lesson.title, titles, LESSON_TITLE_MAX_LENGTH)
+      : lesson.title;
 
   await prepareLessonPositionsForModule({ tx, moduleId: target.id });
   const sources = await courseCopyRepository.listLessons(tx, lesson.moduleId);

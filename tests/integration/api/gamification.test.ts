@@ -91,7 +91,7 @@ describeWithDb("gamification integration", () => {
       async (tx) => getMyGamificationProfile(tx, ctx),
     );
 
-    expect(profile.data.xpTotal).toBe(8);
+    expect(profile.data.xpTotal).toBe(1);
 
     const ledger = await withTenantTx(
       authoringTenantTx(fixture, fixture.learnerMembershipId),

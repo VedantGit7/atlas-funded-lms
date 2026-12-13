@@ -144,7 +144,8 @@ export function SignupForm({ query }: { query: SignupPageQuery }) {
   // Google (launch plan 5.7); signup=1 asks for that.
   const buildSocialHref = (provider: string) => {
     const params = new URLSearchParams();
-    params.set("remember", "0");
+    // A new account stays signed in, as one opened by email does.
+    params.set("remember", "1");
     params.set("signup", "1");
     if (redirectTo) {
       params.set("next", redirectTo);
@@ -306,7 +307,7 @@ export function SignupForm({ query }: { query: SignupPageQuery }) {
             }
           >
             {state.message ||
-              (identityBlocked ?? "We couldn't sign you up with that provider. Please try again.")}
+              (identityBlocked ?? "We couldn't sign you up with Google. Please try again.")}
           </p>
         ) : null}
 
@@ -325,7 +326,7 @@ export function SignupForm({ query }: { query: SignupPageQuery }) {
 
       <div className="my-6 flex items-center gap-3" aria-hidden>
         <span className="h-px flex-1 bg-[var(--fba-bdr)]" />
-        <span className="text-[12px] font-medium text-[var(--fba-tx3)]">Or sign up with</span>
+        <span className="text-[12px] font-medium text-[var(--fba-tx3)]">Or</span>
         <span className="h-px flex-1 bg-[var(--fba-bdr)]" />
       </div>
 
@@ -344,7 +345,7 @@ export function SignupForm({ query }: { query: SignupPageQuery }) {
             className="flex items-center justify-center gap-2.5 rounded-[10px] border-[1.5px] border-[var(--fba-bdr)] bg-[var(--fba-surf)] px-4 py-3 text-[14px] font-semibold text-[var(--fba-tx)] transition-colors hover:border-[var(--fba-tx3)] hover:bg-[var(--fba-bg2)] aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
           >
             {provider.icon}
-            {provider.label}
+            Sign up with {provider.label}
           </a>
         ))}
       </div>

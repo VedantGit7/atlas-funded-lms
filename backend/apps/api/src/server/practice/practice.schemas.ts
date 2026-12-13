@@ -108,8 +108,8 @@ export const safeSwipeCardSchema = z.object({
   rendererKey: z.enum(["swipe", "flashcard"]),
   contentJson: z.record(z.string(), z.unknown()),
   /**
-   * Author-written explanation used as the flashcard back. Only populated for
-   * the flashcards engine; the raw answer key is never sent to the client.
+   * The back of a flashcard: its answer. Only populated for the flashcards
+   * engine; the raw answer key is never sent to the client otherwise.
    */
   explanation: z.string().nullable().optional(),
 });
@@ -172,6 +172,10 @@ export const practiceDeckOptionSchema = z.object({
   masteryPercent: z.number().int().min(0).max(100),
   /** True when the caller owns this deck (learner-created), false for tenant decks. */
   owned: z.boolean(),
+  /** The games this deck's questions can be played in (owner, 11 Dec 2026). */
+  games: z.array(practiceEngineSchema),
+  /** The course an academy set is for, so a course page can link to its practice. */
+  courseId: z.uuid().nullable(),
 });
 
 export const dueQueueItemSchema = z.object({

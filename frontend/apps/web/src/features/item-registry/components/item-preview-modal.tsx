@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, Eye, Info, RotateCcw, Sparkles, X, XCircle } from "lucide-react";
 import {
   buildPreviewOptions,
@@ -32,6 +32,13 @@ type ItemPreviewModalProps = {
     isCorrect: boolean | null;
     position: number;
   }>;
+  /** Heading and line under it; default to the single-question preview's words. */
+  title?: string;
+  description?: string;
+  /** Shown above the question, e.g. to step through a practice set. */
+  toolbar?: ReactNode;
+  /** Changing it starts the preview afresh (a different question of a set). */
+  resetKey?: string;
 };
 
 function ExplanationPanel({ text }: { text: string }) {
@@ -78,6 +85,10 @@ export function ItemPreviewModal({
   answerKeyText,
   answerKeyJson,
   savedOptions,
+  title,
+  description,
+  toolbar,
+  resetKey,
 }: ItemPreviewModalProps) {
   const headingId = useId();
   const descriptionId = useId();
@@ -124,7 +135,7 @@ export function ItemPreviewModal({
   useEffect(() => {
     if (!open) return;
     resetPreview();
-  }, [open, itemTypeKey]);
+  }, [open, itemTypeKey, resetKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -172,7 +183,7 @@ export function ItemPreviewModal({
     setCurrentWire(wire);
     setResult(null);
 
-    if (itemTypeKey === "swipe" && wire && parsedAnswerKey.ok) {
+    if ((itemTypeKey === "swipe" || itemTypeKey === "flashcard") && wire && parsedAnswerKey.ok) {
       setResult(
         scorePreviewAnswer({
           itemTypeKey,
@@ -218,10 +229,11 @@ export function ItemPreviewModal({
               </span>
             </div>
             <h2 id={headingId} className="text-lg font-bold text-[var(--admin-on-surface)]">
-              Preview as learner
+              {title ?? "Preview as learner"}
             </h2>
             <p id={descriptionId} className="text-sm text-[var(--admin-on-surface-variant)]">
-              Interact with the draft item locally. Nothing is saved or submitted to the server.
+              {description ??
+                "Interact with the draft item locally. Nothing is saved or submitted to the server."}
             </p>
           </div>
           <button
@@ -236,6 +248,7 @@ export function ItemPreviewModal({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          {toolbar ? <div className="mb-4">{toolbar}</div> : null}
           <ItemResponseRenderer
             key={renderKey}
             itemTypeKey={itemTypeKey}
@@ -245,7 +258,7 @@ export function ItemPreviewModal({
             onAnswerChange={handleAnswerChange}
             mode="preview"
             swipeResetToken={swipeResetToken}
-            showStem={itemTypeKey !== "swipe"}
+            showStem={itemTypeKey !== "swipe" && itemTypeKey !== "flashcard"}
           />
 
           {itemTypeKey === "swipe" && parsedAnswerKey.ok ? (
@@ -300,7 +313,10 @@ export function ItemPreviewModal({
             <button
               type="button"
               onClick={handleCheck}
-              disabled={!parsedAnswerKey.ok || (itemTypeKey === "swipe" && !currentWire)}
+              disabled={
+                !parsedAnswerKey.ok ||
+                ((itemTypeKey === "swipe" || itemTypeKey === "flashcard") && !currentWire)
+              }
               className={`${primaryButtonClassName} px-5 py-2.5 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {isManual

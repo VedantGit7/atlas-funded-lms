@@ -9,6 +9,7 @@ import {
   Link2,
   ListChecks,
   PenLine,
+  RectangleHorizontal,
   ToggleLeft,
 } from "lucide-react";
 
@@ -110,6 +111,11 @@ export const ITEM_TYPE_VISUALS: Record<string, ItemTypeVisualConfig> = {
   },
   swipe: {
     icon: Layers,
+    badgeClassName: liveBadge,
+    chipClassName: liveChip,
+  },
+  flashcard: {
+    icon: RectangleHorizontal,
     badgeClassName: liveBadge,
     chipClassName: liveChip,
   },

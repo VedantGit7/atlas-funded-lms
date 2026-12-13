@@ -85,6 +85,15 @@ const ITEM_TYPE_SCHEMAS: Record<
     requiresOptions: false,
     gradingMode: "auto",
   },
+  // Practice games only (owner, 11 Dec 2026): the stem is the front, the back
+  // is the answer, and the learner says whether they knew it.
+  flashcard: {
+    fields: ["stem"],
+    answerKeyShape: "{ back: string }",
+    responseShape: '{ action: "known" | "unknown" }',
+    requiresOptions: false,
+    gradingMode: "auto",
+  },
 };
 
 const ITEM_TYPES = [
@@ -98,6 +107,7 @@ const ITEM_TYPES = [
   { key: "ordering", name: "Ordering", rendererKey: "ordering" },
   { key: "file_upload", name: "File upload", rendererKey: "file_upload" },
   { key: "swipe", name: "Swipe card", rendererKey: "swipe" },
+  { key: "flashcard", name: "Flashcard", rendererKey: "flashcard" },
 ] as const;
 
 async function seedItemTypes(): Promise<SeedResult> {

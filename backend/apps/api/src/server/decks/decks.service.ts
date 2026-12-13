@@ -31,7 +31,13 @@ type ServiceCtx = {
   requestId: string;
 };
 
-const PRACTISABLE_ITEM_TYPES = ["swipe", "matching", "mcq_single", "true_false"] as const;
+const PRACTISABLE_ITEM_TYPES = [
+  "swipe",
+  "flashcard",
+  "matching",
+  "mcq_single",
+  "true_false",
+] as const;
 type PractisableItemType = (typeof PRACTISABLE_ITEM_TYPES)[number];
 
 /** Narrows the raw type key to the practisable union the contract exposes. */
@@ -126,7 +132,11 @@ export async function addItemToMyDeck(
 ) {
   const deck = await loadOwnedDeck(tx, ctx, deckId);
 
-  const item = await findPractisableItem({ tx, itemId: input.itemId });
+  const item = await findPractisableItem({
+    tx,
+    itemId: input.itemId,
+    membershipId: ctx.actorMembershipId,
+  });
   if (!item) {
     throw deckItemNotEligible();
   }
@@ -201,10 +211,15 @@ export async function loadMyDeckResourceRef(args: {
 
 export async function listPracticeItemsService(
   tx: TenantTx,
-  _ctx: ServiceCtx,
+  ctx: ServiceCtx,
   query: PracticeItemsQuery,
 ) {
-  const items = await listPractisableItems({ tx, q: query.q, limit: query.limit });
+  const items = await listPractisableItems({
+    tx,
+    q: query.q,
+    limit: query.limit,
+    membershipId: ctx.actorMembershipId,
+  });
   return { data: { items: items.map(serializePracticeItem) } };
 }
 

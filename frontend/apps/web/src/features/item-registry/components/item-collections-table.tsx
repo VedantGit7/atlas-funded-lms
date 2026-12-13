@@ -47,7 +47,13 @@ import {
  * The question types Practice shows from a deck (practice.repository.ts);
  * other types in a deck are kept but never reach learners there.
  */
-export const PRACTICE_ITEM_TYPES = new Set(["swipe", "matching", "mcq_single", "true_false"]);
+export const PRACTICE_ITEM_TYPES = new Set([
+  "swipe",
+  "flashcard",
+  "matching",
+  "mcq_single",
+  "true_false",
+]);
 
 const COLLECTION_TYPE_CONFIG = {
   deck: {

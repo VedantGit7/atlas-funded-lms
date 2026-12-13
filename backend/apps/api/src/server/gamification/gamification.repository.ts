@@ -166,6 +166,42 @@ export const gamificationRepository = {
     return rows[0]?.total ?? 0;
   },
 
+  /** Cards answered in a practice round. */
+  async countPracticeSessionCards(tx: TenantTx, practiceSessionId: string): Promise<number> {
+    const rows = await tx.$queryRaw<Array<{ count: number }>>`
+      select count(*)::int as count
+      from practice_responses
+      where practice_session_id = ${practiceSessionId}::uuid
+    `;
+    return rows[0]?.count ?? 0;
+  },
+
+  /** Holds the member's profile so rounds processed together can't pass a daily limit. */
+  async lockProfile(tx: TenantTx, membershipId: string): Promise<void> {
+    await tx.$queryRaw`
+      select id
+      from gamification_profiles
+      where membership_id = ${membershipId}::uuid
+      for update
+    `;
+  },
+
+  /** XP a member has earned from one rule on one day, in the academy's time. */
+  async sumLedgerForRuleOnDate(
+    tx: TenantTx,
+    args: { membershipId: string; reasonKey: string; timezone: string; date: string },
+  ): Promise<number> {
+    const rows = await tx.$queryRaw<Array<{ points: number }>>`
+      select coalesce(sum(points), 0)::int as points
+      from point_ledger
+      where membership_id = ${args.membershipId}::uuid
+        and reason_key = ${args.reasonKey}
+        and occurred_at >= now() - interval '2 days'
+        and (occurred_at at time zone ${args.timezone})::date = ${args.date}::date
+    `;
+    return rows[0]?.points ?? 0;
+  },
+
   async countLedgerByEventType(tx: TenantTx, args: { membershipId: string; eventType: string }) {
     // New rows record the source event type in metadata_json; legacy rows (written
     // before structured metadata) fall back to the historical reason_key prefix match.
@@ -391,6 +427,8 @@ export const gamificationRepository = {
         occurred_at
       from point_ledger
       where membership_id = ${args.membershipId}::uuid
+        -- Rounds played past the daily limit are kept for badges, but earned nothing.
+        and points <> 0
         and (
           ${args.cursor?.occurredAt ?? null}::timestamptz is null
           -- Cursor timestamps round-trip through JS Dates (millisecond precision),

@@ -41,6 +41,7 @@ export const ITEM_DEFINITION_LIMITS = {
   maxSteps: 20,
   stepLabelMaxLength: 500,
   maxFileTypes: 20,
+  flashcardBackMaxLength: 2_000,
 } as const;
 
 /** Item types whose correct answer lives on the options (`isCorrect`). */
@@ -58,6 +59,7 @@ export const VALIDATED_ITEM_TYPES = [
   "ordering",
   "file_upload",
   "swipe",
+  "flashcard",
 ] as const;
 
 export type ValidatedItemTypeKey = (typeof VALIDATED_ITEM_TYPES)[number];
@@ -160,7 +162,13 @@ export function validateItemDefinition(input: ItemDefinitionInput): ItemDefiniti
   }
 
   const stem = clean(input.stem);
-  if (!stem) issue("stem", "Enter the question.");
+  if (!stem)
+    issue(
+      "stem",
+      input.itemTypeKey === "flashcard"
+        ? "Write the front of the card: the term or question."
+        : "Enter the question.",
+    );
   else if (stem.length > L.stemMaxLength)
     issue("stem", `The question is longer than ${String(L.stemMaxLength)} characters.`);
 
@@ -476,6 +484,18 @@ export function validateItemDefinition(input: ItemDefinitionInput): ItemDefiniti
       if (direction !== "left" && direction !== "right")
         issue("direction", "Choose True (swipe right) or False (swipe left).");
       else answerKey["direction"] = direction;
+      break;
+    }
+
+    case "flashcard": {
+      const back = typeof raw["back"] === "string" ? raw["back"].trim() : "";
+      if (!back) issue("back", "Write the back of the card: the answer.");
+      else if (back.length > L.flashcardBackMaxLength)
+        issue(
+          "back",
+          `The back is longer than ${String(L.flashcardBackMaxLength)} characters. Shorten it.`,
+        );
+      else answerKey["back"] = back;
       break;
     }
   }

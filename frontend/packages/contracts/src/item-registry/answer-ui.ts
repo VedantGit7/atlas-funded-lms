@@ -20,6 +20,8 @@ export function emptyResponseState(itemTypeKey: string): ItemResponseUiState {
       return { type: "ordering", order: [] };
     case "swipe":
       return { type: "swipe", action: null };
+    case "flashcard":
+      return { type: "flashcard", action: null };
     case "file_upload":
       return { type: "file_upload", fileName: "" };
     default:
@@ -82,8 +84,9 @@ export function responseFromWire(
           : [],
       };
     case "swipe":
+    case "flashcard":
       return {
-        type: "swipe",
+        type: itemTypeKey,
         action: wire["action"] === "known" || wire["action"] === "unknown" ? wire["action"] : null,
       };
     case "file_upload":
@@ -121,6 +124,7 @@ export function responseToWire(state: ItemResponseUiState): Record<string, unkno
     case "ordering":
       return state.order.length > 0 ? { order: state.order } : null;
     case "swipe":
+    case "flashcard":
       return state.action ? { action: state.action } : null;
     case "file_upload":
       if (!state.fileName.trim()) return null;

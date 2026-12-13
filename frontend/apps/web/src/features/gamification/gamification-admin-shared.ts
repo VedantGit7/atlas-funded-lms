@@ -110,6 +110,8 @@ export type GamificationRules = {
     eventType: string;
     points: number;
     condition?: "pass" | undefined;
+    perCard?: boolean | undefined;
+    dailyMax?: number | undefined;
   }>;
   levelThresholds: Array<{ levelKey: string; minXp: number }>;
   streaks: Array<{

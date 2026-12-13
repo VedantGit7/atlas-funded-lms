@@ -260,7 +260,7 @@ export async function requireBetterAuthUser(req: Request): Promise<BetterAuthSes
     found = await getAtlasAuth().api.getSession({
       headers: betterAuthHeaders({ host: "localhost", cookie }),
       // The cookie can't be rewritten from here, so the session isn't slid
-      // either: it lasts SESSION_EXPIRES_IN_SECONDS from sign-in.
+      // either: the browser asks for that (extendSessionWithBetterAuth).
       query: { disableCookieCache: true, disableRefresh: true },
     });
   } catch {

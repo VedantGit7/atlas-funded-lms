@@ -138,8 +138,8 @@ describeWithDb("gamification rules API", () => {
       async (tx) => gamificationRepository.findProfileByMembership(tx, fixture.learnerMembershipId),
     );
 
-    // 8 XP for the practice session + 100 bonus for each of the two streaks hitting 2 days.
-    expect(profile?.xp_total).toBe(8 + 100 + 100);
+    // 1 XP for a one-card practice round + 100 bonus for each of the two streaks hitting 2 days.
+    expect(profile?.xp_total).toBe(1 + 100 + 100);
 
     const ledger = await withTenantTx(
       authoringTenantTx(fixture, fixture.learnerMembershipId),

@@ -2,11 +2,12 @@
 
 import { useId, useRef, useState } from "react";
 import type { StudioLessonTypeCreate } from "@atlas/contracts/lessons/lesson-schemas";
+import { LESSON_TITLE_MAX_LENGTH } from "@atlas/contracts/lessons/lesson-title.contract";
 import { ClientApiError, clientApi } from "../../../lib/client-api";
 import { inlineExpandClassName } from "./admin-form-dropdown-shared";
 import { builderHelperClassName, primaryButtonClassName } from "./course-builder-shared";
 import { dialogLabelClassName, fieldClassName } from "./create-course-dialog-shared";
-import { ADDABLE_LESSON_TYPE_OPTIONS, LESSON_TITLE_MAX_LENGTH } from "./lesson-type-options";
+import { ADDABLE_LESSON_TYPE_OPTIONS } from "./lesson-type-options";
 
 type AddLessonPanelProps = {
   moduleId: string;

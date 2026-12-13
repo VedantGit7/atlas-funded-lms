@@ -184,6 +184,49 @@ suite("Better Auth two-factor", () => {
     ).toMatchObject({ email, sessionAssuranceLevel: "aal2" });
   });
 
+  // Owner, 13 December 2026: "Keep me signed in" has to survive the code step.
+  it.each([
+    { rememberMe: true, days: 30 },
+    { rememberMe: false, days: 1 },
+  ])("keeps the choice made at the password step: $rememberMe", async ({ rememberMe, days }) => {
+    const email = freshEmail();
+    const { uri } = await enrolledUser(email);
+    // What an earlier, unremembered sign-in left in this browser.
+    const earlier = await loginWithPassword({
+      db: perStatement,
+      input: { email, password: PASSWORD, rememberMe: false },
+      req: request(),
+    });
+    const leftover = cookieHeader(
+      earlier.session.setCookies.filter((cookie) => cookie.startsWith("atlas.dont_remember=")),
+    );
+    expect(leftover).not.toBe("");
+
+    const challenged = await loginWithPassword({
+      db: perStatement,
+      input: { email, password: PASSWORD, rememberMe },
+      req: request(leftover),
+    });
+    const set = challenged.session.setCookies;
+    // As a browser does: the last word on each cookie wins.
+    const forgets = set.findLast((cookie) => cookie.startsWith("atlas.dont_remember="));
+    expect(forgets?.includes("Max-Age=0") ?? false).toBe(rememberMe);
+
+    const verified = await verifySecondFactor({ ctx: ctx(cookieHeader(set)), code: totp(uri) });
+    const session = verified.cookies.setCookies.find((cookie) =>
+      cookie.startsWith("atlas_session="),
+    );
+    if (rememberMe) expect(session).toMatch(/Max-Age=2592000/);
+    else expect(session).not.toMatch(/Max-Age/i);
+    const { rows } = await owner.query<{ days: number }>(
+      `select round(extract(epoch from s.expires_at - now()) / 86400)::int as days
+         from auth_sessions s join auth_principals p on p.id = s.user_id
+        where p.email_normalized = $1 order by s.created_at desc limit 1`,
+      [email],
+    );
+    expect(rows[0]?.days).toBe(days);
+  });
+
   it("accepts a backup code once in place of the app", async () => {
     const email = freshEmail();
     const { backupCodes } = await enrolledUser(email);

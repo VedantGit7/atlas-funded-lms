@@ -1,5 +1,9 @@
 import { createUuidV7 } from "@atlas/core/id/uuid-v7";
 import { outbox } from "@atlas/events";
+import {
+  listVisibleAcademyDeckIds,
+  PRACTICE_ITEM_TYPE_KEYS,
+} from "../practice/practice.repository";
 
 type Tx = {
   $queryRaw<T = unknown>(query: TemplateStringsArray, ...values: unknown[]): Promise<T>;
@@ -167,14 +171,22 @@ export async function softDeleteDeck(args: { tx: Tx; deckId: string }): Promise<
 export async function findPractisableItem(args: {
   tx: Tx;
   itemId: string;
+  membershipId: string;
 }): Promise<{ id: string; itemTypeKey: string } | null> {
+  const deckIds = await listVisibleAcademyDeckIds(args.tx, args.membershipId);
   const rows = await args.tx.$queryRaw<Array<{ id: string; item_type_key: string }>>`
     select i.id::text, i.item_type_key
     from items i
     where i.id = ${args.itemId}::uuid
       and i.deleted_at is null
       and i.status = 'PUBLISHED'::"PublishStatus"
-      and i.item_type_key in ('swipe', 'matching', 'mcq_single', 'true_false')
+      and i.item_type_key = any(${PRACTISABLE_TYPES}::text[])
+      and exists (
+        select 1
+        from item_collection_items vci
+        where vci.item_id = i.id
+          and vci.collection_id = any(${deckIds}::uuid[])
+      )
     limit 1
   `;
   const row = rows[0];
@@ -255,7 +267,7 @@ export async function publishDeckCreatedEvent(args: {
 
 export type PracticeItemRow = { itemId: string; stem: string; itemTypeKey: string };
 
-const PRACTISABLE_TYPES = ["swipe", "matching", "mcq_single", "true_false"];
+const PRACTISABLE_TYPES: string[] = [...PRACTICE_ITEM_TYPE_KEYS];
 
 function readStem(stemJson: unknown): string {
   if (stemJson && typeof stemJson === "object" && !Array.isArray(stemJson)) {
@@ -265,13 +277,19 @@ function readStem(stemJson: unknown): string {
   return "";
 }
 
-/** Published, practisable items the learner can curate. Stems only. */
+/**
+ * Published questions the learner can curate into a deck: only those in the
+ * practice sets they can see (owner, 11 Dec 2026), never quiz questions.
+ * Stems only.
+ */
 export async function listPractisableItems(args: {
   tx: Tx;
   q?: string | undefined;
   limit: number;
+  membershipId: string;
 }): Promise<PracticeItemRow[]> {
   const search = args.q ? `%${args.q}%` : null;
+  const deckIds = await listVisibleAcademyDeckIds(args.tx, args.membershipId);
   const rows = await args.tx.$queryRaw<
     Array<{ id: string; item_type_key: string; stem_json: unknown }>
   >`
@@ -280,6 +298,12 @@ export async function listPractisableItems(args: {
     where i.deleted_at is null
       and i.status = 'PUBLISHED'::"PublishStatus"
       and i.item_type_key = any(${PRACTISABLE_TYPES}::text[])
+      and exists (
+        select 1
+        from item_collection_items vci
+        where vci.item_id = i.id
+          and vci.collection_id = any(${deckIds}::uuid[])
+      )
       and (${search}::text is null or i.stem_json->>'stem' ilike ${search}::text)
     order by i.updated_at desc, i.id desc
     limit ${args.limit}

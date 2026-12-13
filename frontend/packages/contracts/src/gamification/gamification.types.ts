@@ -3,6 +3,10 @@ export type GamificationXpRule = {
   eventType: string;
   points: number;
   condition?: "pass" | undefined;
+  /** Practice only: `points` for each card answered, not for the whole round. */
+  perCard?: boolean | undefined;
+  /** The most a member can earn from this rule in a day (academy time). */
+  dailyMax?: number | undefined;
 };
 
 export type GamificationLevelThreshold = {

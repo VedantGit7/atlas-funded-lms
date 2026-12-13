@@ -17,6 +17,7 @@ type DeckEditorDialogProps = {
 
 const TYPE_LABEL: Record<string, string> = {
   swipe: "Swipe",
+  flashcard: "Flashcard",
   matching: "Match",
   mcq_single: "Multiple choice",
   true_false: "True / False",

@@ -43,6 +43,7 @@ import { listSeasonalEvents, resolveSeasonalMultiplier } from "./seasonal.servic
 import { gamificationRepository, toBadgeDto, toLeaderboardDto } from "./gamification.repository";
 import type {
   GamificationStreakRule,
+  GamificationXpRule,
   LeaderboardConfig,
   LeaderboardSnapshotPayload,
 } from "./gamification.types";
@@ -405,6 +406,39 @@ export async function refreshActiveLeaderboardSnapshots(
   }
 }
 
+/** Cards assumed when trying out a rule without a real practice round. */
+const SIMULATED_PRACTICE_CARDS = 10;
+
+/**
+ * XP one rule gives for one event: its points, once or for each card, times the
+ * seasonal boost, up to what is left of the rule's daily limit (also boosted).
+ */
+async function xpForRule(
+  tx: TenantTx,
+  args: {
+    rule: GamificationXpRule;
+    membershipId: string;
+    cards: number;
+    multiplier: number;
+    timezone: string;
+    date: string;
+  },
+): Promise<number> {
+  const { rule, multiplier } = args;
+  const units = rule.perCard === true ? args.cards : 1;
+  const points = Math.round(rule.points * units * multiplier);
+  if (rule.dailyMax === undefined) return points;
+
+  const earnedToday = await gamificationRepository.sumLedgerForRuleOnDate(tx, {
+    membershipId: args.membershipId,
+    reasonKey: rule.key,
+    timezone: args.timezone,
+    date: args.date,
+  });
+  const left = Math.max(0, Math.round(rule.dailyMax * multiplier) - earnedToday);
+  return Math.min(points, left);
+}
+
 export async function processGamificationSourceEvent(
   tx: TenantTx,
   ctx: ServiceCtx,
@@ -417,6 +451,7 @@ export async function processGamificationSourceEvent(
   let membershipId: string;
   let passed: boolean | undefined;
   let courseId: string | undefined;
+  let practiceSessionId: string | undefined;
 
   if (event.eventType === "lesson.completed") {
     const payload = event.payload as { membershipId: string; courseId: string };
@@ -435,7 +470,9 @@ export async function processGamificationSourceEvent(
     membershipId = payload.learnerMembershipId;
     passed = isAssessmentPassed(payload.score, payload.possiblePoints);
   } else if (event.eventType === "practice.session_completed") {
-    membershipId = (event.payload as { membershipId: string }).membershipId;
+    const payload = event.payload as { membershipId: string; practiceSessionId: string };
+    membershipId = payload.membershipId;
+    practiceSessionId = payload.practiceSessionId;
   } else if (event.eventType === "diagnostic.completed") {
     membershipId = (event.payload as { membershipId: string }).membershipId;
   } else {
@@ -465,8 +502,24 @@ export async function processGamificationSourceEvent(
   );
   let pointsAwarded = 0;
 
+  // A completed round always has at least one answered card.
+  const cards =
+    practiceSessionId !== undefined && xpRules.some((rule) => rule.perCard === true)
+      ? Math.max(1, await gamificationRepository.countPracticeSessionCards(tx, practiceSessionId))
+      : 1;
+  if (xpRules.some((rule) => rule.dailyMax !== undefined)) {
+    await gamificationRepository.lockProfile(tx, membershipId);
+  }
+
   for (const rule of xpRules) {
-    const points = Math.round(rule.points * seasonal.xpMultiplier);
+    const points = await xpForRule(tx, {
+      rule,
+      membershipId,
+      cards,
+      multiplier: seasonal.xpMultiplier,
+      timezone,
+      date: activityDate,
+    });
     const inserted = await gamificationRepository.insertPointLedger(tx, {
       tenantId: ctx.tenantId,
       membershipId,
@@ -718,10 +771,20 @@ export async function simulateGamificationEvent(
   const seasonal = await resolveSeasonalMultiplier(tx);
 
   const xpRules = selectXpRulesForEvent(rules, input.eventType, { passed: true });
-  const xpEntries = xpRules.map((rule) => ({
-    ruleKey: rule.key,
-    points: Math.round(rule.points * seasonal.xpMultiplier),
-  }));
+  const xpEntries: Array<{ ruleKey: string; points: number }> = [];
+  for (const rule of xpRules) {
+    xpEntries.push({
+      ruleKey: rule.key,
+      points: await xpForRule(tx, {
+        rule,
+        membershipId: input.membershipId,
+        cards: SIMULATED_PRACTICE_CARDS,
+        multiplier: seasonal.xpMultiplier,
+        timezone,
+        date: getTenantLocalDateString(timezone),
+      }),
+    });
+  }
   let xpTotal = xpEntries.reduce((sum, entry) => sum + entry.points, 0);
 
   const streaks = [];

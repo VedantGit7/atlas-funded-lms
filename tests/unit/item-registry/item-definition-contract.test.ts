@@ -48,14 +48,39 @@ describe("item definition contract", () => {
         "short_answer",
         "swipe",
         "true_false",
+        "flashcard",
       ].sort(),
     );
   });
 
   it("requires the question text for every built-in type", () => {
     for (const itemTypeKey of VALIDATED_ITEM_TYPES) {
-      expect(messages({ itemTypeKey, stem: "   " }), itemTypeKey).toContain("Enter the question.");
+      expect(messages({ itemTypeKey, stem: "   " }), itemTypeKey).toContain(
+        itemTypeKey === "flashcard"
+          ? "Write the front of the card: the term or question."
+          : "Enter the question.",
+      );
     }
+  });
+
+  describe("flashcard (owner, 11 Dec 2026)", () => {
+    it("keeps the back, trimmed", () => {
+      const result = check({
+        itemTypeKey: "flashcard",
+        stem: "Stop-loss order",
+        answerKeyJson: { back: "  Closes a trade at a set price.  " },
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        answerKey: { back: "Closes a trade at a set price." },
+      });
+    });
+
+    it("needs a back", () => {
+      expect(messages({ itemTypeKey: "flashcard", stem: "Stop-loss order" })).toContain(
+        "Write the back of the card: the answer.",
+      );
+    });
   });
 
   it("passes extension item types through untouched", () => {

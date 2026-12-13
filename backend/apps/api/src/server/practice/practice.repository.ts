@@ -3,6 +3,70 @@ import type { TenantTx } from "@atlas/db";
 import type { PracticeSessionSummary } from "./practice.schemas";
 
 /** Reads a human-facing category label from a deck collection's metadata JSON. */
+/** Every question type a practice game plays. */
+export const PRACTICE_ITEM_TYPE_KEYS = [
+  "swipe",
+  "flashcard",
+  "matching",
+  "mcq_single",
+  "true_false",
+] as const;
+
+type GameKey = "swipe" | "flashcards" | "match" | "learn" | "test";
+
+/** The games a deck can be played in, from the question types it holds. */
+export function gamesForItemTypes(itemTypeKeys: readonly string[]): GameKey[] {
+  const types = new Set(itemTypeKeys);
+  const games: GameKey[] = [];
+  if (types.has("swipe")) games.push("swipe");
+  if (types.has("flashcard")) games.push("flashcards");
+  if (types.has("mcq_single") || types.has("true_false")) games.push("learn", "test");
+  if (types.has("matching")) games.push("match");
+  return games;
+}
+
+/**
+ * The practice sets (academy decks) a learner can see (owner, 11 Dec 2026):
+ * published, made in Studio, and either for everyone or linked to a course
+ * the learner is enrolled in. Practice only ever draws from these, so quiz
+ * and assessment questions stay out of it.
+ */
+export async function listVisibleAcademyDeckIds(
+  tx: { $queryRaw<T = unknown>(query: TemplateStringsArray, ...values: unknown[]): Promise<T> },
+  membershipId: string,
+): Promise<string[]> {
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    select ic.id::text
+    from item_collections ic
+    where ic.deleted_at is null
+      and ic.status = 'PUBLISHED'::"PublishStatus"
+      and ic.collection_type = 'deck'
+      and ic.created_by_membership_id is null
+      and (
+        coalesce(ic.metadata_json->>'courseId', '') = ''
+        or exists (
+          select 1
+          from enrollments en
+          where en.course_id::text = ic.metadata_json->>'courseId'
+            and en.membership_id = ${membershipId}::uuid
+            and en.status = 'active'
+        )
+      )
+  `;
+  return rows.map((row) => row.id);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The course an academy practice set is linked to, if any. */
+function readDeckCourseId(metadata: unknown): string | null {
+  if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
+    const raw = (metadata as Record<string, unknown>)["courseId"];
+    return typeof raw === "string" && UUID_PATTERN.test(raw) ? raw : null;
+  }
+  return null;
+}
+
 function readDeckCategory(metadata: unknown): string | null {
   if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
     const record = metadata as Record<string, unknown>;
@@ -315,6 +379,8 @@ export const practiceRepository = {
       itemTypeKeys?: string[] | undefined;
       cursor?: string | undefined;
       collectionId?: string | undefined;
+      /** Only items in one of these decks: the practice sets the learner can see. */
+      deckIds: string[];
     },
   ) {
     const take = takePlusOne(args.limit);
@@ -346,6 +412,12 @@ export const practiceRepository = {
             where ici.item_id = s.item_id
               and ici.collection_id = ${collectionId}::uuid
           )
+        )
+        and exists (
+          select 1
+          from item_collection_items vci
+          where vci.item_id = s.item_id
+            and vci.collection_id = any(${args.deckIds}::uuid[])
         )
         and (${cursor}::uuid is null or s.id > ${cursor}::uuid)
       order by s.due_at asc, s.id asc
@@ -430,16 +502,34 @@ export const practiceRepository = {
     return srsId;
   },
 
+  listVisibleAcademyDeckIds(tx: TenantTx, membershipId: string): Promise<string[]> {
+    return listVisibleAcademyDeckIds(tx, membershipId);
+  },
+
+  /**
+   * Cards for a round, picked so a learner works through the whole set: ones
+   * they have never answered first (in random order), then the ones
+   * whose review date comes soonest.
+   */
   async listEligibleSwipeItems(
     tx: TenantTx,
     args: {
+      membershipId: string;
       itemTypeKeys: string[];
       excludeItemIds?: string[];
       limit: number;
       collectionId?: string | undefined;
+      /**
+       * Without a deck: draw only from these decks. With a learner's own deck:
+       * keep only its questions that are also in one of these.
+       */
+      deckIds: string[];
+      /** Whether `collectionId` is a deck the learner made. */
+      ownDeck?: boolean;
     },
   ): Promise<EligibleSwipeItemRow[]> {
     const exclude = args.excludeItemIds ?? [];
+    const ownDeck = args.ownDeck === true;
 
     if (args.collectionId) {
       const rows = await tx.$queryRaw<EligibleSwipeItemRow[]>`
@@ -451,6 +541,9 @@ export const practiceRepository = {
         from item_collection_items ici
         inner join items i on i.id = ici.item_id
         inner join item_collections ic on ic.id = ici.collection_id
+        left join srs_state s
+          on s.item_id = i.id
+         and s.membership_id = ${args.membershipId}::uuid
         where ici.collection_id = ${args.collectionId}::uuid
           and ic.status = 'PUBLISHED'::"PublishStatus"
           and ic.deleted_at is null
@@ -459,7 +552,16 @@ export const practiceRepository = {
           and i.status = 'PUBLISHED'::"PublishStatus"
           and i.item_type_key = any(${args.itemTypeKeys}::text[])
           and (${exclude.length} = 0 or i.id <> all(${exclude}::uuid[]))
-        order by ici.position asc
+          and (
+            not ${ownDeck}::boolean
+            or exists (
+              select 1
+              from item_collection_items vci
+              where vci.item_id = i.id
+                and vci.collection_id = any(${args.deckIds}::uuid[])
+            )
+          )
+        order by (s.id is null) desc, s.due_at asc, random()
         limit ${args.limit}
       `;
       return rows;
@@ -472,11 +574,20 @@ export const practiceRepository = {
         i.stem_json,
         i.explanation_json
       from items i
+      left join srs_state s
+        on s.item_id = i.id
+       and s.membership_id = ${args.membershipId}::uuid
       where i.deleted_at is null
         and i.status = 'PUBLISHED'::"PublishStatus"
         and i.item_type_key = any(${args.itemTypeKeys}::text[])
         and (${exclude.length} = 0 or i.id <> all(${exclude}::uuid[]))
-      order by i.updated_at desc, i.id desc
+        and exists (
+          select 1
+          from item_collection_items vci
+          where vci.item_id = i.id
+            and vci.collection_id = any(${args.deckIds}::uuid[])
+        )
+      order by (s.id is null) desc, s.due_at asc, random()
       limit ${args.limit}
     `;
 
@@ -539,13 +650,18 @@ export const practiceRepository = {
    * Decks practisable by this member: tenant/studio decks (no owner) plus their
    * own decks. Other learners' decks are never returned.
    */
-  async listPublishedDeckOptions(tx: TenantTx, membershipId: string, limit = 20) {
+  async listPublishedDeckOptions(
+    tx: TenantTx,
+    membershipId: string,
+    visibleDeckIds: string[],
+    limit = 50,
+  ) {
     const rows = await tx.itemCollection.findMany({
       where: {
         deleted_at: null,
         status: "PUBLISHED",
         collection_type: "deck",
-        OR: [{ created_by_membership_id: null }, { created_by_membership_id: membershipId }],
+        OR: [{ id: { in: visibleDeckIds } }, { created_by_membership_id: membershipId }],
       },
       orderBy: [{ updated_at: "desc" }, { id: "desc" }],
       take: limit,
@@ -559,19 +675,35 @@ export const practiceRepository = {
 
     const stats = await Promise.all(
       rows.map(async (row) => {
+        const own = row.created_by_membership_id === membershipId;
         const result = await tx.$queryRaw<
-          Array<{ item_count: bigint; due_count: bigint; mastered_count: bigint }>
+          Array<{
+            item_count: bigint;
+            due_count: bigint;
+            mastered_count: bigint;
+            item_types: string[] | null;
+          }>
         >`
           select
             count(*)::bigint as item_count,
             count(*) filter (where s.due_at <= now())::bigint as due_count,
-            count(*) filter (where s.interval_days >= 21)::bigint as mastered_count
+            count(*) filter (where s.interval_days >= 21)::bigint as mastered_count,
+            array_agg(distinct i.item_type_key) as item_types
           from item_collection_items ici
           inner join items i
             on i.id = ici.item_id
            and i.deleted_at is null
            and i.status = 'PUBLISHED'::"PublishStatus"
-           and i.item_type_key in ('swipe', 'matching', 'mcq_single', 'true_false')
+           and i.item_type_key = any(${PRACTICE_ITEM_TYPE_KEYS}::text[])
+           and (
+             not ${own}::boolean
+             or exists (
+               select 1
+               from item_collection_items vci
+               where vci.item_id = i.id
+                 and vci.collection_id = any(${visibleDeckIds}::uuid[])
+             )
+           )
           left join srs_state s
             on s.item_id = i.id
            and s.membership_id = ${membershipId}::uuid
@@ -594,12 +726,14 @@ export const practiceRepository = {
           itemCount,
           dueCount: Number(stat?.due_count ?? 0n),
           masteryPercent: itemCount > 0 ? Math.round((mastered / itemCount) * 100) : 0,
+          games: gamesForItemTypes(stat?.item_types ?? []),
+          courseId: readDeckCourseId(row.metadata_json),
         };
       })
       .filter((row) => row.itemCount > 0);
   },
 
-  async countDueTotal(tx: TenantTx, membershipId: string): Promise<number> {
+  async countDueTotal(tx: TenantTx, membershipId: string, deckIds: string[]): Promise<number> {
     const result = await tx.$queryRaw<Array<{ count: bigint }>>`
       select count(*)::bigint as count
       from srs_state s
@@ -607,26 +741,43 @@ export const practiceRepository = {
         on i.id = s.item_id
        and i.deleted_at is null
        and i.status = 'PUBLISHED'::"PublishStatus"
-       and i.item_type_key in ('swipe', 'matching', 'mcq_single', 'true_false')
+       and i.item_type_key = any(${PRACTICE_ITEM_TYPE_KEYS}::text[])
       where s.membership_id = ${membershipId}::uuid
         and s.due_at <= now()
+        and exists (
+          select 1
+          from item_collection_items vci
+          where vci.item_id = s.item_id
+            and vci.collection_id = any(${deckIds}::uuid[])
+        )
     `;
     return Number(result[0]?.count ?? 0n);
   },
 
-  async findPublishedDeckCollection(tx: TenantTx, collectionId: string) {
-    return tx.itemCollection.findFirst({
+  /** A deck this learner may play: a visible practice set, or their own deck. */
+  async findPublishedDeckCollection(
+    tx: TenantTx,
+    collectionId: string,
+    membershipId: string,
+    visibleDeckIds: string[],
+  ) {
+    const deck = await tx.itemCollection.findFirst({
       where: {
         id: collectionId,
         deleted_at: null,
         status: "PUBLISHED",
         collection_type: "deck",
+        OR: [{ id: { in: visibleDeckIds } }, { created_by_membership_id: membershipId }],
       },
       select: {
         id: true,
         title: true,
+        created_by_membership_id: true,
       },
     });
+    return deck
+      ? { id: deck.id, title: deck.title, ownDeck: deck.created_by_membership_id === membershipId }
+      : null;
   },
 
   async listSessionResponses(tx: TenantTx, sessionId: string) {

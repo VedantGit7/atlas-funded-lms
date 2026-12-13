@@ -137,6 +137,74 @@ function readOrderingItems(answerKey: Record<string, unknown> | undefined): Labe
   return order.map((id) => ({ id, label: labels[id] ?? id }));
 }
 
+/**
+ * A flashcard as learners see it in Flashcards (owner, 11 Dec 2026): the
+ * front, a flip to the back, then "Still learning" or "Knew it".
+ */
+function FlashcardPreview({
+  front,
+  back,
+  action,
+  disabled,
+  onRate,
+}: {
+  front: string;
+  back: string;
+  action: "known" | "unknown" | null;
+  disabled: boolean;
+  onRate: (action: "known" | "unknown") => void;
+}) {
+  const [flipped, setFlipped] = useState(false);
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        disabled={disabled}
+        aria-pressed={flipped}
+        onClick={() => {
+          setFlipped((current) => !current);
+        }}
+        className="flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface)] px-6 py-8 text-center shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-[color-mix(in_srgb,var(--admin-primary)_35%,var(--admin-border))] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--admin-primary)]/40 disabled:cursor-not-allowed"
+      >
+        <span className="text-xs font-semibold uppercase tracking-wide text-[var(--admin-on-surface-variant)]">
+          {flipped ? "Back" : "Front"}
+        </span>
+        <span className="whitespace-pre-wrap text-base font-medium text-[var(--admin-on-surface)]">
+          {flipped ? back.trim() || "The back of the card will appear here." : front}
+        </span>
+        <span className="text-xs text-[var(--admin-on-surface-variant)]">
+          {flipped ? "Select to see the front" : "Select to flip"}
+        </span>
+      </button>
+      {flipped ? (
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: "Still learning", value: "unknown" as const },
+            { label: "Knew it", value: "known" as const },
+          ].map((choice) => (
+            <button
+              key={choice.value}
+              type="button"
+              disabled={disabled}
+              aria-pressed={action === choice.value}
+              onClick={() => {
+                onRate(choice.value);
+              }}
+              className={`${chipButtonClassName} ${
+                action === choice.value
+                  ? "border-[var(--admin-primary)] bg-[color-mix(in_srgb,var(--admin-primary-container)_35%,var(--admin-surface))] text-[var(--admin-primary)]"
+                  : "border-[var(--admin-border)] bg-[var(--admin-surface-low)] text-[var(--admin-on-surface-variant)] hover:bg-[var(--admin-surface-high)]"
+              }`}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ItemResponseRenderer({
   itemTypeKey,
   stem,
@@ -183,6 +251,22 @@ export function ItemResponseRenderer({
         resetToken={swipeResetToken}
         onSwipe={(action) => {
           updateState({ type: "swipe", action });
+        }}
+      />
+    );
+  }
+
+  if (itemTypeKey === "flashcard") {
+    const back = typeof answerKey["back"] === "string" ? answerKey["back"] : "";
+    const action = state.type === "flashcard" ? state.action : null;
+    return (
+      <FlashcardPreview
+        front={displayStem}
+        back={back}
+        action={action}
+        disabled={disabled}
+        onRate={(next) => {
+          updateState({ type: "flashcard", action: next });
         }}
       />
     );

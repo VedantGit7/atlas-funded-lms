@@ -28,11 +28,19 @@ type DueQueueData = z.infer<typeof dueQueueResponseSchema>["data"];
 type DeckOption = DueQueueData["availableDecks"][number];
 type PracticeEngine = z.infer<typeof practiceEngineSchema>;
 
+/** Cards in a round, at most. The API takes up to 30. */
+const ROUND_SIZES = [10, 20, 30] as const;
+export type RoundSize = (typeof ROUND_SIZES)[number];
+
 type PracticeHubProps = {
   due: DueQueueData;
   starting: boolean;
+  roundSize: RoundSize;
+  onRoundSizeChange: (size: RoundSize) => void;
   onStartDue: (engine: PracticeEngine) => void;
   onStartDeck: (collectionId: string, engine: PracticeEngine) => void;
+  /** Opened from a course page: show that course's practice sets first. */
+  course?: { id: string; title: string } | null;
 };
 
 /**
@@ -128,18 +136,30 @@ function Ring({ percent }: { percent: number }) {
   );
 }
 
+/** What each game is called on a deck's buttons. */
+const GAME_LABELS: Record<PracticeEngine, string> = {
+  swipe: "Swipe",
+  flashcards: "Flashcards",
+  learn: "Learn",
+  test: "Test",
+  match: "Match",
+};
+
 function DeckCard({
   deck,
-  onOpen,
+  starting,
+  onPlay,
   onEdit,
 }: {
   deck: DeckOption;
-  onOpen: () => void;
+  starting: boolean;
+  /** Opens the deck in one of the games its questions can be played in (owner, 11 Dec 2026). */
+  onPlay: (engine: PracticeEngine) => void;
   onEdit: () => void;
 }) {
   const clean = deck.dueCount === 0;
   return (
-    <div className="group relative flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 text-left transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
+    <div className="relative flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 text-left transition-shadow hover:shadow-lg">
       {deck.owned ? (
         <button
           type="button"
@@ -150,8 +170,8 @@ function DeckCard({
           <Pencil className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : null}
-      <button type="button" onClick={onOpen} className="flex flex-1 flex-col gap-6 text-left">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-1 flex-col gap-6 text-left">
+        <div className="flex items-start justify-between gap-3 pr-6">
           <div className="min-w-0 space-y-1">
             <h4 className="truncate text-lg font-bold text-primary">{deck.title}</h4>
             <p className="text-xs text-muted-foreground">
@@ -183,22 +203,136 @@ function DeckCard({
             )}
             {clean ? "Clean" : `${String(deck.dueCount)} due`}
           </span>
-          <ChevronRight
-            className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-1"
-            aria-hidden="true"
-          />
         </div>
-      </button>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`Play ${deck.title}`}>
+          {deck.games.map((engine) => (
+            <button
+              key={engine}
+              type="button"
+              disabled={starting}
+              onClick={() => {
+                onPlay(engine);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-wait disabled:opacity-60"
+            >
+              {GAME_LABELS[engine]}
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-export function PracticeHub({ due, starting, onStartDue, onStartDeck }: PracticeHubProps) {
+/** How long each round is, for every game and deck on the page. */
+function RoundSizePicker({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: RoundSize;
+  disabled: boolean;
+  onChange: (size: RoundSize) => void;
+}) {
+  return (
+    <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-3" disabled={disabled}>
+      <legend className="float-left mr-3 text-sm font-semibold text-foreground">
+        Cards per round
+      </legend>
+      <div className="inline-flex rounded-full border border-border bg-muted/40 p-1">
+        {ROUND_SIZES.map((size) => (
+          <label key={size} className="relative cursor-pointer">
+            <input
+              type="radio"
+              name="practice-round-size"
+              value={size}
+              checked={value === size}
+              onChange={() => {
+                onChange(size);
+              }}
+              className="peer sr-only"
+            />
+            <span className="block min-w-12 rounded-full px-3 py-1.5 text-center text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-primary/50">
+              {size}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PracticeHub({
+  due,
+  starting,
+  roundSize,
+  onRoundSizeChange,
+  onStartDue,
+  onStartDeck,
+  course = null,
+}: PracticeHubProps) {
   const router = useRouter();
+  const [courseOnly, setCourseOnly] = useState(course !== null);
+  const filterCourse = courseOnly ? course : null;
+  const decks = filterCourse
+    ? due.availableDecks.filter((deck) => deck.courseId === filterCourse.id)
+    : due.availableDecks;
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
   const dueTotal = due.dueTotal;
   const hasDue = dueTotal > 0;
+
+  const decksSection = (
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+          {filterCourse ? `Practice for ${filterCourse.title}` : "Your decks"}
+        </h3>
+        {filterCourse ? (
+          <button
+            type="button"
+            onClick={() => {
+              setCourseOnly(false);
+            }}
+            className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            Show all decks
+          </button>
+        ) : null}
+      </div>
+      {filterCourse && decks.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          There are no practice sets for this course yet.
+        </p>
+      ) : null}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {decks.map((deck) => (
+          <DeckCard
+            key={deck.collectionId}
+            deck={deck}
+            starting={starting}
+            onPlay={(engine) => {
+              onStartDeck(deck.collectionId, engine);
+            }}
+            onEdit={() => {
+              setEditing({ id: deck.collectionId, title: deck.title });
+            }}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            setCreateOpen(true);
+          }}
+          className="group flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/40 p-6 text-muted-foreground transition-all hover:border-primary hover:text-primary"
+        >
+          <PlusCircle className="h-8 w-8" aria-hidden="true" />
+          <p className="font-bold">Create new deck</p>
+        </button>
+      </div>
+    </section>
+  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-12">
@@ -211,7 +345,11 @@ export function PracticeHub({ due, starting, onStartDue, onStartDeck }: Practice
           Review what you&apos;ve learned, on your schedule. Keep your momentum high and your
           knowledge sharp.
         </p>
+        <RoundSizePicker value={roundSize} disabled={starting} onChange={onRoundSizeChange} />
       </header>
+
+      {/* Opened from a course page: that course's sets come first. */}
+      {filterCourse ? decksSection : null}
 
       {/* Due callout */}
       <section
@@ -306,38 +444,7 @@ export function PracticeHub({ due, starting, onStartDue, onStartDeck }: Practice
         </div>
       </section>
 
-      {/* Decks */}
-      <section className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
-            Your decks
-          </h3>
-        </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {due.availableDecks.map((deck) => (
-            <DeckCard
-              key={deck.collectionId}
-              deck={deck}
-              onOpen={() => {
-                onStartDeck(deck.collectionId, "swipe");
-              }}
-              onEdit={() => {
-                setEditing({ id: deck.collectionId, title: deck.title });
-              }}
-            />
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              setCreateOpen(true);
-            }}
-            className="group flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/40 p-6 text-muted-foreground transition-all hover:border-primary hover:text-primary"
-          >
-            <PlusCircle className="h-8 w-8" aria-hidden="true" />
-            <p className="font-bold">Create new deck</p>
-          </button>
-        </div>
-      </section>
+      {filterCourse ? null : decksSection}
 
       <CreateDeckDialog
         open={createOpen}

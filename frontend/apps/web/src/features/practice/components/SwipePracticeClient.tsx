@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, LogOut } from "lucide-react";
 import type { z } from "zod";
 import { ClientApiError, clientApi } from "../../../lib/client-api";
 import { captureProductEvent } from "../../../observability/capture-product-event";
@@ -15,8 +16,9 @@ import type {
 import { ChoiceCard } from "./ChoiceCard";
 import { MatchCard } from "./MatchCard";
 import { TestTimer } from "./TestTimer";
-import { PracticeHub } from "./PracticeHub";
-import { SwipeSessionSummaryDialog } from "./SwipeSessionSummaryDialog";
+import { PracticeHub, type RoundSize } from "./PracticeHub";
+import { SwipeSessionSummaryDialog, type SessionEnd } from "./SwipeSessionSummaryDialog";
+import { LearnerConfirmDialog } from "../../../components/shells/LearnerConfirmDialog";
 import {
   SwipeCardPreview,
   type SwipeAction,
@@ -32,8 +34,16 @@ type SessionState = StartSessionResponse["data"]["session"];
 type SubmitResponseData = SubmitResponseEnvelope["data"];
 type CompleteSummary = CompleteResponseEnvelope["data"]["summary"];
 
+type RoundChoice = {
+  mode: "due" | "collection";
+  engine: PracticeEngine;
+  collectionId?: string;
+};
+
 type SwipePracticeClientProps = {
   initialDue: DueQueueData;
+  /** Opened from a course page's "Practise this course". */
+  course?: { id: string; title: string } | null;
 };
 
 function readStem(card: SafeCard | null): string {
@@ -46,7 +56,7 @@ function createResponseKey(sessionId: string, itemId: string): string {
   return `practice-response-${sessionId}-${itemId}`;
 }
 
-export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
+export function SwipePracticeClient({ initialDue, course = null }: SwipePracticeClientProps) {
   const [dueData] = useState(initialDue);
   const [session, setSession] = useState<SessionState | null>(null);
   const [card, setCard] = useState<SafeCard | null>(null);
@@ -58,11 +68,21 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
   /** The answer stays on screen until the learner moves on (explanations need reading). */
   const [needsContinue, setNeedsContinue] = useState(false);
   const [starting, setStarting] = useState(false);
+  /** Most cards in a round; a smaller set makes a shorter round. */
+  const [roundSize, setRoundSize] = useState<RoundSize>(10);
+  /** What the current round was started from, for "Play next round". */
+  const [lastRound, setLastRound] = useState<RoundChoice | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<CompleteSummary | null>(null);
+  /** The "leave this session?" question, asked once some answers are in. */
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [ended, setEnded] = useState<SessionEnd>("finished");
+  /** Right answers so far, for the results of a session left early. */
+  const [correctSoFar, setCorrectSoFar] = useState(0);
+  const advanceTimerRef = useRef<number | undefined>(undefined);
   const pendingRef = useRef<{ itemId: string; idempotencyKey: string } | null>(null);
   const cardStartedAtRef = useRef<number>(Date.now());
   const reducedMotion = useMemo(
@@ -72,7 +92,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
     [],
   );
 
-  const completeSession = useCallback(async (activeSession: SessionState) => {
+  const completeSession = useCallback(async (activeSession: SessionState): Promise<boolean> => {
     setCompleting(true);
     setError(null);
     try {
@@ -82,6 +102,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
         `practice-complete-${activeSession.id}`,
       );
       setCompletionSummary(result.data.summary);
+      setEnded("finished");
       captureProductEvent("swipe_session_completed", {
         routeGroup: "learner",
         source: "practice",
@@ -94,11 +115,28 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
         answeredCount: result.data.summary.answeredCount,
       });
       setCard(null);
+      return true;
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Unable to complete session.");
+      return false;
     } finally {
       setCompleting(false);
     }
+  }, []);
+
+  /** Back to the decks; the answers given so far are already saved. */
+  const backToPractice = useCallback(() => {
+    window.clearTimeout(advanceTimerRef.current);
+    setLeaveOpen(false);
+    setSummaryOpen(false);
+    setSession(null);
+    setCard(null);
+    setFeedback(null);
+    setQueuedNextCard(null);
+    setRevealed(false);
+    setLastSwipe(null);
+    setNeedsContinue(false);
+    setError(null);
   }, []);
 
   const advanceToNextCard = useCallback(
@@ -130,7 +168,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
         | { pairs: Record<string, string> }
         | { selectedOptionId: string },
     ) => {
-      if (!session || !card || submitting || completing || feedback) return;
+      if (!session || !card || submitting || completing || feedback || leaveOpen) return;
 
       const idempotencyKey =
         pendingRef.current?.itemId === card.itemId
@@ -167,6 +205,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
         }
 
         setFeedback(result.data.response);
+        if (result.data.response.isCorrect) setCorrectSoFar((count) => count + 1);
 
         if (
           !result.data.nextCard &&
@@ -188,7 +227,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
           return;
         }
 
-        window.setTimeout(
+        advanceTimerRef.current = window.setTimeout(
           () => {
             void advanceToNextCard(nextSession, result.data.nextCard);
           },
@@ -206,6 +245,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
       completeSession,
       completing,
       feedback,
+      leaveOpen,
       reducedMotion,
       session,
       submitting,
@@ -218,7 +258,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!session || submitting || completing) return;
+      if (!session || submitting || completing || leaveOpen) return;
       if (feedback) {
         if (needsContinue && (event.key === "Enter" || event.key === "ArrowRight")) {
           event.preventDefault();
@@ -259,11 +299,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
     submitting,
   ]);
 
-  async function startSession(args: {
-    mode: "due" | "collection";
-    engine: PracticeEngine;
-    collectionId?: string;
-  }) {
+  async function startSession(args: RoundChoice) {
     setStarting(true);
     setError(null);
     try {
@@ -273,7 +309,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
           mode: args.mode,
           engine: args.engine,
           ...(args.collectionId ? { collectionId: args.collectionId } : {}),
-          maxItems: 10,
+          maxItems: roundSize,
         },
         args.mode === "due"
           ? `practice-start-due-${args.engine}`
@@ -281,6 +317,11 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
       );
       setSession(result.data.session);
       setCard(result.data.card);
+      setLastRound(args);
+      setCorrectSoFar(0);
+      setCompletionSummary(null);
+      setEnded("finished");
+      setSummaryOpen(false);
       setRevealed(false);
       setFeedback(null);
       setLastSwipe(null);
@@ -298,7 +339,10 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
       <div className="space-y-4">
         <PracticeHub
           due={dueData}
+          course={course}
           starting={starting}
+          roundSize={roundSize}
+          onRoundSizeChange={setRoundSize}
           onStartDue={(engine) => {
             void startSession({ mode: "due", engine });
           }}
@@ -318,21 +362,61 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
   const isFlashcard = card?.rendererKey === "flashcard";
   const isSwipeCard = card?.rendererKey === "swipe";
 
-  // When the server-set deadline passes, submit what was answered and grade it.
   const activeSession = session;
+  const allAnswered = activeSession.answeredCount >= activeSession.totalItems;
+
+  // The server only completes a session once every card is answered (completing
+  // it awards XP), so one that stops early shows its own results instead.
+  const endWithoutFinishing = (reason: "left" | "timeup") => {
+    window.clearTimeout(advanceTimerRef.current);
+    setLeaveOpen(false);
+    setCard(null);
+    setFeedback(null);
+    setEnded(reason);
+    setSummaryOpen(true);
+  };
+
   const handleExpire = () => {
-    if (activeSession.status === "completed" || completing) return;
-    void completeSession(activeSession);
+    if (activeSession.status === "completed" || completing || summaryOpen) return;
+    endWithoutFinishing("timeup");
+  };
+
+  const requestLeave = () => {
+    if (activeSession.answeredCount === 0 || activeSession.status === "completed") {
+      backToPractice();
+      return;
+    }
+    // Every card is answered but finishing failed (offline, say): try once
+    // more, and leave either way.
+    if (allAnswered) {
+      void completeSession(activeSession).then((finished) => {
+        if (!finished) backToPractice();
+      });
+      return;
+    }
+    setLeaveOpen(true);
   };
 
   return (
     <section className="mx-auto max-w-2xl space-y-6" aria-live="polite">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-semibold text-foreground" data-testid="swipe-progress">
-          Progress: {session.answeredCount} / {session.totalItems}
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={requestLeave}
+            disabled={completing || submitting}
+            data-testid="practice-exit"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Exit
+          </button>
+          <span className="font-semibold text-foreground" data-testid="swipe-progress">
+            Progress: {session.answeredCount} / {session.totalItems}
+          </span>
         </span>
         <span className="flex items-center gap-3 text-muted-foreground">
-          {session.expiresAt ? (
+          {session.expiresAt && !allAnswered ? (
             <TestTimer expiresAt={session.expiresAt} onExpire={handleExpire} />
           ) : null}
           {session.mode === "due" ? "Due queue session" : "Deck session"}
@@ -372,7 +456,7 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
             stem={readStem(card)}
             tone="learner"
             keyboard
-            disabled={completing}
+            disabled={completing || leaveOpen}
             onSwipe={(action) => {
               setLastSwipe(action);
               void submitResponse({ action });
@@ -497,18 +581,47 @@ export function SwipePracticeClient({ initialDue }: SwipePracticeClientProps) {
 
       <SwipeSessionSummaryDialog
         open={summaryOpen}
+        ended={ended}
         summary={
-          completionSummary ?? {
-            totalItems: session.totalItems,
-            answeredCount: session.answeredCount,
-            correctCount: 0,
-          }
+          ended === "finished" && completionSummary
+            ? completionSummary
+            : {
+                totalItems: session.totalItems,
+                answeredCount: session.answeredCount,
+                // A test keeps its answers to itself until it is finished.
+                correctCount: session.engine === "test" ? null : correctSoFar,
+              }
         }
-        onClose={() => {
-          setSummaryOpen(false);
-          setSession(null);
-          setCard(null);
-          setFeedback(null);
+        onClose={backToPractice}
+        starting={starting}
+        error={error}
+        // A round shorter than asked for used every card there is.
+        nextRoundLabel={session.totalItems < roundSize ? "Play again" : "Play next round"}
+        onNextRound={
+          lastRound && ended !== "left"
+            ? () => {
+                void startSession(lastRound);
+              }
+            : null
+        }
+      />
+
+      <LearnerConfirmDialog
+        open={leaveOpen}
+        title={session.engine === "test" ? "Leave this test?" : "Leave this session?"}
+        description={
+          session.engine === "test"
+            ? "A test is only scored when every question is answered. If you leave now, you'll need to start a new one to get a score."
+            : `${session.answeredCount === 1 ? "Your answer is" : `Your ${String(session.answeredCount)} answers are`} saved. You'll see how you did, then go back to Practice.`
+        }
+        confirmLabel={session.engine === "test" ? "Leave test" : "Leave session"}
+        cancelLabel="Keep practising"
+        icon={LogOut}
+        onConfirm={() => {
+          endWithoutFinishing("left");
+        }}
+        onCancel={() => {
+          setLeaveOpen(false);
         }}
       />
     </section>

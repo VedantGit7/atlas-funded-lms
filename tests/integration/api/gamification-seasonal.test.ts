@@ -135,7 +135,7 @@ describeWithDb("gamification seasonal events", () => {
     );
     expect(multiplier.xpMultiplier).toBe(2);
 
-    // Practice event: 8 XP base → 16 XP boosted; replay adds nothing.
+    // Practice event: 1 XP base → 2 XP boosted; replay adds nothing.
     const event = {
       id: randomUUID(),
       eventType: "practice.session_completed",
@@ -157,7 +157,7 @@ describeWithDb("gamification seasonal events", () => {
       authoringTenantTx(fixture, fixture.learnerMembershipId),
       async (tx) => gamificationRepository.findProfileByMembership(tx, fixture.learnerMembershipId),
     );
-    expect(boosted?.xp_total).toBe(16);
+    expect(boosted?.xp_total).toBe(2);
 
     // Learner banner data while active.
     const active = await withTenantTx(
@@ -202,6 +202,6 @@ describeWithDb("gamification seasonal events", () => {
       authoringTenantTx(fixture, fixture.learnerMembershipId),
       async (tx) => gamificationRepository.findProfileByMembership(tx, fixture.learnerMembershipId),
     );
-    expect(reverted?.xp_total).toBe(16 + 8);
+    expect(reverted?.xp_total).toBe(2 + 1);
   });
 });
