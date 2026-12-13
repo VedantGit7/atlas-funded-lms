@@ -72,6 +72,11 @@ export type AttemptMetadata = {
     /** True when finalization happened after `dueAt` (inside or beyond the grace window). */
     afterDeadline: boolean;
   };
+  /**
+   * Automatic marks from a regrade, by assessment item id. Submitted answers
+   * can't be changed, so these replace the marks stored with them.
+   */
+  regradedMarks?: Record<string, { isCorrect: boolean | null; pointsAwarded: number }>;
 };
 
 export function parseAttemptMetadata(metadataJson: unknown): AttemptMetadata {

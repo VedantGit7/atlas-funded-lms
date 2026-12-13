@@ -38,11 +38,36 @@ export type GradingResultJson = {
   idempotencyKey?: string;
   rubricJson?: Record<string, unknown>;
   graderNotesJson?: Record<string, unknown>;
-  itemScores?: Array<{
-    assessmentItemId: string;
-    pointsAwarded: number;
-  }>;
+  itemScores?: GradedItemScore[];
+  /** Whether this marking ever passed the attempt, so a changed mark announces a pass once. */
+  everPassed?: boolean;
 };
+
+/** One question's mark. `feedback` is for this question; the result's is for the whole attempt. */
+export type GradedItemScore = {
+  assessmentItemId: string;
+  pointsAwarded: number;
+  feedback?: string;
+};
+
+/** The marks given so far, also on a task whose marking isn't finished. */
+export function parseItemScores(resultJson: unknown): GradedItemScore[] {
+  if (!resultJson || typeof resultJson !== "object" || Array.isArray(resultJson)) return [];
+  const scores = (resultJson as Record<string, unknown>)["itemScores"];
+  if (!Array.isArray(scores)) return [];
+  return scores.flatMap((entry: unknown) => {
+    if (typeof entry !== "object" || entry == null) return [];
+    const { assessmentItemId, pointsAwarded, feedback } = entry as Record<string, unknown>;
+    if (typeof assessmentItemId !== "string" || typeof pointsAwarded !== "number") return [];
+    return [
+      {
+        assessmentItemId,
+        pointsAwarded,
+        ...(typeof feedback === "string" && feedback ? { feedback } : {}),
+      },
+    ];
+  });
+}
 
 export function mapDbStatusToApi(
   status: string,
@@ -106,17 +131,8 @@ export function parseGradingResult(resultJson: unknown): GradingResultJson | nul
     !Array.isArray(value["graderNotesJson"])
       ? { graderNotesJson: value["graderNotesJson"] as Record<string, unknown> }
       : {}),
-    ...(Array.isArray(value["itemScores"])
-      ? {
-          itemScores: value["itemScores"].filter(
-            (entry): entry is { assessmentItemId: string; pointsAwarded: number } =>
-              typeof entry === "object" &&
-              entry != null &&
-              typeof (entry as { assessmentItemId?: unknown }).assessmentItemId === "string" &&
-              typeof (entry as { pointsAwarded?: unknown }).pointsAwarded === "number",
-          ),
-        }
-      : {}),
+    ...(Array.isArray(value["itemScores"]) ? { itemScores: parseItemScores(value) } : {}),
+    ...(typeof value["everPassed"] === "boolean" ? { everPassed: value["everPassed"] } : {}),
   };
 }
 
@@ -179,6 +195,29 @@ export const gradingRepository = {
         updated_at
       from grading_tasks
       where id = ${taskId}::uuid
+      limit 1
+    `;
+
+    return rows[0] ?? null;
+  },
+
+  /** The attempt's grading task, marked or not. */
+  async findCurrentForAttempt(tx: TenantTx, attemptId: string): Promise<GradingTaskRow | null> {
+    const rows = await tx.$queryRaw<GradingTaskRow[]>`
+      select
+        id::text,
+        tenant_id::text,
+        attempt_id::text,
+        assigned_to_membership_id::text,
+        status,
+        rubric_json,
+        result_json,
+        created_at,
+        updated_at
+      from grading_tasks
+      where attempt_id = ${attemptId}::uuid
+        and status <> 'cancelled'
+      order by created_at desc
       limit 1
     `;
 
@@ -294,6 +333,31 @@ export const gradingRepository = {
     `;
   },
 
+  /** Keeps the marks given so far; the task still waits for the rest. */
+  async updateTaskInProgress(
+    tx: TenantTx,
+    args: { taskId: string; resultJson: GradingResultJson },
+  ): Promise<void> {
+    await tx.$executeRaw`
+      update grading_tasks
+      set
+        status = 'in_progress',
+        result_json = ${JSON.stringify(args.resultJson)}::jsonb,
+        updated_at = now()
+      where id = ${args.taskId}::uuid
+    `;
+  },
+
+  /** For an attempt that no longer has anything to mark by hand. */
+  async cancelPendingTasksForAttempt(tx: TenantTx, attemptId: string): Promise<void> {
+    await tx.$executeRaw`
+      update grading_tasks
+      set status = 'cancelled', updated_at = now()
+      where attempt_id = ${attemptId}::uuid
+        and status in ('open', 'in_progress')
+    `;
+  },
+
   async updateAttemptAfterGrading(
     tx: TenantTx,
     args: {
@@ -382,11 +446,16 @@ export const gradingRepository = {
     }));
   },
 
+  /** Automatic marks. A regrade's marks, kept on the attempt, replace the submitted ones. */
   async sumObjectivePointsAwarded(tx: TenantTx, attemptId: string): Promise<number> {
     const manualTypes = [...MANUAL_ITEM_TYPE_KEYS];
     const rows = await tx.$queryRaw<Array<{ total: unknown }>>`
-      select coalesce(sum(aa.points_awarded), 0) as total
+      select coalesce(sum(coalesce(
+        (at.metadata_json->'regradedMarks'->(aa.assessment_item_id::text)->>'pointsAwarded')::numeric,
+        aa.points_awarded
+      )), 0) as total
       from attempt_answers aa
+      inner join attempts at on at.id = aa.attempt_id and at.tenant_id = aa.tenant_id
       inner join assessment_items ai on ai.id = aa.assessment_item_id and ai.tenant_id = aa.tenant_id
       inner join items on items.id = ai.item_id and items.tenant_id = aa.tenant_id
       where aa.attempt_id = ${attemptId}::uuid

@@ -90,7 +90,10 @@ export const progressScoreQuizDetailRepository = {
         ai.position,
         i.stem_json,
         i.item_type_key,
-        count(aa.id) filter (where aa.is_correct = true)::int as correct_count,
+        count(aa.id) filter (where coalesce(
+          (at.metadata_json->'regradedMarks'->(ai.id::text)->>'isCorrect')::boolean,
+          aa.is_correct
+        ) = true)::int as correct_count,
         count(aa.id)::int as answer_count,
         avg(
           case
@@ -109,7 +112,10 @@ export const progressScoreQuizDetailRepository = {
       group by ai.id, ai.item_id, ai.position, i.stem_json, i.item_type_key
       order by
         case when count(aa.id) = 0 then 1 else 0 end,
-        (count(aa.id) filter (where aa.is_correct = true)::float / nullif(count(aa.id), 0)) asc nulls last,
+        (count(aa.id) filter (where coalesce(
+          (at.metadata_json->'regradedMarks'->(ai.id::text)->>'isCorrect')::boolean,
+          aa.is_correct
+        ) = true)::float / nullif(count(aa.id), 0)) asc nulls last,
         ai.position asc
     `;
 

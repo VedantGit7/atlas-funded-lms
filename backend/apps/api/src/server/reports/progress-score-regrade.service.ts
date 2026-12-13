@@ -1,14 +1,22 @@
 import type { TenantTx } from "@atlas/db";
+import { auditWriter } from "@atlas/audit";
 import type { ServiceCtx } from "@atlas/domain/shared/domain.types";
 import {
   regradeScoreAttemptsResponseSchema,
   type RegradeScoreAttemptsBody,
 } from "@atlas/domain/reports/progress-score-roster.dto";
 import { progressScoreAssessmentNotFound } from "@atlas/domain/reports/progress-score-roster.errors";
-import { extractAssessmentConfig } from "../assessments/assessments.repository";
+import {
+  extractAssessmentConfig,
+  readCreatedByMembershipId,
+} from "../assessments/assessments.repository";
 import { scoreAttempt, type ScoringItem } from "../assessments/scoring.service";
+import { attemptsRepository } from "../attempts/attempts.repository";
 import { itemsInAttempt, readPresentationOrder } from "../attempts/presentation-order";
+import { gradingRepository, parseGradingResult } from "../grading/grading.repository";
+import { computeScorePercent, isMarkingComplete, marksOnTask } from "../grading/grading.service";
 import { decodeExplanationJson } from "../item-registry/item-registry.repository";
+import { completeQuizLessonsForPass } from "../lessons/quiz-lesson-completion";
 import { sendScoreRosterMessage } from "./progress-score-roster-actions.service";
 
 async function loadScoringItems(tx: TenantTx, assessmentId: string): Promise<ScoringItem[]> {
@@ -75,6 +83,11 @@ async function loadScoringItems(tx: TenantTx, assessmentId: string): Promise<Sco
   });
 }
 
+/**
+ * Marks attempts again against the current answer keys. The new automatic
+ * marks are kept on the attempt, because submitted answers can't be changed;
+ * marks given by hand stay as they are.
+ */
 export async function regradeScoreAttempts(
   tx: TenantTx,
   ctx: ServiceCtx,
@@ -103,6 +116,7 @@ export async function regradeScoreAttempts(
         ? config["version"]
         : "current";
 
+  const { negativeMarkPercent, passMarkPercent } = extractAssessmentConfig(meta[0].config_json);
   const scoringItems = await loadScoringItems(tx, assessmentId);
 
   let attemptIds = input.attemptIds ?? [];
@@ -134,18 +148,26 @@ export async function regradeScoreAttempts(
 
   for (const attemptId of attemptIds) {
     const attemptRows = await tx.$queryRaw<
-      Array<{ id: string; membership_id: string; status: string; metadata_json: unknown }>
+      Array<{
+        id: string;
+        membership_id: string;
+        status: string;
+        score_pct: number | null;
+        metadata_json: unknown;
+      }>
     >`
       select
         id::text as id,
         membership_id::text as membership_id,
         status::text as status,
+        score_pct::float as score_pct,
         metadata_json
       from attempts
       where id = ${attemptId}::uuid
         and assessment_id = ${assessmentId}::uuid
         and tenant_id = current_setting('app.tenant_id', true)::uuid
       limit 1
+      for update
     `;
     const attempt = attemptRows[0];
     if (!attempt || attempt.status === "VOIDED" || attempt.status === "STARTED") {
@@ -186,38 +208,108 @@ export async function regradeScoreAttempts(
     const scored = scoreAttempt({
       items: asked,
       answers: answerMap,
-      negativeMarkPercent: extractAssessmentConfig(meta[0].config_json).negativeMarkPercent,
+      negativeMarkPercent,
     });
-    for (const itemResult of scored.itemResults) {
-      await tx.$executeRaw`
-        update attempt_answers
-        set
-          is_correct = ${itemResult.isCorrect},
-          points_awarded = ${itemResult.pointsAwarded}
-        where attempt_id = ${attemptId}::uuid
-          and assessment_item_id = ${itemResult.assessmentItemId}::uuid
-          and tenant_id = current_setting('app.tenant_id', true)::uuid
-      `;
+
+    const manualIds = new Set(
+      scored.itemResults.flatMap((item) =>
+        item.requiresManualGrading ? [item.assessmentItemId] : [],
+      ),
+    );
+    const regradedMarks: Record<string, { isCorrect: boolean | null; pointsAwarded: number }> = {};
+    let objectiveEarned = 0;
+    for (const item of scored.itemResults) {
+      if (item.requiresManualGrading) continue;
+      objectiveEarned += item.pointsAwarded;
+      regradedMarks[item.assessmentItemId] = {
+        isCorrect: item.isCorrect,
+        pointsAwarded: item.pointsAwarded,
+      };
     }
 
-    const nextStatus = scored.requiresManualGrading ? "SUBMITTED" : "GRADED";
+    let manualEarned = 0;
+    let marked = true;
+    if (manualIds.size === 0) {
+      await gradingRepository.cancelPendingTasksForAttempt(tx, attemptId);
+    } else {
+      const manualItems = asked
+        .filter((item) => manualIds.has(item.assessmentItemId))
+        .map((item) => ({
+          assessmentItemId: item.assessmentItemId,
+          points: item.points,
+          answerJson: answerMap.has(item.assessmentItemId) ? {} : null,
+        }));
+      const task = await gradingRepository.findCurrentForAttempt(tx, attemptId);
+      const marks = marksOnTask(task, manualItems);
+      marked = task?.status === "graded" && isMarkingComplete(manualItems, marks);
+      manualEarned = marks.reduce((sum, mark) => sum + mark.pointsAwarded, 0);
+      if (!task) {
+        await attemptsRepository.insertGradingTask(tx, {
+          tenantId: ctx.tenantId,
+          attemptId,
+          assignedToMembershipId: readCreatedByMembershipId(meta[0].config_json),
+        });
+      } else if (!marked && task.status === "graded") {
+        // The new answer key leaves a question to mark by hand, so the task opens again.
+        const result = parseGradingResult(task.result_json);
+        if (result) {
+          await gradingRepository.updateTaskInProgress(tx, {
+            taskId: task.id,
+            resultJson: { ...result, itemScores: marks },
+          });
+        }
+      }
+    }
+
+    // Negative marks can take the total down to zero, not below.
+    const scorePercent = marked
+      ? (computeScorePercent(
+          Math.max(0, objectiveEarned + manualEarned),
+          asked.reduce((sum, item) => sum + item.points, 0),
+        ) ?? 0)
+      : null;
+    const nextStatus = marked ? "GRADED" : "SUBMITTED";
+    const regradeJson = JSON.stringify({
+      regradedMarks,
+      answerKeyVersion,
+      ...(manualIds.size === 0 ? { gradedManually: false } : {}),
+    });
     await tx.$executeRaw`
       update attempts
       set
-        score_pct = ${scored.scorePercent},
+        score_pct = ${scorePercent},
         status = ${nextStatus}::"AttemptStatus",
-        graded_at = case
-          when ${scored.requiresManualGrading} then graded_at
-          else now()
-        end,
-        metadata_json = coalesce(metadata_json, '{}'::jsonb) || jsonb_build_object(
-          'gradedManually', false,
-          'regradedAt', to_jsonb(now()),
-          'answerKeyVersion', to_jsonb(${answerKeyVersion}::text)
-        )
+        graded_at = case when ${marked} then now() else graded_at end,
+        metadata_json = coalesce(metadata_json, '{}'::jsonb)
+          || ${regradeJson}::jsonb
+          || jsonb_build_object('regradedAt', to_jsonb(now()))
       where id = ${attemptId}::uuid
         and tenant_id = current_setting('app.tenant_id', true)::uuid
     `;
+    await auditWriter.write(
+      tx,
+      {
+        tenantId: ctx.tenantId,
+        actorMembershipId: ctx.actorMembershipId,
+        platformPrincipalId: null,
+        requestId: ctx.requestId,
+      },
+      {
+        action: "assessment.grade_changed",
+        target: { type: "attempt", id: attemptId },
+        before: { status: attempt.status, scorePercent: attempt.score_pct },
+        after: { status: nextStatus, scorePercent },
+        reason: null,
+        metadata: { assessmentId, learnerMembershipId: attempt.membership_id, regrade: true },
+      },
+    );
+    // A pass completes the quiz's lessons, as any other grade does.
+    if (scorePercent != null && scorePercent >= passMarkPercent) {
+      await completeQuizLessonsForPass(tx, ctx, {
+        assessmentId,
+        membershipId: attempt.membership_id,
+      });
+    }
     membershipIds.add(attempt.membership_id);
     regradedCount += 1;
   }
@@ -229,7 +321,7 @@ export async function regradeScoreAttempts(
         assessmentId,
         membershipIds: [...membershipIds],
         subject: `Your ${meta[0].title} score was updated`,
-        message: `Your attempt for "${meta[0].title}" was regraded against answer key ${answerKeyVersion}. Please review your updated result.`,
+        message: `Your attempt for "${meta[0].title}" was regraded against the corrected answers. Please review your updated result.`,
       });
       notifiedCount = result.data.deliveredCount;
     } catch {

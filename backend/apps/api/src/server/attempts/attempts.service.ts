@@ -60,6 +60,7 @@ import {
 } from "./attempt-choices";
 import { reviewItem } from "./attempt-review";
 import { completeQuizLessonsForPass } from "../lessons/quiz-lesson-completion";
+import { describeGradeFeedback } from "../grading/grade-feedback";
 import { gradingRepository } from "../grading/grading.repository";
 import { findQuizLessonsForMember } from "../lessons/quiz-lessons";
 
@@ -273,10 +274,13 @@ async function buildRunnerItems(
     let review = null;
     if (mode === "review") {
       const answerRow = graded.get(row.id);
+      const regraded = metadata.regradedMarks?.[row.id];
       const manual = isManualScoringItem(item.item_type_key, answerKey);
       review = {
-        isCorrect: manual ? null : (answerRow?.is_correct ?? false),
-        pointsAwarded: manual ? null : Number(answerRow?.points_awarded ?? 0),
+        isCorrect: manual ? null : (regraded?.isCorrect ?? answerRow?.is_correct ?? false),
+        pointsAwarded: manual
+          ? null
+          : (regraded?.pointsAwarded ?? Number(answerRow?.points_awarded ?? 0)),
         points,
         markedByInstructor: manual,
         ...reviewItem({
@@ -469,13 +473,30 @@ export async function startAttempt(
  * assignment's whole point, and a quiz's written answers. Learners used to get
  * only a percentage; the feedback stayed in the grading queue.
  */
-async function loadMarking(tx: TenantTx, attemptId: string) {
-  const result = await gradingRepository.findGradedResultForAttempt(tx, attemptId);
+async function loadMarking(
+  tx: TenantTx,
+  attempt: Pick<AttemptRow, "id" | "assessment_id">,
+  metadata: AttemptMetadata,
+  config: ReturnType<typeof extractAssessmentConfig>,
+) {
+  const result = await gradingRepository.findGradedResultForAttempt(tx, attempt.id);
   if (!result) return null;
+  // Feedback names questions by the numbers this learner saw.
+  const questions = orderItems(
+    await assessmentsRepository.listAssessmentItems(tx, attempt.assessment_id),
+    {
+      order: readPresentationOrder(metadata.presentation),
+      attemptId: attempt.id,
+      shuffleItems: config.shuffleItems,
+    },
+  );
   return {
     score: result.score,
     possiblePoints: result.possiblePoints,
-    feedback: result.feedback,
+    feedback: describeGradeFeedback(
+      result,
+      questions.map((question) => question.id),
+    ),
     gradedAt: result.gradedAt,
   };
 }
@@ -554,7 +575,8 @@ export async function getAttempt(tx: TenantTx, ctx: ServiceCtx, attemptId: strin
       scorePercent,
       passed,
       requiresManualGrading,
-      marking: attempt.status === "GRADED" ? await loadMarking(tx, attempt.id) : null,
+      marking:
+        attempt.status === "GRADED" ? await loadMarking(tx, attempt, metadata, config) : null,
     },
   };
 }

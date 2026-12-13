@@ -176,7 +176,6 @@ export function AdminScoreQuizLearnersPage(props: {
         open={regradeOpen}
         assessmentTitle={title}
         selectedCount={selectedAttemptIds.length || selectedMembershipIds.length}
-        answerKeyVersion="current"
         busy={busy}
         onClose={() => {
           setRegradeOpen(false);

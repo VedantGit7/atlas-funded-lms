@@ -33,3 +33,12 @@ export function gradingAssignedToAllDenied(): AtlasHttpError {
     message: "You do not have permission to view all grading tasks.",
   });
 }
+
+export function questionNotMarkedByHand(): AtlasHttpError {
+  return new AtlasHttpError({
+    code: "VALIDATION_ERROR",
+    status: 400,
+    message:
+      "This question is marked automatically. To change its mark, correct the question's answer and regrade the quiz.",
+  });
+}
