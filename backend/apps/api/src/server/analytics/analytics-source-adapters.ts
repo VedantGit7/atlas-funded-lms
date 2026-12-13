@@ -15,7 +15,10 @@ import { communityPostCreatedPayloadSchema } from "../community/community.events
 import { certificateIssuedOutboxPayloadSchema } from "../certificates/certificate.dto";
 import { moderationReportedPayloadSchema } from "../moderation/moderation.events";
 import { attemptsRepository } from "../attempts/attempts.repository";
-import { assessmentsRepository } from "../assessments/assessments.repository";
+import {
+  assessmentsRepository,
+  extractAssessmentConfig,
+} from "../assessments/assessments.repository";
 import {
   ASSESSMENT_MARKS_CHANGED_EVENT,
   assessmentMarksChangedPayloadSchema,
@@ -48,6 +51,7 @@ function rollupMutation(args: {
   rollupKey: string;
   subject: { subjectType: "tenant" | "course"; subjectId: string };
   bucket: ReturnType<typeof dayBucket>;
+  count?: number;
 }): AnalyticsProjectionMutation {
   return {
     kind: "rollup",
@@ -55,20 +59,21 @@ function rollupMutation(args: {
     subject: args.subject,
     periodStart: args.bucket.periodStart,
     periodEnd: args.bucket.periodEnd,
-    metricDelta: { count: 1 },
+    metricDelta: { count: args.count ?? 1 },
   };
 }
 
 function funnelMutation(
   stageKey: string,
   bucket: ReturnType<typeof dayBucket>,
+  count = 1,
 ): AnalyticsProjectionMutation {
   return {
     kind: "funnel",
     funnelKey: "learning.engagement",
     stageKey,
     day: bucket.day,
-    countDelta: 1,
+    countDelta: count,
   };
 }
 
@@ -177,84 +182,84 @@ registerAnalyticsSourceAdapter({
   },
 });
 
+/** The day, course and pass mark an attempt is counted under. */
+async function loadAttemptScope(
+  tx: TenantTx,
+  args: { attemptId: string; assessmentId: string },
+): Promise<{
+  bucket: ReturnType<typeof dayBucket>;
+  courseId: string | null;
+  passMarkPercent: number;
+}> {
+  const attempt = await attemptsRepository.findById(tx, args.attemptId);
+  const assessment = await assessmentsRepository.findById(tx, args.assessmentId);
+  const config = assessment?.config_json;
+  const courseId =
+    config && typeof config === "object" && "courseId" in config ? config.courseId : null;
+
+  return {
+    // The day it was submitted, also when the event is delivered or replayed later.
+    bucket: dayBucket(attempt?.submitted_at ?? new Date()),
+    courseId: typeof courseId === "string" ? courseId : null,
+    passMarkPercent: extractAssessmentConfig(config).passMarkPercent,
+  };
+}
+
+/** Counts an attempt for the tenant, its course and the funnel. */
+function attemptMutations(
+  tenantId: string,
+  scope: { bucket: ReturnType<typeof dayBucket>; courseId: string | null },
+  args: { rollupKey: string; stageKey: string; count: number },
+): AnalyticsProjectionMutation[] {
+  const { rollupKey, stageKey, count } = args;
+  const { bucket, courseId } = scope;
+  return [
+    rollupMutation({ rollupKey, subject: tenantSubject(tenantId), bucket, count }),
+    ...(courseId
+      ? [rollupMutation({ rollupKey, subject: courseSubject(courseId), bucket, count })]
+      : []),
+    funnelMutation(stageKey, bucket, count),
+  ];
+}
+
+const SUBMITTED_COUNT = { rollupKey: "assessments_submitted", stageKey: "assessment_submitted" };
+const PASSED_COUNT = { rollupKey: "assessments_passed", stageKey: "assessment_passed" };
+
 registerAnalyticsSourceAdapter({
   sourceContext: "assessment",
   supportedEvents: ["assessment.submitted"],
   async buildMutations(tx, ctx, event) {
     const payload = gamificationAssessmentSubmittedPayloadSchema.parse(event.payload);
-    // The day it was submitted, also when the event is delivered or replayed later.
-    const attempt = await attemptsRepository.findById(tx, payload.attemptId);
-    const bucket = dayBucket(attempt?.submitted_at ?? new Date());
-    const mutations: AnalyticsProjectionMutation[] = [
-      rollupMutation({
-        rollupKey: "assessments_submitted",
-        subject: tenantSubject(ctx.tenantId),
-        bucket,
-      }),
-      funnelMutation("assessment_submitted", bucket),
+    const scope = await loadAttemptScope(tx, payload);
+    // As submitted; a pass given or lost by later marking arrives as a change.
+    const passed = payload.scorePercent != null && payload.scorePercent >= scope.passMarkPercent;
+
+    return [
+      ...attemptMutations(ctx.tenantId, scope, { ...SUBMITTED_COUNT, count: 1 }),
+      ...(passed ? attemptMutations(ctx.tenantId, scope, { ...PASSED_COUNT, count: 1 }) : []),
+      ...(await buildAssessmentItemMutations(tx, payload.attemptId)),
     ];
-
-    const assessment = await assessmentsRepository.findById(tx, payload.assessmentId);
-    const courseId =
-      assessment?.config_json &&
-      typeof assessment.config_json === "object" &&
-      "courseId" in assessment.config_json &&
-      typeof (assessment.config_json as { courseId?: unknown }).courseId === "string"
-        ? (assessment.config_json as { courseId: string }).courseId
-        : null;
-
-    if (courseId) {
-      mutations.push(
-        rollupMutation({
-          rollupKey: "assessments_submitted",
-          subject: courseSubject(courseId),
-          bucket,
-        }),
-      );
-    }
-
-    if (
-      payload.status === "GRADED" ||
-      (payload.scorePercent != null && payload.scorePercent >= 70)
-    ) {
-      mutations.push(
-        rollupMutation({
-          rollupKey: "assessments_passed",
-          subject: tenantSubject(ctx.tenantId),
-          bucket,
-        }),
-      );
-      if (courseId) {
-        mutations.push(
-          rollupMutation({
-            rollupKey: "assessments_passed",
-            subject: courseSubject(courseId),
-            bucket,
-          }),
-        );
-      }
-      mutations.push(funnelMutation("assessment_passed", bucket));
-    }
-
-    mutations.push(...(await buildAssessmentItemMutations(tx, payload.attemptId)));
-    return mutations;
   },
 });
 
 registerAnalyticsSourceAdapter({
   sourceContext: "assessment",
   supportedEvents: [ASSESSMENT_MARKS_CHANGED_EVENT],
-  buildMutations(_tx, _ctx, event) {
+  async buildMutations(tx, ctx, event) {
     const payload = assessmentMarksChangedPayloadSchema.parse(event.payload);
+    const corrections = payload.items.map((item) => ({
+      kind: "item_correction" as const,
+      itemId: item.itemId,
+      windowKey: "all_time",
+      correctDelta: item.correctDelta,
+    }));
+    if (payload.passedDelta === 0) return corrections;
 
-    return Promise.resolve(
-      payload.items.map((item) => ({
-        kind: "item_correction" as const,
-        itemId: item.itemId,
-        windowKey: "all_time",
-        correctDelta: item.correctDelta,
-      })),
-    );
+    const scope = await loadAttemptScope(tx, payload);
+    return [
+      ...attemptMutations(ctx.tenantId, scope, { ...PASSED_COUNT, count: payload.passedDelta }),
+      ...corrections,
+    ];
   },
 });
 

@@ -15,7 +15,8 @@ function normalizeItemScore(args: {
   maxPoints: number;
 }): number | null {
   if (args.pointsAwarded != null && args.maxPoints > 0) {
-    return Number(((args.pointsAwarded / args.maxPoints) * 100).toFixed(4));
+    // Negative marking takes marks off the quiz, not below 0 for the skill.
+    return Number((Math.max(0, args.pointsAwarded / args.maxPoints) * 100).toFixed(4));
   }
 
   if (args.isCorrect === true) return 100;

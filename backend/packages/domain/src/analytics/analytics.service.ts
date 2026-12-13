@@ -97,7 +97,8 @@ export async function queryAnalyticsDashboard(
     rollupKey: row.rollup_key,
     periodStart: row.period_start.toISOString(),
     periodEnd: row.period_end.toISOString(),
-    count: Number(row.metrics_json["count"] ?? 0),
+    // Below zero only until the submission a lost pass belongs to is counted.
+    count: Math.max(0, Number(row.metrics_json["count"] ?? 0)),
   }));
 
   const totalEvents = metrics.reduce((sum, metric) => sum + metric.count, 0);

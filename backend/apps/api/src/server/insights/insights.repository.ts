@@ -849,7 +849,7 @@ export async function loadLearningRollupBundle(
     tx.$queryRaw<Array<{ rollup_key: string; total: bigint }>>`
       select
         ar.rollup_key,
-        coalesce(sum(coalesce((ar.metrics_json->>'count')::int, 0)), 0)::bigint as total
+        coalesce(sum(greatest((ar.metrics_json->>'count')::int, 0)), 0)::bigint as total
       from analytics_rollups ar
       where ar.tenant_id = current_setting('app.tenant_id')::uuid
         and ar.subject_type = 'tenant'
@@ -863,7 +863,7 @@ export async function loadLearningRollupBundle(
       select
         to_char(ar.period_start::date, 'YYYY-MM-DD') as period,
         ar.rollup_key,
-        coalesce(sum(coalesce((ar.metrics_json->>'count')::int, 0)), 0)::bigint as value
+        coalesce(sum(greatest((ar.metrics_json->>'count')::int, 0)), 0)::bigint as value
       from analytics_rollups ar
       where ar.tenant_id = current_setting('app.tenant_id')::uuid
         and ar.subject_type = 'tenant'

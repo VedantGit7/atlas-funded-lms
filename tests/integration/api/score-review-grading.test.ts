@@ -475,6 +475,117 @@ describeWithDb("marks in skill scores and question statistics", () => {
       };
     });
 
+  /** Passed out of submitted: the dashboard total, the funnel, and the members listed. */
+  const passes = ({ fixture }: Submitted) =>
+    withTenantTx(authoringTenantTx(fixture), async (tx) => {
+      const today = new Date().toISOString().slice(0, 10);
+      const from = new Date(`${today}T00:00:00.000Z`);
+      const totals = await analyticsRepository.listRollups(tx, {
+        rollupKeys: ["assessments_submitted", "assessments_passed"],
+        subject: { subjectType: "tenant", subjectId: fixture.tenantId },
+        from,
+        to: from,
+        cursor: null,
+        limit: 10,
+      });
+      const total = (key: string) =>
+        Number(totals.find((row) => row.rollup_key === key)?.metrics_json["count"] ?? 0);
+      const funnel = await analyticsRepository.listFunnelRollups(tx, {
+        funnelKey: "learning.engagement",
+        stageKeys: ["assessment_passed"],
+        from,
+        to: from,
+      });
+      const { members } = await analyticsRepository.listDrillDownMembers(tx, {
+        rollupKey: "assessments_passed",
+        day: today,
+        courseId: null,
+        limit: 10,
+      });
+      return {
+        total: `${total("assessments_passed")}/${total("assessments_submitted")}`,
+        funnel: funnel[0]?.count ?? 0,
+        members: members.length,
+      };
+    });
+
+  it("counts a quiz as passed only when it reaches the quiz's own pass mark", async () => {
+    const submitted = await submittedAttempt();
+    const { fixture, attemptId } = submitted;
+    const submission = async (scorePercent: number) => {
+      await withTenantTx(
+        authoringTenantTx(fixture),
+        (tx) => tx.$executeRaw`
+          update attempts set status = 'GRADED', score_pct = ${scorePercent}
+          where id = ${attemptId}::uuid
+        `,
+      );
+      for (const handler of createAnalyticsOutboxConsumers()["assessment.submitted"] ?? []) {
+        await handler.handle({
+          id: randomUUID(),
+          eventType: "assessment.submitted",
+          tenantId: fixture.tenantId,
+          payload: {
+            attemptId,
+            assessmentId: fixture.assessmentId,
+            membershipId: fixture.learnerMembershipId,
+            status: "GRADED",
+            scorePercent,
+            requiresManualGrading: false,
+          },
+          requestId: "req_pass_mark",
+          idempotencyKey: randomUUID(),
+          attempt: 1,
+        });
+      }
+    };
+
+    // The pass mark is 70.
+    await submission(65);
+    expect(await passes(submitted)).toEqual({ total: "0/1", funnel: 0, members: 0 });
+    await submission(70);
+    expect(await passes(submitted)).toEqual({ total: "1/2", funnel: 1, members: 1 });
+
+    await withTenantTx(
+      authoringTenantTx(fixture),
+      (tx) => tx.$executeRaw`
+        update assessments set config_json = config_json || '{"passMarkPercent": 60}'::jsonb
+        where id = ${fixture.assessmentId}::uuid
+      `,
+    );
+    await submission(65);
+    expect(await passes(submitted)).toEqual({ total: "2/3", funnel: 2, members: 1 });
+  });
+
+  it("counts a pass given by hand, and takes it back when the marks change", async () => {
+    const submitted = await submittedAttempt();
+    const { fixture, attemptId, short, long } = submitted;
+    const deliver = worker(submitted);
+    await deliver();
+    expect(await passes(submitted)).toEqual({ total: "0/1", funnel: 0, members: 0 });
+
+    const full = [
+      { assessmentItemId: short.id, pointsAwarded: short.points },
+      { assessmentItemId: long.id, pointsAwarded: long.points },
+    ];
+    const zero = full.map((item) => ({ ...item, pointsAwarded: 0 }));
+    for (let round = 0; round < 2; round += 1) {
+      await mark(fixture, attemptId, full);
+      await deliver();
+      expect(await passes(submitted)).toEqual({ total: "1/1", funnel: 1, members: 1 });
+      await mark(fixture, attemptId, zero);
+      await deliver();
+      expect(await passes(submitted)).toEqual({ total: "0/1", funnel: 0, members: 0 });
+    }
+
+    // Delivered in the wrong order it still adds up.
+    await mark(fixture, attemptId, full);
+    await mark(fixture, attemptId, zero);
+    await mark(fixture, attemptId, full);
+    await deliver("newest");
+    expect(await passes(submitted)).toEqual({ total: "1/1", funnel: 1, members: 1 });
+  });
+
   it("leaves written answers out until they are marked, then counts their marks", async () => {
     const submitted = await withSkill(await submittedAttempt());
     const { fixture, attemptId, short, long } = submitted;

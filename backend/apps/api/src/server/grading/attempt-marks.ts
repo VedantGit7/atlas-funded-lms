@@ -17,6 +17,8 @@ export const assessmentMarksChangedPayloadSchema = z
      * same whether it is counted before or after the submission itself.
      */
     items: z.array(z.object({ itemId: z.uuid(), correctDelta: z.number().int() }).strict()),
+    /** 1 when the attempt now passes, -1 when it no longer does. */
+    passedDelta: z.number().int().min(-1).max(1),
     tenant_id: z.never().optional(),
   })
   .strict();
@@ -120,7 +122,7 @@ export async function loadAnswerMarks(tx: TenantTx, attemptId: string): Promise<
   });
 }
 
-/** Tells skill scores and question statistics about marks that changed. Silent when none did. */
+/** Tells skill scores and Analytics about marks that changed. Silent when nothing did. */
 export async function publishMarksChanged(
   tx: TenantTx,
   ctx: { tenantId: string; actorMembershipId: string; requestId: string },
@@ -130,6 +132,8 @@ export async function publishMarksChanged(
     membershipId: string;
     before: readonly AnswerMark[];
     after: readonly AnswerMark[];
+    passedBefore: boolean;
+    passedAfter: boolean;
   },
 ): Promise<void> {
   const before = new Map(args.before.map((mark) => [mark.itemId, mark]));
@@ -141,7 +145,8 @@ export async function publishMarksChanged(
     const correctDelta = Number(mark.isCorrect === true) - Number(previous?.isCorrect === true);
     return [{ itemId: mark.itemId, correctDelta }];
   });
-  if (items.length === 0) return;
+  const passedDelta = Number(args.passedAfter) - Number(args.passedBefore);
+  if (items.length === 0 && passedDelta === 0) return;
 
   await outbox.publish(tx, {
     ctx,
@@ -153,6 +158,7 @@ export async function publishMarksChanged(
       assessmentId: args.assessmentId,
       membershipId: args.membershipId,
       items,
+      passedDelta,
     },
     // Every change counts, also two for one attempt in one request.
     idempotencyKey: `${ctx.requestId}:${ASSESSMENT_MARKS_CHANGED_EVENT}:${randomUUID()}`,

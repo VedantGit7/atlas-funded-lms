@@ -294,6 +294,8 @@ export async function regradeScoreAttempts(
       membershipId: attempt.membership_id,
       before: marksBefore,
       after: await loadAnswerMarks(tx, attemptId),
+      passedBefore: attempt.score_pct != null && attempt.score_pct >= passMarkPercent,
+      passedAfter: scorePercent != null && scorePercent >= passMarkPercent,
     });
     await auditWriter.write(
       tx,

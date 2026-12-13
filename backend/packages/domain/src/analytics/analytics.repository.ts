@@ -35,7 +35,8 @@ function mapFunnelRow(row: Record<string, unknown>): FunnelDailyRollupRow {
     funnel_key: String(row["funnel_key"]),
     stage_key: String(row["stage_key"]),
     day: row["day"] as Date,
-    count: Number(row["count"]),
+    // Below zero only until the submission a lost pass belongs to is counted.
+    count: Math.max(0, Number(row["count"])),
     calculated_at: row["calculated_at"] as Date,
   };
 }
@@ -131,7 +132,7 @@ export const analyticsRepository = {
       countDelta: number;
     },
   ): Promise<void> {
-    if (!Number.isFinite(args.countDelta) || args.countDelta < 0) {
+    if (!Number.isInteger(args.countDelta)) {
       throw new Error("Invalid rollup count delta.");
     }
 
@@ -182,7 +183,7 @@ export const analyticsRepository = {
       countDelta: number;
     },
   ): Promise<void> {
-    if (!Number.isFinite(args.countDelta) || args.countDelta < 0) {
+    if (!Number.isInteger(args.countDelta)) {
       throw new Error("Invalid funnel count delta.");
     }
 
@@ -643,6 +644,7 @@ export const analyticsRepository = {
           a.membership_id::text as membership_id,
           coalesce(mp.display_name, 'Member ' || left(a.membership_id::text, 8)) as display_name
         from attempts a
+        inner join assessments s on s.id = a.assessment_id and s.tenant_id = a.tenant_id
         left join member_profiles mp
           on mp.membership_id = a.membership_id
           and mp.tenant_id = a.tenant_id
@@ -651,7 +653,12 @@ export const analyticsRepository = {
           and a.submitted_at <= ${dayEnd}::timestamptz
           and (
             ${args.rollupKey} = 'assessments_submitted'
-            or (a.score_pct is not null and a.score_pct >= 70)
+            -- The quiz's own pass mark, 70 when it has none (extractAssessmentConfig).
+            or a.score_pct >= case
+              when jsonb_typeof(s.config_json->'passMarkPercent') = 'number'
+                then (s.config_json->>'passMarkPercent')::numeric
+              else 70
+            end
           )
         order by display_name asc
         limit ${fetchLimit}

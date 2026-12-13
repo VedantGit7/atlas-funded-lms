@@ -468,6 +468,8 @@ async function recordGrade(
     membershipId: attempt.membershipId,
     before: marksBefore,
     after: await loadAnswerMarks(tx, attempt.id),
+    passedBefore: isPass(attempt.scorePct),
+    passedAfter: passed,
   });
 
   const pendingTasks = await gradingRepository.countPendingTasksForAttempt(tx, attempt.id);

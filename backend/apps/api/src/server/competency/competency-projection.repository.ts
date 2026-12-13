@@ -113,6 +113,7 @@ export async function listLatestAttemptSignals(args: {
 /**
  * The results a skill score is built from. Signals are never changed, so a
  * question marked again has several for one attempt; only the newest counts.
+ * Older ones can be below 0, from negative marking; those count as 0.
  */
 export async function listSignalsForProjection(args: {
   tx: Tx;
@@ -120,7 +121,7 @@ export async function listSignalsForProjection(args: {
   dimensionId: string;
 }): Promise<Array<{ rawScore: number; weight: number }>> {
   const rows = await args.tx.$queryRaw<Array<{ raw_score: unknown; weight: unknown }>>`
-    select distinct on (result_key) raw_score, weight
+    select distinct on (result_key) greatest(raw_score, 0) as raw_score, weight
     from (
       select
         id,
