@@ -41,6 +41,7 @@ import {
   learningPathSlugConflict,
   learningPathWorkflowNotConfigured,
 } from "./learning-path.errors";
+import { canManageEveryPath, canManagePath } from "./learning-path-studio-access";
 import { buildPathProgress } from "./path-progress.service";
 import type { PathLifecycleStatus } from "./learning-path.types";
 
@@ -173,7 +174,7 @@ export async function listLearningPaths(
   if (query.view === "studio") {
     const result = await listStudioPathsPaginated({
       tx,
-      ownerMembershipId: ctx.actorMembershipId,
+      ownerMembershipId: (await canManageEveryPath(tx, ctx)) ? null : ctx.actorMembershipId,
       query,
     });
 
@@ -284,7 +285,7 @@ export async function updateLearningPath(
   input: UpdateLearningPathBody,
 ) {
   const path = await findPathAuthProjection({ tx, pathId });
-  if (!path || path.createdByMembershipId !== ctx.actorMembershipId) {
+  if (!path || !(await canManagePath(tx, ctx, "learning_path.update", path))) {
     throw learningPathNotFound();
   }
 
@@ -358,7 +359,7 @@ export async function updateLearningPath(
 
 export async function deleteLearningPath(tx: TenantTx, ctx: ServiceCtx, pathId: string) {
   const path = await findPathAuthProjection({ tx, pathId });
-  if (!path || path.createdByMembershipId !== ctx.actorMembershipId) {
+  if (!path || !(await canManagePath(tx, ctx, "learning_path.delete", path))) {
     throw learningPathNotFound();
   }
 
@@ -392,7 +393,7 @@ export async function submitLearningPathForReview(
   input: PublishLearningPathBody,
 ) {
   const path = await findPathAuthProjection({ tx, pathId });
-  if (!path || path.createdByMembershipId !== ctx.actorMembershipId) {
+  if (!path || !(await canManagePath(tx, ctx, "learning_path.publish", path))) {
     throw learningPathNotFound();
   }
 

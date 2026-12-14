@@ -198,8 +198,9 @@ export function AdminNotificationPopover() {
       ? `Notifications, ${badgeUnread > 99 ? "99+" : badgeUnread} unread`
       : "Notifications";
 
+  // Below sm the panel is placed against the shell header, as in LearnerNotificationPopover.
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="sm:relative" ref={rootRef}>
       <button
         ref={triggerRef}
         type="button"
@@ -231,7 +232,7 @@ export function AdminNotificationPopover() {
           aria-modal="false"
           className={cn(
             dropdownPanelEnterEndClassName,
-            "absolute right-0 top-[calc(100%+10px)] z-50 flex w-[min(100vw-2rem,22rem)] flex-col overflow-hidden rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-2xl",
+            "absolute inset-x-4 top-[calc(100%+0.5rem)] z-50 flex flex-col sm:left-auto sm:right-0 sm:top-[calc(100%+10px)] sm:w-[22rem] overflow-hidden rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-2xl",
           )}
         >
           <div className="flex items-center justify-between gap-2 border-b border-[var(--admin-border)] px-4 py-3">

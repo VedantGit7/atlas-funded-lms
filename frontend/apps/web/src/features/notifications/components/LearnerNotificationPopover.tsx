@@ -102,8 +102,10 @@ export function LearnerNotificationPopover({
       ? `Notifications, ${badgeUnread > 99 ? "99+" : String(badgeUnread)} unread`
       : "Notifications";
 
+  // Below sm the panel is placed against the shell header, not the bell: other
+  // controls sit to the bell's right, so a panel ending at the bell ran off the left edge.
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="sm:relative" ref={rootRef}>
       <button
         ref={triggerRef}
         type="button"

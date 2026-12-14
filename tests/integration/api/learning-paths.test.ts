@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withTenantTx } from "@atlas/db";
+import { withTenantTx, type TenantTx } from "@atlas/db";
 import { learningPathListQuerySchema } from "../../../backend/apps/api/src/server/learning-paths/learning-path.schemas";
 import {
   createLearningPathDraft,
@@ -19,10 +19,58 @@ import {
   learnerTenantTx,
 } from "../../fixtures/learning-path-fixture";
 
+type Ctx = Parameters<typeof listLearningPaths>[1];
+
 const describeWithDb =
   process.env["DATABASE_URL"] && process.env["PLATFORM_DATABASE_URL"] ? describe : describe.skip;
 
 describeWithDb("learning paths integration", () => {
+  it("lets an admin see and manage a path another member made, but not another instructor", async () => {
+    const fixture = await createLearningPathFixture();
+    const as = async <T>(membershipId: string, run: (tx: TenantTx, ctx: Ctx) => Promise<T>) => {
+      const ctx = {
+        tenantId: fixture.tenantId,
+        actorMembershipId: membershipId,
+        requestId: "req_path_access",
+      };
+      return withTenantTx(ctx, async (tx) => run(tx, ctx));
+    };
+    const studioIds = async (membershipId: string) => {
+      const list = await as(membershipId, (tx, ctx) =>
+        listLearningPaths(tx, ctx, learningPathListQuerySchema.parse({ view: "studio" })),
+      );
+      return list.data.items.map((item) => item.id);
+    };
+    const { adminMembershipId, otherInstructorMembershipId, draftPathId, publishedPathId } =
+      fixture;
+
+    expect(await studioIds(otherInstructorMembershipId)).toEqual([]);
+    for (const change of [
+      (tx: TenantTx, ctx: Ctx) => updateLearningPath(tx, ctx, draftPathId, { title: "Taken" }),
+      (tx: TenantTx, ctx: Ctx) => submitLearningPathForReview(tx, ctx, draftPathId, {}),
+      (tx: TenantTx, ctx: Ctx) => deleteLearningPath(tx, ctx, publishedPathId),
+    ]) {
+      await expect(as<unknown>(otherInstructorMembershipId, change)).rejects.toMatchObject({
+        status: 404,
+      });
+    }
+
+    expect(await studioIds(adminMembershipId)).toEqual(
+      expect.arrayContaining([draftPathId, publishedPathId]),
+    );
+    const updated = await as(adminMembershipId, (tx, ctx) =>
+      updateLearningPath(tx, ctx, draftPathId, { title: "Edited by admin" }),
+    );
+    expect(updated.data.title).toBe("Edited by admin");
+    await as(adminMembershipId, (tx, ctx) => deleteLearningPath(tx, ctx, publishedPathId));
+    expect(await studioIds(adminMembershipId)).not.toContain(publishedPathId);
+
+    const learnerList = await withTenantTx(learnerTenantTx(fixture), async (tx) =>
+      listLearningPaths(tx, learnerCtx(fixture), learningPathListQuerySchema.parse({})),
+    );
+    expect(learnerList.data.items.map((item) => item.id)).not.toContain(publishedPathId);
+  });
+
   it("learner list returns only published paths", async () => {
     const fixture = await createLearningPathFixture();
     const ctx = learnerCtx(fixture);

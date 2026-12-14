@@ -9,7 +9,7 @@ type LearningPathListResponse = z.infer<typeof learningPathListResponseSchema>;
 export default async function StudioLearningPathsPage() {
   try {
     const paths = await serverApi.get<LearningPathListResponse>(
-      "/api/v1/learning-paths?view=studio",
+      "/api/v1/learning-paths?view=studio&limit=100",
     );
 
     return (

@@ -122,7 +122,7 @@ export function LearnerNotificationPanel({
       aria-modal="false"
       className={cn(
         dropdownPanelEnterEndClassName,
-        "absolute right-0 top-[calc(100%+10px)] z-50 flex w-[min(100vw-2rem,22rem)] flex-col overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-card shadow-[0_18px_45px_color-mix(in_srgb,var(--foreground)_14%,transparent)]",
+        "absolute inset-x-4 top-[calc(100%+0.5rem)] z-50 flex flex-col sm:left-auto sm:right-0 sm:top-[calc(100%+10px)] sm:w-[22rem] overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-card shadow-[0_18px_45px_color-mix(in_srgb,var(--foreground)_14%,transparent)]",
       )}
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
