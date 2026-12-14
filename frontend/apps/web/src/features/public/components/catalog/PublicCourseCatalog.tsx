@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { PublicCourseListResponse } from "@atlas/contracts/courses/public-courses.schemas";
 import { CoverArt } from "../../../courses/course-card";
+import { OriginalPrice } from "../../../courses/OriginalPrice";
 import {
   publicCatalogHref,
   publicCourseFacts,
@@ -80,17 +81,16 @@ function CourseCard({ course, plan }: { course: PublicCourse; plan: PublicPlan |
             <p className="m-0 mt-3 text-xs text-[var(--fba-tx3)]">{facts.join(" · ")}</p>
           ) : null}
           <div className="mt-auto flex items-baseline gap-2 pt-4">
+            {price.compareAt ? (
+              <OriginalPrice className="text-[15px] font-medium text-[var(--fba-tx3)]">
+                {price.compareAt}
+              </OriginalPrice>
+            ) : null}
             <span
               className={`text-lg font-extrabold ${price.free ? "text-[var(--fba-grn-tx)]" : "text-[var(--fba-tx)]"}`}
             >
               {price.label}
             </span>
-            {price.compareAt ? (
-              <span className="text-[13px] text-[var(--fba-tx3)] line-through">
-                <span className="sr-only">Was </span>
-                {price.compareAt}
-              </span>
-            ) : null}
             <span className="ml-auto text-[13px] font-semibold text-[var(--fba-ind-tx)]">
               View course →
             </span>

@@ -80,7 +80,7 @@ export async function getPublicCourse(
       accessTier: course.accessTier,
       priceCents: course.priceCents,
       currency: course.currency,
-      compareAtPriceCents: null,
+      compareAtPriceCents: course.compareAtPriceCents,
       level: course.level,
       category: course.category,
       instructors: course.instructors,

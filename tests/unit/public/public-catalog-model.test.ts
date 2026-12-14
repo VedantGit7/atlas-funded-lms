@@ -48,6 +48,11 @@ describe("public course price and facts", () => {
     };
     expect(publicCoursePrice(free)).toEqual({ label: "Free", compareAt: null, free: true });
     expect(publicCoursePrice({ ...free, accessTier: "PAID", priceCents: null }).free).toBe(true);
+    expect(publicCoursePrice({ ...free, compareAtPriceCents: 5000 })).toMatchObject({
+      label: "Free",
+      compareAt: expect.stringContaining("50") as string,
+    });
+    expect(publicCoursePrice({ ...free, compareAtPriceCents: 0 }).compareAt).toBeNull();
   });
 
   it("shows a crossed-out price only when it is higher", () => {

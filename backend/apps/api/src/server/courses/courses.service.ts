@@ -163,6 +163,7 @@ export async function getLearnerCourseDetail(
 
   const meta = learnerMetadataProjection(course.metadataJson);
   const pricing = readCoursePricing(course.metadataJson);
+  const catalog = readCourseCatalogMeta(course.metadataJson);
   const enrollmentStatus = enrollment ? ("enrolled" as const) : ("not_enrolled" as const);
 
   const tags = courseTags(course.metadataJson);
@@ -186,11 +187,12 @@ export async function getLearnerCourseDetail(
       priceCents: pricing.priceCents,
       currency: pricing.currency,
       locked: pricing.accessTier === "PAID" && enrollmentStatus !== "enrolled",
+      compareAtPriceCents: catalog.compareAtPriceCents,
       enrollmentStatus,
       enrolledAt: enrollment?.enrolledAt.toISOString() ?? null,
       resumeLessonId,
       shortDescription: readCourseShortDescription(course.metadataJson),
-      level: readCourseCatalogMeta(course.metadataJson).level,
+      level: catalog.level,
       category: readCourseCategory(course.metadataJson),
       instructors,
       outcomes: readCourseOutcomes(tags),

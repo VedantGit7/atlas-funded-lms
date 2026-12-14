@@ -18,6 +18,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { formatNumber } from "../../lib/format/academy-format";
+import { originalPriceCents } from "./course-pricing";
+import { OriginalPrice } from "./OriginalPrice";
 
 export type CourseCardData = {
   id: string;
@@ -184,11 +186,11 @@ export function CourseCard({
 }: CourseCardProps) {
   const { tone } = courseVisual(course.category, course.title);
   const enrolled = course.enrollmentStatus === "enrolled";
+  const free = course.accessTier === "FREE" || course.priceCents == null;
+  const originalCents = originalPriceCents(course);
   const discountPct =
-    course.compareAtPriceCents != null &&
-    course.priceCents != null &&
-    course.compareAtPriceCents > course.priceCents
-      ? Math.round((1 - course.priceCents / course.compareAtPriceCents) * 100)
+    originalCents != null && course.priceCents != null
+      ? Math.round((1 - course.priceCents / originalCents) * 100)
       : null;
   const instructorName = course.instructor?.name?.trim() || "Course team";
 
@@ -291,20 +293,21 @@ export function CourseCard({
                   />
                 </div>
               </div>
-            ) : course.accessTier === "FREE" || course.priceCents == null ? (
-              <span className="text-lg font-extrabold text-[var(--success)]">Free</span>
             ) : (
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-extrabold text-primary">
-                  {formatMoney(course.priceCents, course.currency)}
-                </span>
-                {course.compareAtPriceCents != null &&
-                course.compareAtPriceCents > course.priceCents ? (
-                  <span className="text-sm text-muted-foreground line-through">
-                    {formatMoney(course.compareAtPriceCents, course.currency)}
-                  </span>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                {originalCents != null ? (
+                  <OriginalPrice className="text-base font-medium text-muted-foreground">
+                    {formatMoney(originalCents, course.currency)}
+                  </OriginalPrice>
                 ) : null}
-                {discountPct != null ? (
+                {free ? (
+                  <span className="text-lg font-extrabold text-[var(--success)]">Free</span>
+                ) : (
+                  <span className="text-lg font-extrabold text-primary">
+                    {formatMoney(course.priceCents ?? 0, course.currency)}
+                  </span>
+                )}
+                {discountPct != null && !free ? (
                   <span
                     className="ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold"
                     style={{

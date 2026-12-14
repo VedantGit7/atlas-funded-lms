@@ -109,6 +109,7 @@ export const courseDetailSchema = z.object({
   coverKey: z.string().nullable().optional(),
   tags: z.record(z.string(), z.unknown()).optional(),
   ...coursePricingFields,
+  compareAtPriceCents: z.number().int().nonnegative().nullable(),
   enrollmentStatus: z.enum(["enrolled", "not_enrolled"]),
   enrolledAt: z.iso.datetime().nullable(),
   resumeLessonId: z.uuid().nullable().optional(),

@@ -484,6 +484,7 @@ export function buildCoursePricingPlansUpdatePayload(
           accessTier: defaultPlan.type,
           priceCents: defaultPlan.type === "PAID" ? defaultPlan.priceCents : null,
           currency: defaultPlan.currency,
+          compareAtPriceCents: defaultPlan.type === "FREE" ? defaultPlan.coursePriceCents : null,
         }
       : {}),
   };
