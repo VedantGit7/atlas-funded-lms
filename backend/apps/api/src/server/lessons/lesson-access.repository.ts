@@ -25,6 +25,7 @@ type LessonAccessRow = {
   course_title: string;
   course_description: string | null;
   course_status: string;
+  course_comments_enabled: boolean;
   course_metadata_json: Record<string, unknown> | null;
   course_created_by_membership_id: string | null;
   course_created_at: Date;
@@ -70,6 +71,8 @@ export async function findLessonWithCourseAndEnrollment(args: {
       c.title as course_title,
       c.description as course_description,
       c.status::text as course_status,
+      coalesce(c.metadata_json #>> '{tags,studioFeatures,comments,enabled}', 'true') <> 'false'
+        as course_comments_enabled,
       c.metadata_json as course_metadata_json,
       c.created_by_membership_id::text as course_created_by_membership_id,
       c.created_at as course_created_at,
@@ -118,6 +121,7 @@ export async function findLessonWithCourseAndEnrollment(args: {
       status: row.status as CourseLifecycleStatus,
       moduleStatus: row.module_status as CourseLifecycleStatus,
       courseStatus: row.course_status as CourseLifecycleStatus,
+      courseCommentsEnabled: row.course_comments_enabled,
       createdByMembershipId: row.course_created_by_membership_id,
     },
     course: {

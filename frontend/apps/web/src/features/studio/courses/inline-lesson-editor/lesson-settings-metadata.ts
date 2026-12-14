@@ -63,9 +63,11 @@ export function lessonSettingsFromDetail(lesson: StudioLessonDetail): LessonSett
     ...(thumbnailAssetReferenceId ? { thumbnailAssetReferenceId } : {}),
     displayInSyllabus,
     features: {
-      allowComments: featuresRecord["allowComments"] === true,
-      enableDownloads: featuresRecord["enableDownloads"] === true,
-      showTranscript: featuresRecord["showTranscript"] === true,
+      // On unless turned off, as learners see it: showing an unset switch as
+      // off turned all three off the next time any lesson setting was saved.
+      allowComments: featuresRecord["allowComments"] !== false,
+      enableDownloads: featuresRecord["enableDownloads"] !== false,
+      showTranscript: featuresRecord["showTranscript"] !== false,
     },
     transcriptText,
   };

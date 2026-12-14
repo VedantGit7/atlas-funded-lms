@@ -538,7 +538,7 @@ export async function getLessonForPlayer(
 
   const content = mapContentFields(lesson.contentJson);
   const contentMetadata = parseContentMetadata(lesson.contentJson);
-  const features = getEffectiveFeatures(contentMetadata);
+  const features = getEffectiveFeatures(lesson);
 
   // Resolve thumbnail URL if thumbnailAssetReferenceId exists
   let thumbnailUrl: string | null = null;

@@ -3,9 +3,9 @@
 import type { z } from "zod";
 import type { studioCourseDetailSchema } from "@atlas/contracts/courses/course-authoring-schemas";
 import { CourseSettingsCertificatesPanel } from "./course-settings-certificates-panel";
+import { CourseSettingsCommentsPanel } from "./course-settings-comments-panel";
 import { CourseSettingsContentDrippingPanel } from "./course-settings-content-dripping-panel";
 import { CourseSettingsComingSoon } from "./course-settings-coming-soon";
-import { CourseSettingsDiscussionsBookmarksPanel } from "./course-settings-discussions-bookmarks-panel";
 import { CourseSettingsFeaturesShell } from "./course-settings-features-shell";
 import { CourseSettingsLeaderboardPanel } from "./course-settings-leaderboard-panel";
 import { CourseSettingsGamificationPanel } from "./course-settings-gamification-panel";
@@ -41,12 +41,8 @@ export function CourseSettingsFeaturesPage({
           editable={editable}
           onSaved={onCourseChange}
         />
-      ) : section.id === "discussions-bookmarks" ? (
-        <CourseSettingsDiscussionsBookmarksPanel
-          course={course}
-          editable={editable}
-          onSaved={onCourseChange}
-        />
+      ) : section.id === "comments" ? (
+        <CourseSettingsCommentsPanel course={course} editable={editable} onSaved={onCourseChange} />
       ) : section.id === "leaderboard" ? (
         <CourseSettingsLeaderboardPanel
           course={course}

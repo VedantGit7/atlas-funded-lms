@@ -23,6 +23,8 @@ export type LessonRow = {
   /** The section's status: learners see a lesson only in a published section. */
   moduleStatus: CourseLifecycleStatus;
   courseStatus: CourseLifecycleStatus;
+  /** Studio › Settings › Comments: off hides comments on all the course's lessons. */
+  courseCommentsEnabled: boolean;
   createdByMembershipId: string | null;
 };
 
@@ -253,6 +255,7 @@ export async function findLessonWithModuleAndCourse(args: {
       status: string;
       module_status: string;
       course_status: string;
+      course_comments_enabled: boolean;
       created_by_membership_id: string | null;
     }>
   >`
@@ -271,6 +274,8 @@ export async function findLessonWithModuleAndCourse(args: {
       l.status::text,
       m.status::text as module_status,
       c.status::text as course_status,
+      coalesce(c.metadata_json #>> '{tags,studioFeatures,comments,enabled}', 'true') <> 'false'
+        as course_comments_enabled,
       c.created_by_membership_id::text
     from lessons l
     inner join course_modules m
@@ -304,6 +309,7 @@ export async function findLessonWithModuleAndCourse(args: {
     status: row.status as CourseLifecycleStatus,
     moduleStatus: row.module_status as CourseLifecycleStatus,
     courseStatus: row.course_status as CourseLifecycleStatus,
+    courseCommentsEnabled: row.course_comments_enabled,
     createdByMembershipId: row.created_by_membership_id,
   };
 }
