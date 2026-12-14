@@ -67,19 +67,20 @@ export function getDefaultFeatures(): Required<NonNullable<LessonContentMetadata
 }
 
 /**
- * Get features with defaults applied
+ * A lesson's features with defaults applied. Comments need both switches on:
+ * the course's and the lesson's.
  */
-export function getEffectiveFeatures(
-  content: LessonContentMetadata,
-): Required<NonNullable<LessonContentMetadata["features"]>> {
+export function getEffectiveFeatures(lesson: {
+  contentJson: unknown;
+  courseCommentsEnabled: boolean;
+}): Required<NonNullable<LessonContentMetadata["features"]>> {
   const defaults = getDefaultFeatures();
-  if (!content.features) {
-    return defaults;
-  }
+  const features = parseContentMetadata(lesson.contentJson).features ?? {};
   return {
-    allowComments: content.features.allowComments ?? defaults.allowComments,
-    enableDownloads: content.features.enableDownloads ?? defaults.enableDownloads,
-    showTranscript: content.features.showTranscript ?? defaults.showTranscript,
+    allowComments:
+      lesson.courseCommentsEnabled && (features.allowComments ?? defaults.allowComments),
+    enableDownloads: features.enableDownloads ?? defaults.enableDownloads,
+    showTranscript: features.showTranscript ?? defaults.showTranscript,
   };
 }
 

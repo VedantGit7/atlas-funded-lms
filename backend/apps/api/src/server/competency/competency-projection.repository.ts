@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { TenantTx } from "@atlas/db";
+import { loadAnswerMarks, type AnswerMark } from "../grading/attempt-marks";
 import type {
   ActiveScoringProfile,
   CompetencyScoreDto,
@@ -77,17 +78,65 @@ export async function insertCompetencySignal(args: {
   return { id, inserted: true };
 }
 
+/**
+ * The newest result recorded for each question of an attempt, by dimension and
+ * question. Used to leave out results that say nothing new.
+ */
+export async function listLatestAttemptSignals(args: {
+  tx: Tx;
+  membershipId: string;
+  attemptId: string;
+}): Promise<Map<string, { rawScore: number; weight: number }>> {
+  const rows = await args.tx.$queryRaw<
+    Array<{ dimension_id: string; item_id: string; raw_score: unknown; weight: unknown }>
+  >`
+    select distinct on (dimension_id, metadata_json->>'itemId')
+      dimension_id::text,
+      metadata_json->>'itemId' as item_id,
+      raw_score,
+      weight
+    from competency_signals
+    where membership_id = ${args.membershipId}::uuid
+      and metadata_json->>'attemptId' = ${args.attemptId}
+      and metadata_json->>'itemId' is not null
+    order by dimension_id, metadata_json->>'itemId', occurred_at desc, id desc
+  `;
+
+  return new Map(
+    rows.map((row) => [
+      `${row.dimension_id}:${row.item_id}`,
+      { rawScore: Number(row.raw_score), weight: Number(row.weight) },
+    ]),
+  );
+}
+
+/**
+ * The results a skill score is built from. Signals are never changed, so a
+ * question marked again has several for one attempt; only the newest counts.
+ * Older ones can be below 0, from negative marking; those count as 0.
+ */
 export async function listSignalsForProjection(args: {
   tx: Tx;
   membershipId: string;
   dimensionId: string;
 }): Promise<Array<{ rawScore: number; weight: number }>> {
   const rows = await args.tx.$queryRaw<Array<{ raw_score: unknown; weight: unknown }>>`
-    select raw_score, weight
-    from competency_signals
-    where membership_id = ${args.membershipId}::uuid
-      and dimension_id = ${args.dimensionId}::uuid
-    order by occurred_at asc
+    select distinct on (result_key) greatest(raw_score, 0) as raw_score, weight
+    from (
+      select
+        id,
+        raw_score,
+        weight,
+        occurred_at,
+        coalesce(
+          (metadata_json->>'attemptId') || ':' || (metadata_json->>'itemId'),
+          id::text
+        ) as result_key
+      from competency_signals
+      where membership_id = ${args.membershipId}::uuid
+        and dimension_id = ${args.dimensionId}::uuid
+    ) signals
+    order by result_key, occurred_at desc, id desc
   `;
 
   return rows.map((row) => ({
@@ -249,39 +298,12 @@ export async function listDimensionsForProfile(args: {
   return rows;
 }
 
-export async function loadAttemptAnswerRows(args: { tx: Tx; attemptId: string }): Promise<
-  Array<{
-    itemId: string;
-    pointsAwarded: number | null;
-    isCorrect: boolean | null;
-    maxPoints: number;
-  }>
-> {
-  const rows = await args.tx.$queryRaw<
-    Array<{
-      item_id: string;
-      points_awarded: unknown;
-      is_correct: boolean | null;
-      max_points: unknown;
-    }>
-  >`
-    select
-      ai.item_id::text,
-      aa.points_awarded,
-      aa.is_correct,
-      ai.points as max_points
-    from attempt_answers aa
-    inner join assessment_items ai
-      on ai.id = aa.assessment_item_id
-    where aa.attempt_id = ${args.attemptId}::uuid
-  `;
-
-  return rows.map((row) => ({
-    itemId: row.item_id,
-    pointsAwarded: row.points_awarded != null ? Number(row.points_awarded) : null,
-    isCorrect: row.is_correct,
-    maxPoints: Number(row.max_points),
-  }));
+/** The marks that count now; an answer still waiting to be marked by hand has none. */
+export async function loadAttemptAnswerRows(args: {
+  tx: Tx;
+  attemptId: string;
+}): Promise<AnswerMark[]> {
+  return loadAnswerMarks(args.tx, args.attemptId);
 }
 
 export async function loadPracticeResponseRows(args: {

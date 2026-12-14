@@ -1,4 +1,5 @@
 import { formatMoneyMinor } from "../../../../lib/format/academy-settings";
+import { originalPriceCents } from "../../../courses/course-pricing";
 import { formatLessonDuration } from "../../../lessons/course-outline-model";
 
 /**
@@ -56,13 +57,11 @@ export function publicCoursePrice(course: {
   currency: string | null;
   compareAtPriceCents: number | null;
 }): PublicPrice {
+  const original = originalPriceCents(course);
+  const compareAt = original == null ? null : formatMoneyMinor(original, course.currency);
   if (course.accessTier === "FREE" || !course.priceCents) {
-    return { label: "Free", compareAt: null, free: true };
+    return { label: "Free", compareAt, free: true };
   }
-  const compareAt =
-    course.compareAtPriceCents && course.compareAtPriceCents > course.priceCents
-      ? formatMoneyMinor(course.compareAtPriceCents, course.currency)
-      : null;
   return { label: formatMoneyMinor(course.priceCents, course.currency), compareAt, free: false };
 }
 

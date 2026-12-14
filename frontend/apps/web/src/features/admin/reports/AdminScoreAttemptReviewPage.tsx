@@ -325,6 +325,16 @@ function VoidModal({
  * Screen 8 — Attempt Review.
  * Reading this as: admin LMS operator console for single-attempt grading & integrity.
  */
+/** Why the marks typed for a question can't be saved, or null when they can. */
+export function pointsProblem(typed: string, max: number): string | null {
+  if (typed.trim() === "") return "Enter marks to save this question.";
+  const points = Number(typed);
+  if (!Number.isFinite(points) || points < 0 || points > max) {
+    return `Enter marks from 0 to ${String(max)}.`;
+  }
+  return null;
+}
+
 /** Grading drafts for an attempt's manually graded questions, from what is saved. */
 function gradeDraftsFrom(data: ScoreAttemptReviewData): Record<string, GradeDraft> {
   const drafts: Record<string, GradeDraft> = {};
@@ -401,20 +411,18 @@ export function AdminScoreAttemptReviewPage({
       if (!question.isManual) continue;
       const draft = drafts[question.assessmentItemId];
       if (!draft) continue;
+      // An empty box is no mark, not a mark of 0.
+      if (pointsProblem(draft.pointsAwarded, question.pointsMax) !== null) continue;
       const points = Number(draft.pointsAwarded);
-      if (!Number.isFinite(points)) continue;
-      const feedbackChanged = (draft.feedback || "") !== (question.feedback ?? "");
-      // An ungraded question with an empty box is untouched, not a regrade to 0.
-      if (draft.pointsAwarded.trim() === "" && question.pointsAwarded == null && !feedbackChanged) {
-        continue;
-      }
+      const feedback = draft.feedback.trim();
+      const feedbackChanged = feedback !== (question.feedback ?? "");
       const pointsChanged =
         question.pointsAwarded == null || Math.abs(question.pointsAwarded - points) > 0.001;
       if (pointsChanged || feedbackChanged) {
         items.push({
           assessmentItemId: question.assessmentItemId,
           pointsAwarded: points,
-          ...(draft.feedback.trim() ? { feedback: draft.feedback.trim() } : {}),
+          ...(feedbackChanged ? { feedback } : {}),
         });
       }
     }
@@ -428,7 +436,11 @@ export function AdminScoreAttemptReviewPage({
     for (const question of data.questions) {
       possible += question.pointsMax;
       const draft = drafts[question.assessmentItemId];
-      if (question.isManual && draft && Number.isFinite(Number(draft.pointsAwarded))) {
+      if (
+        question.isManual &&
+        draft &&
+        pointsProblem(draft.pointsAwarded, question.pointsMax) === null
+      ) {
         earned += Number(draft.pointsAwarded);
       } else {
         earned += question.pointsAwarded ?? 0;
@@ -437,6 +449,14 @@ export function AdminScoreAttemptReviewPage({
     if (possible <= 0) return null;
     return Math.round((earned / possible) * 1000) / 10;
   }, [data, drafts]);
+
+  // The attempt has no score until every written answer is marked.
+  const unmarkedCount = (data?.questions ?? []).filter(
+    (question) =>
+      question.outcome === "needs_grading" &&
+      pointsProblem(drafts[question.assessmentItemId]?.pointsAwarded ?? "", question.pointsMax) !==
+        null,
+  ).length;
 
   const previewResult =
     previewScore != null && data?.assessment.passMarkPercent != null
@@ -789,10 +809,22 @@ export function AdminScoreAttemptReviewPage({
               <h2 className="border-b border-[var(--admin-border)] pb-4 text-xl font-semibold text-[var(--admin-on-surface)]">
                 Question Review
               </h2>
-              {data.questions.map((question) => {
+              {data.questions.map((question, index) => {
                 const meta = outcomeMeta(question.outcome);
                 const Icon = meta.Icon;
                 const draft = drafts[question.assessmentItemId];
+                const partlyCorrect =
+                  question.outcome === "incorrect" && (question.pointsAwarded ?? 0) > 0;
+                const marksId = `marks-${question.assessmentItemId}`;
+                const feedbackId = `feedback-${question.assessmentItemId}`;
+                const touched =
+                  draft !== undefined &&
+                  (draft.pointsAwarded !==
+                    (question.pointsAwarded == null ? "" : String(question.pointsAwarded)) ||
+                    draft.feedback.trim() !== (question.feedback ?? ""));
+                const marksProblem = touched
+                  ? pointsProblem(draft.pointsAwarded, question.pointsMax)
+                  : null;
                 return (
                   <div
                     key={question.assessmentItemId}
@@ -801,13 +833,13 @@ export function AdminScoreAttemptReviewPage({
                     <div className={`absolute inset-y-0 left-0 w-1 ${meta.rail}`} />
                     <div className="mb-6 flex items-start gap-4">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[var(--admin-border)] bg-[var(--admin-surface)] font-mono text-[12px] font-bold text-[var(--admin-on-surface-variant)]">
-                        {String(question.position + 1).padStart(2, "0")}
+                        {String(index + 1).padStart(2, "0")}
                       </div>
                       <div className="flex-1">
                         <div className={`mb-2 flex items-center gap-2 ${meta.className}`}>
                           <Icon className="h-4 w-4" aria-hidden="true" />
                           <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em]">
-                            {meta.label} (
+                            {partlyCorrect ? "Partly correct" : meta.label} (
                             {question.pointsAwarded == null ? "—" : question.pointsAwarded}/
                             {question.pointsMax} pt)
                           </span>
@@ -845,12 +877,18 @@ export function AdminScoreAttemptReviewPage({
                           <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--admin-on-surface)]">
                             Manual Override
                           </div>
-                          <label className="mb-1 block font-mono text-[11px] text-[var(--admin-on-surface-variant)]">
+                          <label
+                            htmlFor={marksId}
+                            className="mb-1 block font-mono text-[11px] text-[var(--admin-on-surface-variant)]"
+                          >
                             Award Marks
                           </label>
-                          <div className="mb-4 flex items-center gap-2">
+                          <div className="flex items-center gap-2">
                             <input
+                              id={marksId}
                               type="number"
+                              aria-invalid={marksProblem !== null}
+                              aria-describedby={marksProblem ? `${marksId}-problem` : undefined}
                               min={0}
                               max={question.pointsMax}
                               step={0.5}
@@ -870,10 +908,23 @@ export function AdminScoreAttemptReviewPage({
                               / {question.pointsMax} pts
                             </span>
                           </div>
-                          <label className="mb-1 block font-mono text-[11px] text-[var(--admin-on-surface-variant)]">
+                          {marksProblem ? (
+                            <p
+                              id={`${marksId}-problem`}
+                              role="status"
+                              className="mt-1 text-xs text-[var(--admin-danger)]"
+                            >
+                              {marksProblem}
+                            </p>
+                          ) : null}
+                          <label
+                            htmlFor={feedbackId}
+                            className="mb-1 mt-4 block font-mono text-[11px] text-[var(--admin-on-surface-variant)]"
+                          >
                             Instructor Feedback (Optional)
                           </label>
                           <textarea
+                            id={feedbackId}
                             rows={3}
                             className="mb-2 w-full resize-none rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface-low)] p-2 text-sm outline-none focus:border-[var(--admin-primary)]"
                             placeholder="Optional feedback…"
@@ -951,6 +1002,14 @@ export function AdminScoreAttemptReviewPage({
                             </div>
                           );
                         })}
+                        {question.options.length === 0 && question.learnerAnswerText ? (
+                          <div className="rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4 text-sm text-[var(--admin-on-surface)]">
+                            <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--admin-on-surface-variant)]">
+                              Learner Response
+                            </p>
+                            <p className="whitespace-pre-wrap">{question.learnerAnswerText}</p>
+                          </div>
+                        ) : null}
                         {question.outcome === "unanswered" &&
                         question.correctOptionIds.length === 0 &&
                         question.options.length === 0 ? (
@@ -1179,25 +1238,34 @@ export function AdminScoreAttemptReviewPage({
                     </div>
                     <div className="text-sm text-[var(--admin-on-surface)]">
                       <span className="font-mono font-bold">
-                        {dirtyItems.length} question{dirtyItems.length === 1 ? "" : "s"} regraded
+                        {dirtyItems.length} question{dirtyItems.length === 1 ? "" : "s"} marked
                       </span>{" "}
-                      · new score{" "}
-                      <span className="font-mono font-bold text-[var(--admin-primary)]">
-                        {formatPct(previewScore)}
-                      </span>
-                      {data.attempt.resultStatus !== previewResult ? (
+                      {unmarkedCount > 0 ? (
                         <>
-                          {" "}
-                          — result would change from{" "}
-                          <span className="px-1 text-[var(--admin-danger)] line-through">
-                            {data.attempt.resultStatus}
-                          </span>{" "}
-                          to{" "}
-                          <span className="font-bold text-[var(--admin-primary)]">
-                            {previewResult}
-                          </span>
+                          · {unmarkedCount} answer{unmarkedCount === 1 ? "" : "s"} still to mark
+                          before there&apos;s a score
                         </>
-                      ) : null}
+                      ) : (
+                        <>
+                          · new score{" "}
+                          <span className="font-mono font-bold text-[var(--admin-primary)]">
+                            {formatPct(previewScore)}
+                          </span>
+                          {data.attempt.resultStatus !== previewResult ? (
+                            <>
+                              {" "}
+                              — result would change from{" "}
+                              <span className="px-1 text-[var(--admin-danger)] line-through">
+                                {data.attempt.resultStatus}
+                              </span>{" "}
+                              to{" "}
+                              <span className="font-bold text-[var(--admin-primary)]">
+                                {previewResult}
+                              </span>
+                            </>
+                          ) : null}
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

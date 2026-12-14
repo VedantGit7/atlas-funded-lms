@@ -450,7 +450,7 @@ export default tseslint.config(
   },
 
   {
-    // Raw dangerouslySetInnerHTML is banned outside the two files that are
+    // Raw dangerouslySetInnerHTML is banned outside the three files that are
     // allowed to use it. Audit finding H1: eight sites rendered author-supplied
     // HTML with no sanitizer anywhere in the repository, two of them on public
     // unauthenticated pages. Render through <SafeHtml /> instead.
@@ -460,6 +460,8 @@ export default tseslint.config(
       "frontend/apps/web/src/components/SafeHtml.tsx",
       // Emits a generated theme-init script, not author content.
       "frontend/apps/web/src/components/ThemeInitScript.tsx",
+      // A fixed script that keeps the browser's install offer.
+      "frontend/apps/web/src/features/install-app/InstallPromptCapture.tsx",
     ],
     rules: {
       "no-restricted-syntax": [

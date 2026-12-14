@@ -92,11 +92,16 @@ function buildForwardedRequestHeaders(
   return requestHeaders;
 }
 
+/** The install files phones fetch: not documents, and they set their own caching. */
+function isInstallFile(pathname: string): boolean {
+  return pathname === "/manifest.webmanifest" || pathname.startsWith("/app-icon/");
+}
+
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isApi = pathname === "/api" || pathname.startsWith("/api/");
   const sameOriginFrame = /^\/f\/[^/]+\/?$/.test(pathname);
-  const nonce = isApi ? undefined : randomBytes(18).toString("base64");
+  const nonce = isApi || isInstallFile(pathname) ? undefined : randomBytes(18).toString("base64");
   const documentCsp = nonce
     ? { nonce, value: buildDocumentCsp(nonce, process.env, { sameOriginFrame }) }
     : undefined;

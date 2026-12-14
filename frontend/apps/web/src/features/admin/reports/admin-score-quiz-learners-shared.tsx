@@ -257,7 +257,6 @@ export function RegradeModal({
   open,
   assessmentTitle,
   selectedCount,
-  answerKeyVersion,
   busy,
   onClose,
   onConfirm,
@@ -265,7 +264,6 @@ export function RegradeModal({
   open: boolean;
   assessmentTitle: string;
   selectedCount: number;
-  answerKeyVersion: string;
   busy: boolean;
   onClose: () => void;
   onConfirm: (args: { scope: "selected" | "all"; notifyLearners: boolean }) => void;
@@ -334,9 +332,7 @@ export function RegradeModal({
                   ? `${String(selectedCount)} attempt${selectedCount === 1 ? "" : "s"}`
                   : "All attempts"}
               </strong>{" "}
-              will be regraded against{" "}
-              <strong className="text-[var(--admin-on-surface)]">Version {answerKeyVersion}</strong>{" "}
-              of the answer key.
+              will be regraded against the current answer key. Marks given by hand stay as they are.
             </p>
           </div>
 
@@ -398,7 +394,7 @@ export function RegradeModal({
           </label>
         </div>
 
-        <div className="flex justify-end gap-3 border-t border-[var(--admin-border)] px-6 py-4">
+        <div className="flex flex-wrap justify-end gap-3 border-t border-[var(--admin-border)] px-6 py-4">
           <button
             type="button"
             className={`${ghostButtonClassName} border-2 border-[var(--admin-on-surface)] uppercase tracking-[0.1em]`}
@@ -415,7 +411,9 @@ export function RegradeModal({
               onConfirm({ scope, notifyLearners: notify });
             }}
           >
-            {busy ? "Regrading…" : `Regrade ${String(countLabel)} attempts`}
+            {busy
+              ? "Regrading…"
+              : `Regrade ${String(countLabel)} attempt${countLabel === 1 ? "" : "s"}`}
           </button>
         </div>
       </div>

@@ -92,7 +92,7 @@ const IDEMPOTENCY_TOASTS: Record<string, ToastDefinition> = {
   "course-update": { label: "Course settings", action: "updated" },
   "course-permissions-update": { label: "Permissions", action: "updated" },
   "course-ratings-reviews-update": { label: "Ratings & reviews", action: "updated" },
-  "course-discussions-bookmarks-update": { label: "Discussions & bookmarks", action: "updated" },
+  "course-comments-update": { label: "Comments setting", action: "updated" },
   "course-leaderboard-update": { label: "Leaderboard", action: "updated" },
   "course-certificates-update": { label: "Certificates", action: "updated" },
   "course-content-dripping-update": { label: "Content dripping", action: "updated" },

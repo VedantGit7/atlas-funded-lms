@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { performAtlasLogout } from "../../lib/auth/perform-logout";
 
 export function AccountSettingsSidebarFooter() {
   const router = useRouter();
@@ -13,6 +12,8 @@ export function AccountSettingsSidebarFooter() {
     if (busy) return;
     setBusy(true);
     try {
+      // Loaded on use, as in the learner menu (H16).
+      const { performAtlasLogout } = await import("../../lib/auth/perform-logout");
       const destination = await performAtlasLogout();
       router.push(destination);
     } catch {

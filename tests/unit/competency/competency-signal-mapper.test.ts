@@ -45,6 +45,21 @@ describe("competency signal mapper", () => {
     });
   });
 
+  it("counts a wrong answer with negative marks as 0, not below", async () => {
+    loadAttemptAnswerRows.mockResolvedValue([
+      { itemId: "item-1", pointsAwarded: -0.25, isCorrect: false, maxPoints: 1 },
+    ]);
+    loadItemDimensionWeights.mockResolvedValue([{ dimensionId: "dim-1", weight: 1 }]);
+
+    const signals = await mapAssessmentAttemptToSignals({
+      tx: {} as never,
+      attemptId: "attempt-1",
+      membershipId: "member-1",
+    });
+
+    expect(signals.map((signal) => signal.rawScore)).toEqual([0]);
+  });
+
   it("creates expected practice signals from practice responses and dimension weights", async () => {
     loadPracticeResponseRows.mockResolvedValue([
       { itemId: "item-1", isCorrect: true },

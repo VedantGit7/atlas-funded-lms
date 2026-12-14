@@ -215,6 +215,9 @@ export async function createCourseDraft(tx: TenantTx, ctx: ServiceCtx, input: Cr
     ...(input.accessTier !== undefined ? { accessTier: input.accessTier } : {}),
     ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
     ...(input.currency !== undefined ? { currency: input.currency } : {}),
+    ...(input.compareAtPriceCents !== undefined
+      ? { compareAtPriceCents: input.compareAtPriceCents }
+      : {}),
   });
   const created = await insertCourseDraft({
     tx,
@@ -305,6 +308,9 @@ export async function updateCourse(
     ...(input.accessTier !== undefined ? { accessTier: input.accessTier } : {}),
     ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
     ...(input.currency !== undefined ? { currency: input.currency } : {}),
+    ...(input.compareAtPriceCents !== undefined
+      ? { compareAtPriceCents: input.compareAtPriceCents }
+      : {}),
   });
 
   await updateCourseRecord({

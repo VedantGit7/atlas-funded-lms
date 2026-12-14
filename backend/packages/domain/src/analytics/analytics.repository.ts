@@ -35,7 +35,8 @@ function mapFunnelRow(row: Record<string, unknown>): FunnelDailyRollupRow {
     funnel_key: String(row["funnel_key"]),
     stage_key: String(row["stage_key"]),
     day: row["day"] as Date,
-    count: Number(row["count"]),
+    // Below zero only until the submission a lost pass belongs to is counted.
+    count: Math.max(0, Number(row["count"])),
     calculated_at: row["calculated_at"] as Date,
   };
 }
@@ -46,7 +47,8 @@ function mapItemStatisticRow(row: Record<string, unknown>): ItemStatisticRow {
     item_id: String(row["item_id"]),
     window_key: String(row["window_key"]),
     attempts_count: Number(row["attempts_count"]),
-    correct_count: Number(row["correct_count"]),
+    // Below zero only until the submission a changed mark belongs to is counted.
+    correct_count: Math.max(0, Number(row["correct_count"])),
     avg_latency_ms: row["avg_latency_ms"] == null ? null : Number(row["avg_latency_ms"]),
     metrics_json:
       row["metrics_json"] && typeof row["metrics_json"] === "object"
@@ -92,7 +94,7 @@ async function refreshItemStatisticMetricsJson(
   }
 
   const attemptsCount = Number(row["attempts_count"]);
-  const correctCount = Number(row["correct_count"]);
+  const correctCount = Math.max(0, Number(row["correct_count"]));
   const existingMetrics =
     row["metrics_json"] && typeof row["metrics_json"] === "object"
       ? (row["metrics_json"] as Record<string, unknown>)
@@ -130,7 +132,7 @@ export const analyticsRepository = {
       countDelta: number;
     },
   ): Promise<void> {
-    if (!Number.isFinite(args.countDelta) || args.countDelta < 0) {
+    if (!Number.isInteger(args.countDelta)) {
       throw new Error("Invalid rollup count delta.");
     }
 
@@ -181,7 +183,7 @@ export const analyticsRepository = {
       countDelta: number;
     },
   ): Promise<void> {
-    if (!Number.isFinite(args.countDelta) || args.countDelta < 0) {
+    if (!Number.isInteger(args.countDelta)) {
       throw new Error("Invalid funnel count delta.");
     }
 
@@ -260,21 +262,21 @@ export const analyticsRepository = {
         current_setting('app.tenant_id')::uuid,
         ${args.itemId}::uuid,
         ${args.windowKey},
-        ${args.attemptsDelta},
-        ${args.correctDelta},
-        ${hasLatency ? args.latencyMs : null},
+        ${args.attemptsDelta}::int,
+        ${args.correctDelta}::int,
+        ${hasLatency ? args.latencyMs : null}::int,
         now()
       )
       on conflict (tenant_id, item_id, window_key)
       do update set
-        attempts_count = item_statistics.attempts_count + ${args.attemptsDelta},
-        correct_count = item_statistics.correct_count + ${args.correctDelta},
+        attempts_count = item_statistics.attempts_count + ${args.attemptsDelta}::int,
+        correct_count = item_statistics.correct_count + ${args.correctDelta}::int,
         avg_latency_ms = case
-          when ${hasLatency} and item_statistics.attempts_count + ${args.attemptsDelta} > 0 then
+          when ${hasLatency}::boolean and item_statistics.attempts_count + ${args.attemptsDelta}::int > 0 then
             (
               (coalesce(item_statistics.avg_latency_ms, 0) * item_statistics.attempts_count)
-              + ${latency} * ${args.attemptsDelta}
-            ) / (item_statistics.attempts_count + ${args.attemptsDelta})
+              + ${latency}::int * ${args.attemptsDelta}::int
+            ) / (item_statistics.attempts_count + ${args.attemptsDelta}::int)
           else item_statistics.avg_latency_ms
         end,
         calculated_at = now()
@@ -287,6 +289,39 @@ export const analyticsRepository = {
         ...(args.selectedOptionId != null ? { selectedOptionId: args.selectedOptionId } : {}),
       });
     }
+  },
+
+  /**
+   * Moves a question's correct count after its mark changed. The submission
+   * itself may be counted later, so the row can start with no attempts.
+   */
+  async adjustItemCorrectCount(
+    tx: TenantTx,
+    args: { itemId: string; windowKey: string; correctDelta: number },
+  ): Promise<void> {
+    if (args.correctDelta === 0) {
+      return;
+    }
+
+    await tx.$executeRaw`
+      insert into item_statistics (
+        id, tenant_id, item_id, window_key, attempts_count, correct_count, calculated_at
+      )
+      values (
+        ${randomUUID()}::uuid,
+        current_setting('app.tenant_id')::uuid,
+        ${args.itemId}::uuid,
+        ${args.windowKey},
+        0,
+        ${args.correctDelta}::int,
+        now()
+      )
+      on conflict (tenant_id, item_id, window_key)
+      do update set
+        correct_count = item_statistics.correct_count + ${args.correctDelta}::int,
+        calculated_at = now()
+    `;
+    await refreshItemStatisticMetricsJson(tx, args);
   },
 
   async listRollups(
@@ -356,13 +391,22 @@ export const analyticsRepository = {
     }
 
     if (args.rollingCutoff) {
+      // `mark` is the mark that counts now, as loadAnswerMarks reads it: a
+      // regrade's mark, then a finished mark given by hand, then the submitted one.
       const rows = await tx.$queryRaw<Array<Record<string, unknown>>>`
+        with tasks as (
+          select distinct on (attempt_id) attempt_id, status, result_json
+          from grading_tasks
+          where tenant_id = current_setting('app.tenant_id')::uuid
+            and status <> 'cancelled'
+          order by attempt_id, created_at desc
+        )
         select
           ai.item_id::text as id,
           ai.item_id::text as item_id,
           ${args.windowKey} as window_key,
           count(*)::int as attempts_count,
-          count(*) filter (where aa.is_correct = true)::int as correct_count,
+          count(*) filter (where mark.is_correct)::int as correct_count,
           avg(
             case
               when jsonb_typeof(aa.answer_json -> 'latencyMs') = 'number'
@@ -373,6 +417,27 @@ export const analyticsRepository = {
           max(aa.occurred_at) as calculated_at
         from attempt_answers aa
         inner join assessment_items ai on ai.id = aa.assessment_item_id
+        inner join items i on i.id = ai.item_id
+        inner join attempts at on at.id = aa.attempt_id
+        left join tasks on tasks.attempt_id = aa.attempt_id and tasks.status = 'graded'
+        cross join lateral (
+          select case
+            when at.metadata_json->'regradedMarks' ? (ai.id::text)
+              then (at.metadata_json->'regradedMarks'->(ai.id::text)->>'isCorrect')::boolean
+            when aa.is_correct is not null
+              and (at.metadata_json->'regradedMarks' is null or i.deleted_at is not null)
+              then aa.is_correct
+            else (
+              select (score->>'pointsAwarded')::numeric >= ai.points
+              from jsonb_array_elements(
+                case when jsonb_typeof(tasks.result_json->'itemScores') = 'array'
+                  then tasks.result_json->'itemScores' end
+              ) score
+              where score->>'assessmentItemId' = ai.id::text
+              limit 1
+            )
+          end as is_correct
+        ) mark
         where aa.tenant_id = current_setting('app.tenant_id')::uuid
           and ai.item_id = any(${args.itemIds}::uuid[])
           and aa.occurred_at >= ${args.rollingCutoff}::timestamptz
@@ -411,11 +476,18 @@ export const analyticsRepository = {
     }
 
     const rows = await tx.$queryRaw<Array<Record<string, unknown>>>`
+      with tasks as (
+        select distinct on (attempt_id) attempt_id, status, result_json
+        from grading_tasks
+        where tenant_id = current_setting('app.tenant_id')::uuid
+          and status <> 'cancelled'
+        order by attempt_id, created_at desc
+      )
       select
         ai.item_id::text as item_id,
         avg(
           case
-            when aa.is_correct = true
+            when mark.is_correct
               and jsonb_typeof(aa.answer_json -> 'latencyMs') = 'number'
               then (aa.answer_json ->> 'latencyMs')::float
             else null
@@ -423,7 +495,7 @@ export const analyticsRepository = {
         ) as mean_correct_latency_ms,
         avg(
           case
-            when aa.is_correct = false
+            when not mark.is_correct
               and jsonb_typeof(aa.answer_json -> 'latencyMs') = 'number'
               then (aa.answer_json ->> 'latencyMs')::float
             else null
@@ -431,6 +503,27 @@ export const analyticsRepository = {
         ) as mean_incorrect_latency_ms
       from attempt_answers aa
       inner join assessment_items ai on ai.id = aa.assessment_item_id
+      inner join items i on i.id = ai.item_id
+      inner join attempts at on at.id = aa.attempt_id
+      left join tasks on tasks.attempt_id = aa.attempt_id and tasks.status = 'graded'
+      cross join lateral (
+        select case
+          when at.metadata_json->'regradedMarks' ? (ai.id::text)
+            then (at.metadata_json->'regradedMarks'->(ai.id::text)->>'isCorrect')::boolean
+          when aa.is_correct is not null
+            and (at.metadata_json->'regradedMarks' is null or i.deleted_at is not null)
+            then aa.is_correct
+          else (
+            select (score->>'pointsAwarded')::numeric >= ai.points
+            from jsonb_array_elements(
+              case when jsonb_typeof(tasks.result_json->'itemScores') = 'array'
+                then tasks.result_json->'itemScores' end
+            ) score
+            where score->>'assessmentItemId' = ai.id::text
+            limit 1
+          )
+        end as is_correct
+      ) mark
       where aa.tenant_id = current_setting('app.tenant_id')::uuid
         and ai.item_id = any(${itemIds}::uuid[])
         and (${rollingCutoff}::timestamptz is null or aa.occurred_at >= ${rollingCutoff}::timestamptz)
@@ -551,6 +644,7 @@ export const analyticsRepository = {
           a.membership_id::text as membership_id,
           coalesce(mp.display_name, 'Member ' || left(a.membership_id::text, 8)) as display_name
         from attempts a
+        inner join assessments s on s.id = a.assessment_id and s.tenant_id = a.tenant_id
         left join member_profiles mp
           on mp.membership_id = a.membership_id
           and mp.tenant_id = a.tenant_id
@@ -559,7 +653,12 @@ export const analyticsRepository = {
           and a.submitted_at <= ${dayEnd}::timestamptz
           and (
             ${args.rollupKey} = 'assessments_submitted'
-            or (a.score_pct is not null and a.score_pct >= 70)
+            -- The quiz's own pass mark, 70 when it has none (extractAssessmentConfig).
+            or a.score_pct >= case
+              when jsonb_typeof(s.config_json->'passMarkPercent') = 'number'
+                then (s.config_json->>'passMarkPercent')::numeric
+              else 70
+            end
           )
         order by display_name asc
         limit ${fetchLimit}

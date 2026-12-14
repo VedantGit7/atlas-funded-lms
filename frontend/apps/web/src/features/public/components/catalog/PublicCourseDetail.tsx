@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { PublicCourseDetail as PublicCourseDetailData } from "@atlas/contracts/courses/public-courses.schemas";
 import { CoverArt } from "../../../courses/course-card";
+import { OriginalPrice } from "../../../courses/OriginalPrice";
 import { instructorsLabel, promoVideoEmbedUrl } from "../../../courses/course-page-model";
 import { ArticleMarkdown } from "../../../lessons/article-markdown";
 import { formatLessonDuration, lessonTypeLabel } from "../../../lessons/course-outline-model";
@@ -213,17 +214,16 @@ export function PublicCourseDetail({ course, plan }: PublicCourseDetailProps) {
             )}
             <div className="p-6">
               <div className="flex items-baseline gap-2">
+                {price.compareAt ? (
+                  <OriginalPrice className="text-lg font-medium text-[var(--fba-tx3)]">
+                    {price.compareAt}
+                  </OriginalPrice>
+                ) : null}
                 <span
                   className={`text-[28px] font-extrabold ${price.free ? "text-[var(--fba-grn-tx)]" : "text-[var(--fba-tx)]"}`}
                 >
                   {price.label}
                 </span>
-                {price.compareAt ? (
-                  <span className="text-sm text-[var(--fba-tx3)] line-through">
-                    <span className="sr-only">Was </span>
-                    {price.compareAt}
-                  </span>
-                ) : null}
               </div>
               {plan ? (
                 <p className="m-0 mt-1 text-xs text-[var(--fba-ind-tx)]">

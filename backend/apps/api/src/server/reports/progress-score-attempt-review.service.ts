@@ -22,6 +22,7 @@ import {
   readLearnerAttemptGrants,
 } from "@atlas/domain/reports/progress-score-attempt-review.repository";
 import { progressScoreRosterRepository } from "@atlas/domain/reports/progress-score-roster.repository";
+import { markAttemptQuestions } from "../grading/grading.service";
 import { sendScoreRosterMessage } from "./progress-score-roster-actions.service";
 
 function roundPct(value: number | null | undefined): number | null {
@@ -244,89 +245,30 @@ export async function saveAttemptGrading(
     assessmentId,
     attemptId,
   );
-  const byId = new Map(questions.map((q) => [q.assessmentItemId, q]));
-
   for (const item of input.items) {
-    const question = byId.get(item.assessmentItemId);
+    const index = questions.findIndex((q) => q.assessmentItemId === item.assessmentItemId);
+    const question = questions[index];
     if (!question) {
       throw progressScoreAttemptActionFailed(`Unknown assessment item ${item.assessmentItemId}.`);
     }
-    if (item.pointsAwarded > question.pointsMax) {
+    if (question.isManual && item.pointsAwarded > question.pointsMax) {
       throw progressScoreAttemptActionFailed(
-        `Points for question ${String(question.position + 1)} exceed max ${String(question.pointsMax)}.`,
+        `Points for question ${String(index + 1)} exceed max ${String(question.pointsMax)}.`,
       );
-    }
-
-    const existingAnswer = asRecord(question.answerJson);
-    const nextAnswer = {
-      ...existingAnswer,
-      ...(item.feedback !== undefined ? { instructorFeedback: item.feedback } : {}),
-    };
-    const isCorrect = question.isManual
-      ? item.pointsAwarded >= question.pointsMax
-      : item.pointsAwarded >= question.pointsMax;
-
-    if (!question.hasAnswer) {
-      await tx.$executeRaw`
-        insert into attempt_answers (
-          id, tenant_id, attempt_id, assessment_item_id, answer_json,
-          is_correct, points_awarded, occurred_at, idempotency_key
-        )
-        values (
-          gen_random_uuid(),
-          current_setting('app.tenant_id', true)::uuid,
-          ${attemptId}::uuid,
-          ${item.assessmentItemId}::uuid,
-          ${JSON.stringify(nextAnswer)}::jsonb,
-          ${isCorrect},
-          ${item.pointsAwarded},
-          now(),
-          ${`grade:${attemptId}:${item.assessmentItemId}`}
-        )
-        on conflict (tenant_id, attempt_id, assessment_item_id) do update set
-          answer_json = excluded.answer_json,
-          is_correct = excluded.is_correct,
-          points_awarded = excluded.points_awarded
-      `;
-    } else {
-      await tx.$executeRaw`
-        update attempt_answers
-        set
-          answer_json = ${JSON.stringify(nextAnswer)}::jsonb,
-          is_correct = ${isCorrect},
-          points_awarded = ${item.pointsAwarded}
-        where attempt_id = ${attemptId}::uuid
-          and assessment_item_id = ${item.assessmentItemId}::uuid
-          and tenant_id = current_setting('app.tenant_id', true)::uuid
-      `;
     }
   }
 
-  const refreshed = await progressScoreAttemptReviewRepository.listQuestionsWithAnswers(
-    tx,
-    assessmentId,
-    attemptId,
-  );
-  const earned = refreshed.reduce((sum, q) => sum + (q.pointsAwarded ?? 0), 0);
-  const possible = refreshed.reduce((sum, q) => sum + q.pointsMax, 0);
-  const scorePct = possible > 0 ? roundPct((earned / possible) * 100) : null;
-  const stillNeedsGrading = refreshed.some(
-    (q) => q.outcome === "needs_grading" || (q.isManual && q.pointsAwarded == null),
-  );
-  const nextStatus = stillNeedsGrading ? "SUBMITTED" : "GRADED";
+  const marked = await markAttemptQuestions(tx, ctx, { attemptId, items: input.items });
+  const scorePct = roundPct(marked.scorePercent);
   const config = readConfig(core.config_json);
 
   await tx.$executeRaw`
     update attempts
-    set
-      score_pct = ${scorePct},
-      status = ${nextStatus}::"AttemptStatus",
-      graded_at = case when ${stillNeedsGrading} then graded_at else now() end,
-      metadata_json = coalesce(metadata_json, '{}'::jsonb) || jsonb_build_object(
-        'gradedManually', true,
-        'gradedAt', to_jsonb(now()),
-        'gradedByMembershipId', to_jsonb(${ctx.actorMembershipId}::text)
-      )
+    set metadata_json = coalesce(metadata_json, '{}'::jsonb) || jsonb_build_object(
+      'gradedManually', true,
+      'gradedAt', to_jsonb(now()),
+      'gradedByMembershipId', to_jsonb(${ctx.actorMembershipId}::text)
+    )
     where id = ${attemptId}::uuid
       and tenant_id = current_setting('app.tenant_id', true)::uuid
   `;
@@ -338,7 +280,10 @@ export async function saveAttemptGrading(
         assessmentId,
         membershipIds: [core.membership_id],
         subject: `Your ${core.assessment_title} score was updated`,
-        message: `Your attempt for "${core.assessment_title}" was graded. Updated score: ${String(scorePct ?? "pending")}%.`,
+        message:
+          scorePct == null
+            ? `Some answers in your attempt for "${core.assessment_title}" were marked. Your score appears once the rest are.`
+            : `Your attempt for "${core.assessment_title}" was graded. Updated score: ${String(scorePct)}%.`,
       });
       notified = true;
     } catch {
@@ -350,7 +295,7 @@ export async function saveAttemptGrading(
     data: {
       attemptId,
       scorePct,
-      resultStatus: resultStatus(nextStatus, scorePct, config.passMarkPercent),
+      resultStatus: resultStatus(marked.attemptStatus, scorePct, config.passMarkPercent),
       gradedItemCount: input.items.length,
       notified,
     },

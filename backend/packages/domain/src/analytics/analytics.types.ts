@@ -64,6 +64,13 @@ export type AnalyticsProjectionMutation =
       correctDelta: number;
       latencyMs: number | null;
       selectedOptionId?: string | null;
+    }
+  | {
+      /** A question's mark changed after it was counted. */
+      kind: "item_correction";
+      itemId: string;
+      windowKey: string;
+      correctDelta: number;
     };
 
 export type AnalyticsSourceContext =

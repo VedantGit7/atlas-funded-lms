@@ -28,6 +28,15 @@ export async function applyAnalyticsProjectionMutations(
       continue;
     }
 
+    if (mutation.kind === "item_correction") {
+      await analyticsRepository.adjustItemCorrectCount(tx, {
+        itemId: mutation.itemId,
+        windowKey: mutation.windowKey,
+        correctDelta: mutation.correctDelta,
+      });
+      continue;
+    }
+
     // Write only the mutation's window — never fan out to every window key.
     await analyticsRepository.incrementItemStatistic(tx, {
       itemId: mutation.itemId,

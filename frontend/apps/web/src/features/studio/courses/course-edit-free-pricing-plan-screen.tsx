@@ -22,12 +22,15 @@ import {
 import {
   PricingPlanFieldLabel,
   PricingPlanFormShell,
+  PricingPlanMoneyInput,
   PricingPlanRadioCardGroup,
   PricingPlanSectionTitle,
   PricingPlanTextarea,
   PricingPlanTextInput,
   PricingPlanValidityModeField,
 } from "./course-pricing-plan-form-shared";
+import { builderHelperClassName } from "./course-builder-shared";
+import { CourseCurrencyPicker } from "./course-currency-picker";
 import { PricingPlanLocationPicker } from "./pricing-plan-location-picker";
 import { PricingPlanRenewalPlanPicker } from "./pricing-plan-renewal-plan-picker";
 import { createClientUuid } from "../../../lib/client-api";
@@ -85,11 +88,13 @@ export function CourseEditFreePricingPlanScreen({
   const validityId = useId();
   const expiryId = useId();
   const locationId = useId();
+  const originalPriceId = useId();
   const renewalPlanId = useId();
 
   const existingPlans = useMemo(() => coursePricingPlansFromDetail(course), [course]);
   const editingPlan = planId ? existingPlans.find((item) => item.id === planId) : null;
   const isEditing = Boolean(editingPlan);
+  const defaultPlan = existingPlans.find((plan) => plan.isDefault);
 
   const renewalOptions = useMemo(
     () =>
@@ -178,7 +183,7 @@ export function CourseEditFreePricingPlanScreen({
         trialDurationDays: 0,
         allowCouponCode: false,
         offerLabel: "",
-        coursePriceCents: null,
+        coursePriceCents: draft.coursePriceCents || null,
         offerStartAt: null,
         offerEndAt: null,
       };
@@ -290,6 +295,45 @@ export function CourseEditFreePricingPlanScreen({
               setDraft((current) => ({ ...current, longDescription: value }));
             }}
           />
+        </section>
+
+        <section className="space-y-2">
+          {draft.isDefault ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <PricingPlanFieldLabel htmlFor={originalPriceId}>
+                    Original Price (optional)
+                  </PricingPlanFieldLabel>
+                  <PricingPlanMoneyInput
+                    id={originalPriceId}
+                    valueCents={draft.coursePriceCents}
+                    disabled={disabled || saving}
+                    placeholder="e.g. 50"
+                    onChange={(valueCents) => {
+                      setDraft((current) => ({ ...current, coursePriceCents: valueCents }));
+                    }}
+                  />
+                </div>
+                <CourseCurrencyPicker
+                  value={draft.currency}
+                  disabled={disabled || saving}
+                  onChange={(currency) => {
+                    setDraft((current) => ({ ...current, currency }));
+                  }}
+                />
+              </div>
+              <p className={builderHelperClassName}>
+                Learners see it crossed out before “Free”. Use a price you have really charged for
+                this course, and leave it empty to show only “Free”.
+              </p>
+            </>
+          ) : (
+            <p className={builderHelperClassName}>
+              To show a crossed-out price before “Free”, edit the course’s default plan
+              {defaultPlan ? `, “${defaultPlan.title}”` : ""}.
+            </p>
+          )}
         </section>
 
         <section>

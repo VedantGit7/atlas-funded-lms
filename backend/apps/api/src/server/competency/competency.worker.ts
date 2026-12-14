@@ -1,5 +1,9 @@
 import { withTenantTx } from "@atlas/db";
 import {
+  ASSESSMENT_MARKS_CHANGED_EVENT,
+  assessmentMarksChangedPayloadSchema,
+} from "../grading/attempt-marks";
+import {
   assessmentGradedPayloadSchema,
   assessmentSubmittedPayloadSchema,
   practiceSessionCompletedPayloadSchema,
@@ -63,6 +67,26 @@ export async function handleCompetencyOutboxEvent(event: {
           tx,
           attemptId: payload.attemptId,
           membershipId: payload.learnerMembershipId,
+          onlyScoredItems: true,
+        });
+
+        if (signals.length === 0) return;
+
+        await ingestSignalsAndProject({
+          tx,
+          ctx,
+          sourceEventId: event.id,
+          signals,
+        });
+        return;
+      }
+
+      if (event.eventType === ASSESSMENT_MARKS_CHANGED_EVENT) {
+        const payload = assessmentMarksChangedPayloadSchema.parse(event.payload);
+        const signals = await mapAssessmentAttemptToSignals({
+          tx,
+          attemptId: payload.attemptId,
+          membershipId: payload.membershipId,
           onlyScoredItems: true,
         });
 

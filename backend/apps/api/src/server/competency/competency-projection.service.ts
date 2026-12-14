@@ -9,6 +9,7 @@ import {
   listActiveScoringProfiles,
   listBandsForProfile,
   listDimensionsForProfile,
+  listLatestAttemptSignals,
   listSignalsForProjection,
   upsertCompetencyScore,
 } from "./competency-projection.repository";
@@ -51,8 +52,25 @@ export async function writeMappedSignals(args: {
 }): Promise<{ insertedCount: number; membershipIds: string[] }> {
   const membershipIds = new Set<string>();
   let insertedCount = 0;
+  const latestByAttempt = new Map<string, Map<string, { rawScore: number; weight: number }>>();
 
   for (const signal of args.signals) {
+    // An attempt is read again after each marking; only results that changed are new.
+    const attemptId = signal.metadataJson?.["attemptId"];
+    if (typeof attemptId === "string") {
+      const key = `${signal.membershipId}:${attemptId}`;
+      const latest =
+        latestByAttempt.get(key) ??
+        (await listLatestAttemptSignals({
+          tx: args.tx,
+          membershipId: signal.membershipId,
+          attemptId,
+        }));
+      latestByAttempt.set(key, latest);
+      const previous = latest.get(`${signal.dimensionId}:${signal.itemId}`);
+      if (previous?.rawScore === signal.rawScore && previous.weight === signal.weight) continue;
+    }
+
     const idempotencyKey = buildSignalIdempotencyKey({
       sourceEventId: args.sourceEventId,
       membershipId: signal.membershipId,

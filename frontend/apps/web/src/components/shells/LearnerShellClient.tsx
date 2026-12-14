@@ -32,25 +32,27 @@ import {
 import { TenantLogo } from "@atlas/design-system/components/tenant-logo";
 import type { PublicTenantBranding } from "@atlas/tenant-branding";
 import type { LearnerNavItem } from "../../features/learner/learner-navigation";
-import { performAtlasLogout } from "../../lib/auth/perform-logout";
-// H16. These three are not on the first-paint path -- one is a pure side
-// effect, one only appears after the learner asks to sign out, and one injects
-// marketing CTAs after hydration. Loading them with the shell put their whole
-// dependency graph in the learner entry chunk, which every learner route pays
-// for on first load. Deferring them costs nothing visible.
-const DeviceSessionCapture = dynamic(
-  () =>
-    import("../observability/DeviceSessionCapture").then((m) => ({
-      default: m.DeviceSessionCapture,
-    })),
+// H16. None of these is on the first-paint path: side effects, marketing CTAs
+// and the install card come after hydration, the dialog only when the learner
+// asks to sign out. Loading them with the shell put their whole dependency
+// graph in the learner entry chunk, which every learner route pays for on
+// first load. Deferring them costs nothing visible.
+const LearnerShellDeferred = dynamic(
+  () => import("./LearnerShellDeferred").then((m) => ({ default: m.LearnerShellDeferred })),
   { ssr: false },
 );
 const LearnerConfirmDialog = dynamic(
   () => import("./LearnerConfirmDialog").then((m) => ({ default: m.LearnerConfirmDialog })),
   { ssr: false },
 );
+const InstallMenuItem = dynamic(
+  () =>
+    import("../../features/install-app/InstallMenuItem").then((m) => ({
+      default: m.InstallMenuItem,
+    })),
+  { ssr: false },
+);
 import { ThemeModeToggle } from "../ThemeModeToggle";
-import { DeferredMarketingCtaRuntime as MarketingCtaRuntime } from "../../features/marketing/DeferredMarketingCtaRuntime";
 import { LearnerNotificationPopover } from "../../features/notifications/components/LearnerNotificationPopover";
 import { ShellBottomNav } from "./shared/ShellBottomNav";
 import { ShellSkipLink } from "./shared/ShellSkipLink";
@@ -198,6 +200,7 @@ function Sidebar({
             />
             Contact support
           </Link>
+          <InstallMenuItem onNavigate={onNavigate} />
           <button
             type="button"
             disabled={signingOut}
@@ -231,6 +234,8 @@ export function LearnerShellClient({
     if (signingOut) return;
     setSigningOut(true);
     try {
+      // Loaded on use, like the dialog that asks first (H16).
+      const { performAtlasLogout } = await import("../../lib/auth/perform-logout");
       const destination = await performAtlasLogout();
       router.push(destination);
       router.refresh();
@@ -256,7 +261,6 @@ export function LearnerShellClient({
 
   return (
     <div className="learner-shell flex min-h-screen bg-background text-foreground">
-      <DeviceSessionCapture />
       <ShellSkipLink />
 
       {/* Desktop sidebar */}
@@ -400,7 +404,7 @@ export function LearnerShellClient({
       {/* Kept for support in the page source, not read out or shown: an internal
           request ID belongs in error states only (QA review 1 m37). */}
       <span hidden data-request-id={requestId} />
-      <MarketingCtaRuntime isAuthenticated />
+      <LearnerShellDeferred pathname={pathname} appName={branding.publicName ?? "academy"} />
     </div>
   );
 }

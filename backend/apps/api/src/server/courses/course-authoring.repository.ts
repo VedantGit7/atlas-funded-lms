@@ -69,6 +69,7 @@ export function buildMetadataPatch(input: {
   accessTier?: "FREE" | "PAID";
   priceCents?: number | null;
   currency?: string;
+  compareAtPriceCents?: number | null;
 }): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
 
@@ -86,6 +87,12 @@ export function buildMetadataPatch(input: {
   if (input.accessTier !== undefined) patch["accessTier"] = input.accessTier;
   if (input.priceCents !== undefined) patch["priceCents"] = input.priceCents;
   if (input.currency !== undefined) patch["currency"] = input.currency.toUpperCase();
+  if (input.compareAtPriceCents !== undefined) {
+    patch["compareAtPriceCents"] = input.compareAtPriceCents;
+  } else if (input.accessTier === "PAID") {
+    // Saved beside "Free": a course that now costs money must not show it as a discount.
+    patch["compareAtPriceCents"] = null;
+  }
 
   return patch;
 }

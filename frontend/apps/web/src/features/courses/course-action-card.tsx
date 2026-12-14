@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { ArrowRight, CircleCheck, Dumbbell } from "lucide-react";
 import { formatDate } from "../../lib/format/academy-format";
+import { formatMoneyMinor } from "../../lib/format/academy-settings";
 import { outlineProgressLabel, type LearnerCourseOutline } from "../lessons/course-outline-model";
 import { LessonTrack } from "../lessons/lesson-track";
 import { CoverArt } from "./course-card";
 import { CoursePrice } from "./CoursePrice";
+import { OriginalPrice } from "./OriginalPrice";
 import { courseNextStep, courseSizeLabel, promoVideoEmbedUrl } from "./course-page-model";
 import { EnrollCourseDialog } from "./enroll-course-dialog";
-import type { CourseAccessTier } from "./course-pricing";
+import { originalPriceCents, type CourseAccessTier } from "./course-pricing";
 
 type CourseActionCardProps = {
   course: {
@@ -19,6 +21,7 @@ type CourseActionCardProps = {
     accessTier: CourseAccessTier;
     priceCents: number | null;
     currency: string | null;
+    compareAtPriceCents?: number | null | undefined;
     locked: boolean;
     enrollmentStatus: "enrolled" | "not_enrolled";
     enrolledAt: string | null;
@@ -40,6 +43,7 @@ const primaryAction =
 export function CourseActionCard({ course, outline, practiceSetCount = 0 }: CourseActionCardProps) {
   const enrolled = course.enrollmentStatus === "enrolled";
   const embedUrl = promoVideoEmbedUrl(course.promoVideoUrl);
+  const originalCents = originalPriceCents(course);
   const next = enrolled ? courseNextStep(outline) : null;
   const size = courseSizeLabel(outline);
   const hasTrack = outline != null && outline.totalLessons > 0;
@@ -98,8 +102,15 @@ export function CourseActionCard({ course, outline, practiceSetCount = 0 }: Cour
         ) : null}
         {enrolled ? null : (
           <>
-            <p className="text-2xl font-bold tracking-tight text-foreground">
-              <CoursePrice course={course} />
+            <p className="flex flex-wrap items-baseline gap-x-2.5 text-2xl font-bold tracking-tight text-foreground">
+              {originalCents != null ? (
+                <OriginalPrice className="text-lg font-medium text-muted-foreground">
+                  {formatMoneyMinor(originalCents, course.currency)}
+                </OriginalPrice>
+              ) : null}
+              <span>
+                <CoursePrice course={course} />
+              </span>
             </p>
             <EnrollCourseDialog
               courseId={course.id}

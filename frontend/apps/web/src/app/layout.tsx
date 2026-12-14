@@ -16,7 +16,13 @@ import { BrowserSentryStarter } from "../observability/BrowserSentryStarter";
 import { LazyMarketingSnippets } from "../features/marketing/LazyMarketingSnippets";
 import { loadTenantThemeRuntime } from "@atlas/tenant-theme";
 import { ThemeInitScript } from "../components/ThemeInitScript";
-import { resolveDocumentDescription, resolveDocumentTitle } from "../lib/branding/document-title";
+import { InstallPromptCapture } from "../features/install-app/InstallPromptCapture";
+import { appIconPath, appIconSource } from "../lib/branding/app-icon";
+import {
+  resolveAppShortName,
+  resolveDocumentDescription,
+  resolveDocumentTitle,
+} from "../lib/branding/document-title";
 import { pageDocumentTitle } from "../lib/branding/page-title";
 import { loadPublicBootstrap } from "../lib/server/bootstrap";
 import { resolveAppearanceHtmlProps } from "../lib/server/resolve-appearance-html";
@@ -32,6 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
   let title = resolveDocumentTitle({});
   let description = resolveDocumentDescription({});
   let faviconUrl: string | null = null;
+  let appName = resolveAppShortName({});
   let keywords: string | null = null;
 
   try {
@@ -40,7 +47,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description = resolveDocumentDescription(bootstrap);
     // An academy with a logo but no separate favicon showed the browser's
     // generic icon (QA review 1 M7): the logo stands in until one is set.
-    faviconUrl = bootstrap.faviconUrl ?? bootstrap.logoLightUrl ?? bootstrap.logoDarkUrl;
+    faviconUrl = appIconSource(bootstrap);
+    appName = resolveAppShortName(bootstrap);
     description = bootstrap.seoDescription ?? description;
     keywords = bootstrap.seoKeywords ?? null;
   } catch {
@@ -56,7 +64,12 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     ...(keywords ? { keywords } : {}),
-    ...(faviconUrl ? { icons: { icon: faviconUrl } } : {}),
+    icons: {
+      ...(faviconUrl ? { icon: faviconUrl } : {}),
+      apple: { url: appIconPath(180, faviconUrl), sizes: "180x180" },
+    },
+    // On the iPhone home screen: the short name, opening without the browser bar.
+    appleWebApp: { capable: true, title: appName, statusBarStyle: "default" },
   };
 }
 
@@ -177,6 +190,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           </>
         ) : null}
         <ThemeInitScript {...(nonce ? { nonce } : {})} tenantModeDefault={theme.modeDefault} />
+        <InstallPromptCapture {...(nonce ? { nonce } : {})} />
       </head>
       <body suppressHydrationWarning>
         <AppProviders

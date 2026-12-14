@@ -60,6 +60,8 @@ import {
   handleNotificationSourceOutboxEvent,
 } from "../server/notifications/notification.worker";
 
+import { ASSESSMENT_MARKS_CHANGED_EVENT } from "../server/grading/attempt-marks";
+
 import {
   AUTOMATION_WORKER_DESTINATION,
   automationOutboxHandlers,
@@ -201,6 +203,8 @@ export function createCompetencyOutboxConsumers(): Record<string, OutboxHandler[
   appendHandlers(map, "assessment.submitted", competencyOutboxHandlers);
 
   appendHandlers(map, "assessment.graded", competencyOutboxHandlers);
+
+  appendHandlers(map, ASSESSMENT_MARKS_CHANGED_EVENT, competencyOutboxHandlers);
 
   appendHandlers(map, "practice.session_completed", competencyOutboxHandlers);
 

@@ -119,13 +119,13 @@ async function ensureDiscussionPostId(
 
 export async function listLessonComments(tx: TenantTx, ctx: ServiceCtx, lessonId: string) {
   const lesson = await requireLearnerLesson(tx, ctx, lessonId);
-  const features = getEffectiveFeatures(parseContentMetadata(lesson.contentJson));
+  const features = getEffectiveFeatures(lesson);
 
   if (!features.allowComments) {
     throw new AtlasHttpError({
       code: "PERMISSION_DENIED",
       status: 403,
-      message: "Comments are disabled for this lesson.",
+      message: "Comments are turned off for this lesson.",
     });
   }
 
@@ -142,13 +142,13 @@ export async function createLessonComment(
   input: CreateCommentBody,
 ) {
   const lesson = await requireLearnerLesson(tx, ctx, lessonId);
-  const features = getEffectiveFeatures(parseContentMetadata(lesson.contentJson));
+  const features = getEffectiveFeatures(lesson);
 
   if (!features.allowComments) {
     throw new AtlasHttpError({
       code: "PERMISSION_DENIED",
       status: 403,
-      message: "Comments are disabled for this lesson.",
+      message: "Comments are turned off for this lesson.",
     });
   }
 

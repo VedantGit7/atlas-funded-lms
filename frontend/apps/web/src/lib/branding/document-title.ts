@@ -63,6 +63,11 @@ export function resolveDocumentTitle(source: TenantTitleSource): string {
   return `${stripProductSuffix(raw)} LMS`;
 }
 
+/** The name under the home screen icon, where a phone shows about twelve letters. */
+export function resolveAppShortName(source: TenantTitleSource): string {
+  return stripProductSuffix(resolveAcademyName(source) ?? PLATFORM_DEFAULT_TITLE);
+}
+
 export function resolveDocumentDescription(source: TenantTitleSource): string {
   const title = resolveDocumentTitle(source);
   if (title === PLATFORM_DEFAULT_TITLE) {

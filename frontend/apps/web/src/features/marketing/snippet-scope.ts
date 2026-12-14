@@ -13,6 +13,8 @@
  * new staff or credential area cannot default to running tenant code.
  */
 export const SNIPPET_BLOCKED_ROOTS = [
+  // The home screen icon: a picture, not a page.
+  "app-icon",
   // Staff and operator areas.
   "admin",
   "studio",

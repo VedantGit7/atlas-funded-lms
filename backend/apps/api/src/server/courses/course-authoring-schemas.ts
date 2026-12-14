@@ -10,6 +10,8 @@ const coursePricingInputFields = {
   accessTier: courseAccessTierSchema.optional(),
   priceCents: z.coerce.number().int().min(0).max(100_000_000).nullable().optional(),
   currency: z.string().trim().length(3).optional(),
+  /** The crossed-out price shown beside the current one; null removes it. */
+  compareAtPriceCents: z.coerce.number().int().min(0).max(100_000_000).nullable().optional(),
 };
 
 export const studioCourseListQuerySchema = z

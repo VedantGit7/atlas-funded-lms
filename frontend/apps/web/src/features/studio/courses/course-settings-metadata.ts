@@ -35,7 +35,7 @@ export type CourseSettingsCardId =
   | "ios-pricing"
   | "permissions"
   | "ratings-reviews"
-  | "discussions-bookmarks"
+  | "comments"
   | "leaderboard"
   | "gamification"
   | "certificates"
@@ -167,9 +167,9 @@ export const COURSE_SETTINGS_GROUPS: CourseSettingsGroup[] = [
         available: true,
       },
       {
-        id: "discussions-bookmarks",
-        title: "Discussions & Bookmarks",
-        description: "Allow learners to create discussions and bookmark important contents",
+        id: "comments",
+        title: "Comments",
+        description: "Turn comments on this course’s lessons on or off",
         icon: MessageSquare,
         available: true,
       },
