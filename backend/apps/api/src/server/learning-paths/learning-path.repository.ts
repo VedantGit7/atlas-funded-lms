@@ -209,7 +209,8 @@ export async function listPublishedPathsPaginated(args: { tx: Tx; query: Learnin
 
 export async function listStudioPathsPaginated(args: {
   tx: Tx;
-  ownerMembershipId: string;
+  /** Null lists every path in the academy (admins and owners). */
+  ownerMembershipId: string | null;
   query: LearningPathListQuery;
 }) {
   const limit = args.query.limit;
@@ -230,7 +231,7 @@ export async function listStudioPathsPaginated(args: {
       lp.created_at
     from learning_paths lp
     where lp.deleted_at is null
-      and lp.created_by_membership_id = ${args.ownerMembershipId}::uuid
+      and (${args.ownerMembershipId}::uuid is null or lp.created_by_membership_id = ${args.ownerMembershipId}::uuid)
       and (${args.query.status ?? null}::text is null or lp.status::text = ${args.query.status ?? null})
       and (${args.query.type ?? null}::text is null or lp.path_type = ${args.query.type ?? null})
       and (${q}::text is null or lp.title ilike ${q} or coalesce(lp.description, '') ilike ${q})
