@@ -1288,6 +1288,11 @@ select.cert-studio__input {
   color: var(--studio-danger);
 }
 
+.cert-studio__field-error {
+  color: var(--studio-danger);
+  font-size: 12px;
+}
+
 .cert-studio__muted {
   color: var(--studio-on-secondary);
   font-size: 12px;

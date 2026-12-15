@@ -21,7 +21,12 @@ const DEFAULT_VARIABLES: CertificateDesignDocument["variables"] = [
   { key: "recipient_name", label: "Recipient name", sampleValue: "Alex Morgan" },
   { key: "course_title", label: "Course title", sampleValue: "Introduction to Trading" },
   { key: "issue_date", label: "Issue date", sampleValue: "18 July 2026" },
-  { key: "score", label: "Score", sampleValue: "95" },
+  // As long as a real one, so its box gets sized for it.
+  {
+    key: "credential_id",
+    label: "Certificate ID",
+    sampleValue: "cred_0123456789abcdef0123456789abcdef",
+  },
 ];
 
 export type GalleryCategory =

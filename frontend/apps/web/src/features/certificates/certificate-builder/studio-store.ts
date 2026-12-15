@@ -389,17 +389,23 @@ export const StudioStore = types
         return id;
       },
 
-      addImage(src: string): string {
+      /** Adds a picture in its own proportions, at most a third of the page wide or tall. */
+      addImage(src: string, pixels?: { width: number; height: number }): string {
         pushHistory();
+        const { page } = self.doc;
+        const natural = pixels ?? { width: 4, height: 3 };
+        const scale = Math.min(page.width / 3 / natural.width, page.height / 3 / natural.height);
+        const width = natural.width * scale;
+        const height = natural.height * scale;
         const id = genId("image");
         const element: ImageSnapshot = {
           id,
           type: "image",
           src,
-          x: 60,
-          y: 60,
-          width: 160,
-          height: 120,
+          x: (page.width - width) / 2,
+          y: (page.height - height) / 2,
+          width,
+          height,
           zIndex: nextZIndex(),
           name: "Image",
           opacity: 1,

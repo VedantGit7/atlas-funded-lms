@@ -122,6 +122,14 @@ export function assertAllowedMimeType(args: { purpose: AssetPurpose; contentType
     return;
   }
 
+  // Printed into certificates, so a picture only: never something that runs.
+  if (args.purpose === "certificate.template") {
+    if (!OG_IMAGE_MIME_TYPES.has(contentType)) {
+      throw new Error("UNSUPPORTED_CERTIFICATE_IMAGE_TYPE");
+    }
+    return;
+  }
+
   if (args.purpose === "certificate.render") {
     if (contentType !== "application/pdf") {
       throw new Error("UNSUPPORTED_CERTIFICATE_RENDER_TYPE");

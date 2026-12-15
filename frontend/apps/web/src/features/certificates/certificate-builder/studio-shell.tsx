@@ -54,6 +54,7 @@ import {
 import { createStudioStore, type ElementInstance, type StudioStoreInstance } from "./studio-store";
 import { StudioDocPreview } from "./studio-doc-preview";
 import { formatPageSize } from "./studio-units";
+import { CERTIFICATE_IMAGE_ACCEPT, uploadCertificateImage } from "./upload-certificate-image";
 import { STARTER_TEMPLATES, getHomeStarters, type StarterTemplate } from "./starter-templates";
 
 const CertificateStudioCanvas = dynamic(
@@ -361,10 +362,14 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
       try {
         const { renderCertificatePreviewHtml } = await import("./render/render-certificate");
         const { sampleDataFromVariables } = await import("./render/design-to-html");
-        const { html } = await renderCertificatePreviewHtml(doc, sampleDataFromVariables(doc), {
-          watermark: true,
-          showBleedSafe: store.showGuides,
-        });
+        const { embedUploadedImages, fitCertificateHtml } =
+          await import("./render/fit-certificate-text");
+        const rendered = await renderCertificatePreviewHtml(
+          await embedUploadedImages(doc),
+          sampleDataFromVariables(doc),
+          { watermark: true, showBleedSafe: store.showGuides },
+        );
+        const html = await fitCertificateHtml(rendered.html);
         setPreview({ open: true, loading: false, html, error: null });
       } catch (error) {
         setPreview({
@@ -381,10 +386,32 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
     setPreview({ open: false, loading: false, html: "", error: null });
   }, []);
 
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [imageUpload, setImageUpload] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+
   const handleAddImage = useCallback(() => {
-    const url = window.prompt("Image URL");
-    if (url && url.trim().length > 0) store.addImage(url.trim());
-  }, [store]);
+    imageInputRef.current?.click();
+  }, []);
+
+  const handleImageChosen = useCallback(
+    async (file: File) => {
+      setImageUpload({ busy: true, error: null });
+      try {
+        const image = await uploadCertificateImage(file);
+        store.addImage(image.src, image);
+        setImageUpload({ busy: false, error: null });
+      } catch (error) {
+        setImageUpload({
+          busy: false,
+          error: error instanceof Error ? error.message : "The image couldn't be uploaded.",
+        });
+      }
+    },
+    [store],
+  );
 
   const applyStarter = useCallback(
     (starter: StarterTemplate) => {
@@ -840,9 +867,10 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
                       type="button"
                       className="cert-studio__element-tile"
                       onClick={handleAddImage}
+                      disabled={imageUpload.busy}
                     >
                       <Image size={18} strokeWidth={1.75} aria-hidden="true" />
-                      Image
+                      {imageUpload.busy ? "Uploading…" : "Image"}
                     </button>
                     <button
                       type="button"
@@ -875,6 +903,23 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
                       Heading
                     </button>
                   </div>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept={CERTIFICATE_IMAGE_ACCEPT}
+                    hidden
+                    aria-label="Upload an image"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void handleImageChosen(file);
+                    }}
+                  />
+                  {imageUpload.error ? (
+                    <p className="cert-studio__field-error" role="alert">
+                      {imageUpload.error}
+                    </p>
+                  ) : null}
                 </section>
 
                 <section className="cert-studio__section">
@@ -905,9 +950,14 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
                   </div>
                 </section>
               </div>
-              <button type="button" className="cert-studio__add-asset" onClick={handleAddImage}>
+              <button
+                type="button"
+                className="cert-studio__add-asset"
+                onClick={handleAddImage}
+                disabled={imageUpload.busy}
+              >
                 <CirclePlus size={18} className="cert-studio__add-asset-icon" aria-hidden="true" />
-                Add asset
+                {imageUpload.busy ? "Uploading…" : "Upload image"}
               </button>
             </>
           ) : null}

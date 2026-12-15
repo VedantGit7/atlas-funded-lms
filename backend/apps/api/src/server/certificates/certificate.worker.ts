@@ -19,6 +19,9 @@ import {
 } from "./certificate-pdf-store";
 import { certificateDesignDocumentSchema } from "./certificate-design-document";
 import type { CertificateDesignDocument } from "./certificate-design-document";
+import { loadCertificateArtwork, withCertificateArtwork } from "./certificate-images";
+import type { CertificateArtwork } from "./certificate-images";
+import { certificateVerificationUrl, resolveCertificateOrigin } from "./certificate-public-url";
 
 export const CERTIFICATE_WORKER_DESTINATION = "certificates";
 
@@ -28,6 +31,7 @@ type PreparedRender = {
   jobId: string;
   design: CertificateDesignDocument;
   mergeData: Record<string, string>;
+  artwork: CertificateArtwork;
 };
 
 /**
@@ -62,7 +66,12 @@ async function prepareCertificatePdfRender(
     format: "pdf",
   });
 
-  const mergeData = certificatePdfMergeData(parsed.data, certificate);
+  const origin = await resolveCertificateOrigin(tx, args.tenantId);
+  const mergeData = certificatePdfMergeData(
+    parsed.data,
+    certificate,
+    certificateVerificationUrl(origin, certificate.credential_id),
+  );
 
   return {
     certificateId: certificate.id,
@@ -70,6 +79,7 @@ async function prepareCertificatePdfRender(
     jobId,
     design: parsed.data,
     mergeData,
+    artwork: await loadCertificateArtwork(tx, parsed.data, origin),
   };
 }
 
@@ -107,7 +117,7 @@ export async function processCertificateIssuedPdf(args: {
   let artifacts: CertificateArtifacts;
   try {
     artifacts = await renderCertificateArtifacts({
-      designSnapshotJson: prepared.design,
+      designSnapshotJson: await withCertificateArtwork(prepared.design, prepared.artwork),
       mergeData: prepared.mergeData,
       ...(prepared.mergeData["verification_url"]
         ? { verificationUrl: prepared.mergeData["verification_url"] }

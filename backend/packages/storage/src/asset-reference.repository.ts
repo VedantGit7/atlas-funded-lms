@@ -141,6 +141,28 @@ export async function findReadyCourseCover(
   return rows[0] ?? null;
 }
 
+export type CertificateImageRow = {
+  id: string;
+  bucket: string;
+  object_key: string;
+  content_type: string;
+};
+
+/** Confirmed images uploaded in the certificate designer, of the current tenant. */
+export async function findReadyCertificateImages(
+  tx: TenantTx,
+  assetReferenceIds: readonly string[],
+): Promise<CertificateImageRow[]> {
+  return tx.$queryRaw<CertificateImageRow[]>`
+    SELECT id::text, bucket, object_key, content_type
+    FROM storage_references
+    WHERE id = ANY(${[...assetReferenceIds]}::uuid[])
+      AND tenant_id = app.current_tenant_id()
+      AND purpose = 'certificate.template'
+      AND status = 'READY'
+  `;
+}
+
 /**
  * Uploads that were signed but never confirmed, older than `before`. A signed
  * upload URL lasts minutes, so these will never complete.

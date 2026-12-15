@@ -209,9 +209,14 @@ export function createEmptyDesignDocument(): CertificateDesignDocument {
         sampleValue: "Introduction to Trading",
       },
       {
-        key: "score",
-        label: "Score",
-        sampleValue: "95",
+        key: "issue_date",
+        label: "Issue date",
+        sampleValue: "18 July 2026",
+      },
+      {
+        key: "credential_id",
+        label: "Certificate ID",
+        sampleValue: "cred_0123456789abcdef0123456789abcdef",
       },
     ],
   };

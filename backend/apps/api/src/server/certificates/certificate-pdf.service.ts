@@ -37,8 +37,9 @@ export type RenderCertificatePdfInput = {
 export function certificatePdfMergeData(
   design: CertificateDesignDocument,
   certificate: IssuedCertificateFields,
+  verificationUrl: string,
 ): Record<string, string> {
-  return issuedCertificateMergeData(design, certificate);
+  return issuedCertificateMergeData(design, certificate, verificationUrl);
 }
 
 /**

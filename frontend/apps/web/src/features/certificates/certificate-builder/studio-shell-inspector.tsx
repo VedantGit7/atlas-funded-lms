@@ -5,7 +5,7 @@
  */
 
 import { observer } from "mobx-react-lite";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -16,6 +16,11 @@ import {
   Database,
 } from "lucide-react";
 import type { DocumentUnit } from "./studio-units";
+import {
+  backgroundWillBeCropped,
+  CERTIFICATE_IMAGE_ACCEPT,
+  uploadCertificateImage,
+} from "./upload-certificate-image";
 import { type AlignMode, type ElementInstance, type StudioStoreInstance } from "./studio-store";
 
 const FONT_FAMILIES: { label: string; value: string }[] = [
@@ -164,6 +169,29 @@ export const PageSetupPanel = observer(function PageSetupPanel({
   );
   const [imageUrl, setImageUrl] = useState(background.type === "image" ? background.value : "");
 
+  const backgroundInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [backgroundPixels, setBackgroundPixels] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const uploadBackground = async (file: File) => {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const image = await uploadCertificateImage(file);
+      setImageUrl(image.src);
+      setBackgroundPixels(image);
+      store.setBackground({ type: "image", value: image.src });
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "The image couldn't be uploaded.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const applyImageUrl = (url: string) => {
     const trimmed = url.trim();
     if (trimmed.length > 0) {
@@ -304,9 +332,44 @@ export const PageSetupPanel = observer(function PageSetupPanel({
 
         {bgMode === "image" ? (
           <>
+            <input
+              ref={backgroundInputRef}
+              type="file"
+              accept={CERTIFICATE_IMAGE_ACCEPT}
+              hidden
+              aria-label="Upload a background image"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void uploadBackground(file);
+              }}
+            />
+            <button
+              type="button"
+              className="cert-studio__btn cert-studio__btn--sm"
+              disabled={uploading}
+              onClick={() => backgroundInputRef.current?.click()}
+            >
+              {uploading ? "Uploading…" : "Upload background image"}
+            </button>
+            <p className="cert-studio__muted">
+              PNG, JPG or WebP, up to 10 MB. For A4 landscape, 3508 × 2480 px prints sharply.
+            </p>
+            {uploadError ? (
+              <p className="cert-studio__field-error" role="alert">
+                {uploadError}
+              </p>
+            ) : null}
+            {background.type === "image" &&
+            backgroundPixels &&
+            backgroundWillBeCropped(backgroundPixels, page) ? (
+              <p className="cert-studio__muted" role="status">
+                This image is a different shape from the page, so its edges are trimmed to fit.
+              </p>
+            ) : null}
             <div className="cert-studio__field">
               <label className="cert-studio__field-label" htmlFor="page-bg-image">
-                Image URL
+                Or use an image address
               </label>
               <input
                 id="page-bg-image"
@@ -315,6 +378,7 @@ export const PageSetupPanel = observer(function PageSetupPanel({
                 value={imageUrl}
                 onChange={(event) => {
                   setImageUrl(event.target.value);
+                  setBackgroundPixels(null);
                 }}
                 onBlur={() => {
                   applyImageUrl(imageUrl);
