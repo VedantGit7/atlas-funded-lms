@@ -1,3 +1,4 @@
+import { courseListQuerySchema } from "../../../backend/apps/api/src/server/courses/schemas";
 import { existsSync, readFileSync } from "node:fs";
 
 import { resolve } from "node:path";
@@ -331,14 +332,18 @@ describe("F6 admin depth", () => {
     expect(gamificationPage).toContain("ENTITLEMENT_REQUIRED");
   });
 
-  it("certificate issue flow uses course source options", () => {
-    const certificatesPage = readFileSync(
-      resolve(webRoot, "app/admin/certificates/page.tsx"),
+  it("certificate issue flow asks for courses in a way the API accepts", () => {
+    const search = readFileSync(
+      resolve(webRoot, "features/certificates/issue-certificate-search.ts"),
       "utf8",
     );
 
-    expect(certificatesPage).toContain("/api/v1/courses?limit=25&status=PUBLISHED");
-
-    expect(certificatesPage).toContain("sourceOptions");
+    // "status" needs view=studio: sending it alone was refused, and the form
+    // had no courses to pick (staging, 15 Dec).
+    expect(search).toContain("/api/v1/courses?");
+    expect(search).not.toContain('PUBLISHED"');
+    expect(
+      courseListQuerySchema.safeParse({ limit: "20", sort: "title_asc", q: "trading" }).success,
+    ).toBe(true);
   });
 });

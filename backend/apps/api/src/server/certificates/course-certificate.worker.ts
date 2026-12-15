@@ -1,10 +1,14 @@
+import { z } from "zod";
 import { withTenantTx } from "@atlas/db";
 import {
   gamificationAssessmentGradedPayloadSchema,
   gamificationAssessmentSubmittedPayloadSchema,
   lessonCompletedPayloadSchema,
 } from "../gamification/gamification-event.schemas";
-import { handleCourseCertificateSourceEvent } from "./course-certificate-issuance.service";
+import {
+  handleCourseCertificateSourceEvent,
+  issueHeldCourseCertificates,
+} from "./course-certificate-issuance.service";
 import { isCertificateFeatureEnabled } from "./certificate-feature-flags";
 import { processCertificateOutboxBatch } from "./certificate-worker-router";
 import { isDeployedRuntime } from "@atlas/core/config/runtime-environment";
@@ -15,7 +19,10 @@ const COURSE_CERTIFICATE_SOURCE_EVENTS = [
   "lesson.completed",
   "assessment.submitted",
   "assessment.graded",
+  "membership.name_added",
 ] as const;
+
+const nameAddedPayloadSchema = z.object({ membershipId: z.uuid() });
 
 export async function handleCourseCertificateOutboxEvent(event: {
   id: string;
@@ -32,17 +39,22 @@ export async function handleCourseCertificateOutboxEvent(event: {
   if (
     event.eventType !== "lesson.completed" &&
     event.eventType !== "assessment.submitted" &&
-    event.eventType !== "assessment.graded"
+    event.eventType !== "assessment.graded" &&
+    event.eventType !== "membership.name_added"
   ) {
     return;
   }
 
   // Validate known payload shapes; ignore malformed events quietly after parse throws upstream.
+  const nameAdded =
+    event.eventType === "membership.name_added"
+      ? nameAddedPayloadSchema.parse(event.payload)
+      : null;
   if (event.eventType === "lesson.completed") {
     lessonCompletedPayloadSchema.parse(event.payload);
   } else if (event.eventType === "assessment.submitted") {
     gamificationAssessmentSubmittedPayloadSchema.parse(event.payload);
-  } else {
+  } else if (event.eventType === "assessment.graded") {
     gamificationAssessmentGradedPayloadSchema.parse(event.payload);
   }
 
@@ -53,6 +65,14 @@ export async function handleCourseCertificateOutboxEvent(event: {
       allowAnonymousTenantRead: true,
     },
     async (tx) => {
+      if (nameAdded) {
+        await issueHeldCourseCertificates(
+          tx,
+          { tenantId, requestId: event.requestId },
+          { membershipId: nameAdded.membershipId, sourceEventId: event.id },
+        );
+        return;
+      }
       await handleCourseCertificateSourceEvent(
         tx,
         { tenantId, requestId: event.requestId },

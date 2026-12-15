@@ -159,8 +159,27 @@ async function seedPublishedTemplate(fixture: CertificateFixture): Promise<strin
   });
 }
 
+/** Certificates are only issued to learners with a name. Null leaves them without one. */
+export async function setLearnerName(fixture: AssessmentFixture, name: string | null) {
+  await withTenantTx(authoringTenantTx(fixture), async (tx) => {
+    await tx.$executeRaw`
+      insert into member_profiles (id, tenant_id, membership_id, display_name, created_at, updated_at)
+      values (
+        ${randomUUID()}::uuid,
+        ${fixture.tenantId}::uuid,
+        ${fixture.learnerMembershipId}::uuid,
+        ${name},
+        now(),
+        now()
+      )
+      on conflict (membership_id) do update set display_name = excluded.display_name
+    `;
+  });
+}
+
 export async function createCertificateFixture(): Promise<CertificateFixture> {
   const assessmentFixture = await createAssessmentFixture();
+  await setLearnerName(assessmentFixture, "Priya Shah");
   await seedCertificationEntitlement(assessmentFixture);
   await seedCertificateWorkflows(assessmentFixture);
   const draftTemplateId = await seedDraftTemplate(assessmentFixture);

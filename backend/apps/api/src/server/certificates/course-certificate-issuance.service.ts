@@ -1,4 +1,5 @@
 import type { TenantTx } from "@atlas/db";
+import { CERTIFICATE_RECIPIENT_NAME_MISSING } from "./certificate.errors";
 import { issueCertificate } from "./certificate.service";
 import {
   evaluateCourseCertificateEligibility,
@@ -159,8 +160,36 @@ export async function maybeIssueCourseCertificate(
     return { status: "issued", certificateId: issued.data.id };
   } catch (error) {
     const message = error instanceof Error ? error.message : "ISSUE_FAILED";
+    // Held, not lost: saving a name issues it (issueHeldCourseCertificates).
+    if (message === CERTIFICATE_RECIPIENT_NAME_MISSING) {
+      return { status: "skipped", reason: "RECIPIENT_NAME_MISSING" };
+    }
     return { status: "skipped", reason: `ISSUE_FAILED:${message}` };
   }
+}
+
+/** Issues the course certificates a learner earned before they had a name. */
+export async function issueHeldCourseCertificates(
+  tx: TenantTx,
+  ctx: { tenantId: string; requestId: string },
+  args: { membershipId: string; sourceEventId: string },
+): Promise<CourseCertificateIssuanceOutcome[]> {
+  const courseIds = await courseCertificateIssuanceRepository.listCoursesWithoutCertificate(
+    tx,
+    ctx.tenantId,
+    args.membershipId,
+  );
+  const outcomes: CourseCertificateIssuanceOutcome[] = [];
+  for (const courseId of courseIds) {
+    outcomes.push(
+      await maybeIssueCourseCertificate(
+        tx,
+        { ...ctx, actorMembershipId: args.membershipId },
+        { courseId, ...args },
+      ),
+    );
+  }
+  return outcomes;
 }
 
 export async function handleCourseCertificateSourceEvent(

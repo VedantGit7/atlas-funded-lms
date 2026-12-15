@@ -89,6 +89,13 @@ export function certificateIssueConflict(message: string): AtlasHttpError {
   });
 }
 
+export const CERTIFICATE_RECIPIENT_NAME_MISSING =
+  "This learner has no name on their profile. Add one, then issue the certificate.";
+
+export function certificateRecipientNameMissing(): AtlasHttpError {
+  return certificateIssueConflict(CERTIFICATE_RECIPIENT_NAME_MISSING);
+}
+
 export function certificateRevokeConflict(message: string): AtlasHttpError {
   return new AtlasHttpError({
     code: "VALIDATION_ERROR",

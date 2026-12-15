@@ -3,6 +3,7 @@ export const APPROVED_EVENT_TYPES = new Set<string>([
   "tenant.state_changed",
   "membership.created",
   "membership.status_changed",
+  "membership.name_added",
   "role.assigned",
   "role.revoked",
   "permission.changed",

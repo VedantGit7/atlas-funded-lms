@@ -244,6 +244,26 @@ export const certificateRepository = {
     return rows[0]?.display_name ?? null;
   },
 
+  /** Who a certificate is for, as the list shows it: never the member ID. */
+  async recipientLabel(
+    tx: TenantTx,
+    certificate: { membership_id: string; recipient_name: string | null },
+  ): Promise<string | null> {
+    const rows = await tx.$queryRaw<Array<{ label: string | null }>>`
+      select coalesce(
+          nullif(btrim(mp.display_name), ''),
+          nullif(btrim(${certificate.recipient_name}::text), ''),
+          ap.email
+        ) as label
+      from memberships m
+      left join member_profiles mp on mp.membership_id = m.id
+      left join auth_principals ap on ap.id = m.auth_principal_id
+      where m.id = ${certificate.membership_id}::uuid
+      limit 1
+    `;
+    return rows[0]?.label ?? certificate.recipient_name;
+  },
+
   async courseTitle(tx: TenantTx, courseId: string): Promise<string | null> {
     const rows = await tx.$queryRaw<Array<{ title: string }>>`
       select title

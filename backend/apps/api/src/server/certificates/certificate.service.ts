@@ -35,6 +35,7 @@ import {
   certificateImageNotReady,
   certificateIssueConflict,
   certificateNotFound,
+  certificateRecipientNameMissing,
   certificateRevokeConflict,
   certificateTemplateKeyConflict,
   certificateTemplateNotApprovable,
@@ -662,6 +663,8 @@ export async function listCertificates(tx: TenantTx, ctx: ServiceCtx, query: Cer
       nextCursor: hasMore && last != null ? last.id : null,
       hasMore,
     },
+    recipientNameMissing:
+      (await certificateRepository.membershipDisplayName(tx, ctx.actorMembershipId)) == null,
   };
 }
 
@@ -673,7 +676,7 @@ export async function getCertificate(tx: TenantTx, ctx: ServiceCtx, certificateI
     data: mapCertificateDto({
       ...row,
       template_name: template?.name ?? "Certificate",
-      recipient_label: row.recipient_name,
+      recipient_label: await certificateRepository.recipientLabel(tx, row),
     }),
   };
 }
@@ -755,6 +758,8 @@ export async function issueCertificate(
     tx,
     input.recipientMembershipId,
   );
+  // A certificate is made once and kept, so it never goes out with a blank name.
+  if (!recipientName) throw certificateRecipientNameMissing();
   const courseTitle =
     input.source.type === "course"
       ? await certificateRepository.courseTitle(tx, input.source.id)
