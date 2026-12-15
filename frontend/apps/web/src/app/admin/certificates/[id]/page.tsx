@@ -27,7 +27,7 @@ export default async function AdminCertificateDetailPage({
       `/api/v1/certificates/${id}`,
     );
     const recipient =
-      certificate.recipientName ?? certificate.recipientLabel ?? certificate.membershipId;
+      certificate.recipientName?.trim() || certificate.recipientLabel?.trim() || "Unnamed member";
 
     return (
       <AdminPageGate screenId="T13" state="ready" title="Certificate details">

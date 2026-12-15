@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, FileText, Loader2, Receipt, Search } from "lucide-react";
+import { ChevronDown, FileText, Loader2, Receipt, Search, UserRound } from "lucide-react";
 import { cn } from "@atlas/design-system";
 import { clientApi, ClientApiError } from "../../../lib/client-api";
 import { ProgressReveal } from "../../progress/components/ProgressReveal";
@@ -22,6 +22,7 @@ const PAGE_LIMIT = 12;
 type CertificateListResponse = {
   data: CertificateDto[];
   page: { nextCursor: string | null; hasMore: boolean };
+  recipientNameMissing?: boolean | undefined;
 };
 
 type LearnerCertificatesClientProps = {
@@ -111,6 +112,33 @@ export function LearnerCertificatesClient({
 
   return (
     <div className="space-y-6">
+      {initial.recipientNameMissing ? (
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-3">
+            <UserRound
+              className="mt-0.5 h-5 w-5 shrink-0 text-primary"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">
+                Add your name to get your certificates
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Your name is printed on each certificate. Course certificates you have already
+                earned are made once you save it.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/profile"
+            className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Add your name
+          </Link>
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="relative w-full lg:max-w-sm">
           <Search

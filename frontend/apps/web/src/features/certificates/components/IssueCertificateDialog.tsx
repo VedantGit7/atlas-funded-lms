@@ -3,28 +3,20 @@
 import { Award, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ClientApiError, clientApi } from "../../../lib/client-api";
+import { searchPublishedCourses, searchRecipients } from "../issue-certificate-search";
+import { CertificateSearchField, type CertificateSearchOption } from "./CertificateSearchField";
 import { CertificateSelectField } from "./CertificateSelectField";
 import {
   errorBannerClassName,
-  helperClassName,
   outlineButtonClassName,
   primaryButtonClassName,
 } from "./certificate-template-admin-shared";
-
-type SourceOption = {
-  type: "course" | "learning_path" | "assessment";
-  id: string;
-  label: string;
-};
 
 type IssueCertificateDialogProps = {
   open: boolean;
   onClose: () => void;
   onSuccess: () => void;
   templates: Array<{ id: string; name: string }>;
-  members: Array<{ id: string; label: string }>;
-  sourceOptions: SourceOption[];
-  defaultSource: { type: "course" | "learning_path" | "assessment"; id: string };
 };
 
 export function IssueCertificateDialog({
@@ -32,13 +24,11 @@ export function IssueCertificateDialog({
   onClose,
   onSuccess,
   templates,
-  members,
-  sourceOptions,
-  defaultSource,
 }: IssueCertificateDialogProps) {
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [recipientMembershipId, setRecipientMembershipId] = useState(members[0]?.id ?? "");
-  const [sourceKey, setSourceKey] = useState(`${defaultSource.type}:${defaultSource.id}`);
+  // Nobody is picked to begin with: a certificate can't be taken back quietly.
+  const [recipient, setRecipient] = useState<CertificateSearchOption | null>(null);
+  const [course, setCourse] = useState<CertificateSearchOption | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,13 +64,7 @@ export function IssueCertificateDialog({
     setMessage(null);
     setRequestId(null);
 
-    const selectedSource = sourceOptions.find(
-      (option) => `${option.type}:${option.id}` === sourceKey,
-    );
-    if (!selectedSource) {
-      setMessage("Select a valid completion source.");
-      return;
-    }
+    if (!recipient || !course) return;
 
     setBusy(true);
     try {
@@ -88,20 +72,21 @@ export function IssueCertificateDialog({
         "/api/v1/certificates/issue",
         {
           templateId,
-          recipientMembershipId,
-          source: {
-            type: selectedSource.type,
-            id: selectedSource.id,
-          },
+          recipientMembershipId: recipient.id,
+          source: { type: "course", id: course.id },
         },
         "issue-certificate",
       );
+      setRecipient(null);
+      setCourse(null);
       onSuccess();
       onClose();
     } catch (caught) {
       if (caught instanceof ClientApiError) {
         setMessage(caught.message);
         setRequestId(caught.requestId);
+      } else {
+        setMessage("The certificate couldn't be issued. Try again.");
       }
     } finally {
       setBusy(false);
@@ -121,7 +106,7 @@ export function IssueCertificateDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-2xl motion-safe:animate-[admin-dialog-in_0.2s_cubic-bezier(0.16,1,0.3,1)]"
+        className="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-2xl motion-safe:animate-[admin-dialog-in_0.2s_cubic-bezier(0.16,1,0.3,1)]"
         onClick={(event) => {
           event.stopPropagation();
         }}
@@ -148,38 +133,41 @@ export function IssueCertificateDialog({
           </button>
         </div>
 
-        <div className="flex flex-col gap-4 px-6 py-5">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-5">
           <CertificateSelectField
             label="Template"
             value={templateId}
             onChange={setTemplateId}
             portalZIndex={130}
+            placeholder="No published designs yet"
             options={templates.map((template) => ({ value: template.id, label: template.name }))}
           />
 
-          <CertificateSelectField
-            label="Recipient"
-            value={recipientMembershipId}
-            onChange={setRecipientMembershipId}
-            portalZIndex={130}
-            options={members.map((member) => ({ value: member.id, label: member.label }))}
+          <CertificateSearchField
+            label="Learner"
+            placeholder="Search by name or email"
+            emptyMessage="This academy has no active members yet."
+            errorMessage="Learners couldn't be loaded."
+            value={recipient}
+            onChange={(option) => {
+              setRecipient(option);
+              setMessage(null);
+            }}
+            search={searchRecipients}
           />
 
-          <div className="flex flex-col gap-1.5">
-            <CertificateSelectField
-              label="Completion source"
-              value={sourceKey}
-              onChange={setSourceKey}
-              portalZIndex={130}
-              options={sourceOptions.map((option) => ({
-                value: `${option.type}:${option.id}`,
-                label: option.label,
-              }))}
-            />
-            <span className={helperClassName}>
-              The course, learning path, or assessment this certificate reflects completion of.
-            </span>
-          </div>
+          <CertificateSearchField
+            label="Course"
+            placeholder="Search published courses"
+            emptyMessage="There are no published courses yet. Publish one first."
+            errorMessage="Courses couldn't be loaded."
+            value={course}
+            onChange={(option) => {
+              setCourse(option);
+              setMessage(null);
+            }}
+            search={searchPublishedCourses}
+          />
 
           {message ? (
             <div className={errorBannerClassName}>
@@ -203,7 +191,7 @@ export function IssueCertificateDialog({
           <button
             type="button"
             className={primaryButtonClassName}
-            disabled={busy}
+            disabled={busy || !templateId || !recipient || !course}
             onClick={() => void submit()}
           >
             {busy ? "Issuing…" : "Issue certificate"}

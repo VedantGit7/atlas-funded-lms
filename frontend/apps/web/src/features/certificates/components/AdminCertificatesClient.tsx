@@ -15,21 +15,11 @@ type CertificateDto = z.infer<typeof certificateDtoSchema>;
 type AdminCertificatesClientProps = {
   initialCertificates: CertificateDto[];
   templates: Array<{ id: string; name: string }>;
-  members: Array<{ id: string; label: string }>;
-  sourceOptions: Array<{
-    type: "course" | "learning_path" | "assessment";
-    id: string;
-    label: string;
-  }>;
-  defaultSource: { type: "course" | "learning_path" | "assessment"; id: string };
 };
 
 export function AdminCertificatesClient({
   initialCertificates,
   templates,
-  members,
-  sourceOptions,
-  defaultSource,
 }: AdminCertificatesClientProps) {
   const [certificates, setCertificates] = useState(initialCertificates);
   const [issueOpen, setIssueOpen] = useState(false);
@@ -107,9 +97,6 @@ export function AdminCertificatesClient({
           void refresh();
         }}
         templates={templates}
-        members={members}
-        sourceOptions={sourceOptions}
-        defaultSource={defaultSource}
       />
       <RevokeCertificateDialog
         open={revokeTarget != null}

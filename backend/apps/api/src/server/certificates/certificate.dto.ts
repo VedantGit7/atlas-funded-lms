@@ -96,6 +96,8 @@ export const certificateListResponseSchema = z.object({
     nextCursor: z.uuid().nullable(),
     hasMore: z.boolean(),
   }),
+  /** The viewer has no name yet, so certificates they earn are waiting for one. */
+  recipientNameMissing: z.boolean().optional(),
 });
 
 export const certificateDetailResponseSchema = z.object({

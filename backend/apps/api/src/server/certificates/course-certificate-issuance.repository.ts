@@ -198,6 +198,44 @@ export const courseCertificateIssuanceRepository = {
   },
 
   /**
+   * Courses that give certificates, where this learner has done some work and
+   * has never had one. Whether one is due is still decided by the course's rules.
+   */
+  async listCoursesWithoutCertificate(
+    tx: TenantTx,
+    tenantId: string,
+    membershipId: string,
+  ): Promise<string[]> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      select c.id::text
+      from courses c
+      where c.tenant_id = ${tenantId}::uuid
+        and c.deleted_at is null
+        and c.status = 'PUBLISHED'
+        and c.metadata_json->'tags'->'studioFeatures'->>'certificate' = 'true'
+        and exists (
+          select 1
+          from lesson_progress lp
+          inner join lessons l on l.id = lp.lesson_id and l.deleted_at is null
+          inner join course_modules m on m.id = l.module_id and m.tenant_id = l.tenant_id
+          where m.course_id = c.id
+            and lp.tenant_id = c.tenant_id
+            and lp.membership_id = ${membershipId}::uuid
+        )
+        and not exists (
+          select 1
+          from certificates cert
+          where cert.tenant_id = c.tenant_id
+            and cert.membership_id = ${membershipId}::uuid
+            and cert.metadata_json->'source'->>'type' = 'course'
+            and cert.metadata_json->'source'->>'id' = c.id::text
+        )
+      order by c.id
+    `;
+    return rows.map((row) => row.id);
+  },
+
+  /**
    * The design a course certificate is issued with: the course's own pick
    * while it is still published, otherwise the academy's newest published
    * design (QA S1.12). Null when the academy has none published.

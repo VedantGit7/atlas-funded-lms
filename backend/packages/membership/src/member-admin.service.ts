@@ -608,6 +608,22 @@ export async function updateMemberProfile(
     },
   );
 
+  // A certificate waits until its learner has a name to print on it.
+  if (!before?.displayName?.trim() && updated.displayName?.trim()) {
+    await outbox.publish(tx, {
+      ctx: {
+        tenantId: ctx.tenantId,
+        actorMembershipId: ctx.actorMembershipId,
+        requestId: ctx.requestId,
+      },
+      eventType: "membership.name_added",
+      aggregateType: "membership",
+      aggregateId: membershipId,
+      payload: { tenantId: ctx.tenantId, membershipId },
+      idempotencyKey: `${ctx.requestId}:membership-name-added:${membershipId}`,
+    });
+  }
+
   return {
     data: mapProfile(updated) ?? {
       id: updated.id,
