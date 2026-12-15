@@ -1,10 +1,19 @@
 import { buildTenantStorageKey } from "../../backend/packages/storage/src/key-builder";
+import type { CertificateImageRow } from "../../backend/packages/storage/src/certificate-image.service";
 import type { StorageProvider } from "../../backend/packages/storage/src/providers/storage-provider";
 import {
   certificateDesignDocumentSchema,
   createEmptyDesignDocument,
   type CertificateDesignPage,
 } from "../../backend/apps/api/src/server/certificates/certificate-design-document";
+import {
+  certificateImageIds,
+  withCertificateArtwork,
+} from "../../backend/apps/api/src/server/certificates/certificate-images";
+import {
+  certificateOriginFor,
+  certificateVerificationUrl,
+} from "../../backend/apps/api/src/server/certificates/certificate-public-url";
 import {
   certificatePdfMergeData,
   renderCertificatePdfBuffer,
@@ -52,6 +61,7 @@ type Row = {
   recipient_name: string | null;
   course_title: string | null;
   issued_at: Date | null;
+  hostname: string | null;
   design: unknown;
 };
 
@@ -171,6 +181,13 @@ export async function backfillCertificatePdfs(options: {
     const { rows } = await client.query<Row>(
       `select id::text, tenant_id::text, r2_object_key, credential_id, recipient_name, course_title,
               issued_at,
+              (select d.hostname
+                 from tenant_domains d
+                where d.tenant_id = certificates.tenant_id
+                  and d.status = 'ACTIVE'
+                  and d.deleted_at is null
+                order by d.is_primary desc, d.created_at asc
+                limit 1) as hostname,
               coalesce(
                 design_snapshot_json,
                 (select t.template_json
@@ -218,9 +235,25 @@ export async function backfillCertificatePdfs(options: {
       if (!options.apply) continue;
 
       try {
-        const mergeData = certificatePdfMergeData(design, row);
+        const origin = certificateOriginFor(row.hostname);
+        const mergeData = certificatePdfMergeData(
+          design,
+          row,
+          certificateVerificationUrl(origin, row.credential_id),
+        );
+        const { rows: images } = await client.query<CertificateImageRow>(
+          `select id::text, bucket, object_key, content_type
+             from storage_references
+            where tenant_id = $1::uuid
+              and id = any($2::uuid[])
+              and purpose = 'certificate.template'
+              and status = 'READY'`,
+          [row.tenant_id, certificateImageIds(design)],
+        );
         const pdf = await render({
-          designSnapshotJson: design,
+          designSnapshotJson: await withCertificateArtwork(design, { origin, images }, (image) =>
+            options.provider.getObjectBody({ bucket: image.bucket, key: image.object_key }),
+          ),
           mergeData,
           ...(mergeData["verification_url"]
             ? { verificationUrl: mergeData["verification_url"] }

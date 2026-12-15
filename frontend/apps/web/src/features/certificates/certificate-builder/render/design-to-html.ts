@@ -185,6 +185,15 @@ function elementBaseStyle(element: CertificateDesignElement, unit: DocumentUnit)
     .join(";");
 }
 
+/**
+ * Text that changes from one certificate to the next (a name, a course title)
+ * shrinks to fit its box instead of being cut off. Fixed text is the
+ * designer's own choice and is left alone, unless the design asks for it.
+ */
+function shrinksToFit(element: CertificateTextElement): boolean {
+  return element.autoFit ?? (Boolean(element.variableKey) || element.text.includes("{{"));
+}
+
 function renderTextElement(
   element: CertificateTextElement,
   doc: CertificateDesignDocument,
@@ -216,7 +225,8 @@ function renderTextElement(
     "word-wrap:break-word",
   ].join(";");
 
-  return `<div data-element-id="${escapeHtml(element.id)}" data-type="text" style="${style}">${content}</div>`;
+  const fit = shrinksToFit(element) ? " data-fit" : "";
+  return `<div data-element-id="${escapeHtml(element.id)}" data-type="text"${fit} style="${style}">${content}</div>`;
 }
 
 function renderShapeElement(

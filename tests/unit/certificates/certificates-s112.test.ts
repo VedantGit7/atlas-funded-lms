@@ -76,18 +76,22 @@ const design = certificateDesignDocumentSchema.parse({
 
 describe("what an issued certificate prints", () => {
   it("fills in the learner, the course and the issue date", () => {
-    const data = issuedCertificateMergeData(design, {
-      recipient_name: "Priya Shah",
-      course_title: "Risk Management",
-      credential_id: "CERT-1",
-      issued_at: new Date("2026-12-08T10:00:00Z"),
-    });
+    const data = issuedCertificateMergeData(
+      design,
+      {
+        recipient_name: "Priya Shah",
+        course_title: "Risk Management",
+        credential_id: "CERT-1",
+        issued_at: new Date("2026-12-08T10:00:00Z"),
+      },
+      "https://academy.example.com/verify/CERT-1",
+    );
     expect(data).toMatchObject({
       recipient_name: "Priya Shah",
       course_title: "Risk Management",
       issue_date: "8 December 2026",
       credential_id: "CERT-1",
-      verification_url: "/verify/CERT-1",
+      verification_url: "https://academy.example.com/verify/CERT-1",
     });
     const html = designDocumentToHtml(design, data);
     expect(html).toContain("Priya Shah");
@@ -96,11 +100,15 @@ describe("what an issued certificate prints", () => {
   });
 
   it("never prints the sample name, even when the name is missing", () => {
-    const data = issuedCertificateMergeData(design, {
-      recipient_name: null,
-      course_title: null,
-      credential_id: "CERT-2",
-    });
+    const data = issuedCertificateMergeData(
+      design,
+      {
+        recipient_name: null,
+        course_title: null,
+        credential_id: "CERT-2",
+      },
+      "https://academy.example.com/verify/CERT-1",
+    );
     expect(designDocumentToHtml(design, data)).not.toContain("Alex Morgan");
   });
 

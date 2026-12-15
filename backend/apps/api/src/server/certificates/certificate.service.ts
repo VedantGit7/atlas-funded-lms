@@ -68,15 +68,16 @@ import type {
   ServiceCtx,
 } from "./certificate.types";
 import { designDocumentToHtmlAsync } from "./certificate-design-to-html";
+import {
+  loadCertificateArtwork,
+  withCertificateArtwork,
+  type CertificateArtwork,
+} from "./certificate-images";
 import { issuedCertificateMergeData } from "./certificate-merge-data";
+import { certificateVerificationUrl, resolveCertificateOrigin } from "./certificate-public-url";
 
 function resolveIssuerDid(): string {
   return process.env["CERTIFICATE_ISSUER_DID"] ?? "did:web:atlas-funded-lms";
-}
-
-function resolvePublicVerificationUrl(credentialId: string): string {
-  const base = process.env["CERTIFICATE_PUBLIC_BASE_URL"]?.replace(/\/$/, "") ?? "";
-  return `${base}${buildVerificationPath(credentialId)}`;
 }
 
 function mapTemplateDto(row: CertificateTemplateRow) {
@@ -527,6 +528,7 @@ export type CertificateDownloadPlan = {
     design: CertificateDesignDocument;
     data: Record<string, string>;
     verificationUrl: string;
+    artwork: CertificateArtwork;
   } | null;
 };
 
@@ -557,9 +559,11 @@ export async function planCertificateDownload(
   const parsed = certificateDesignDocumentSchema.safeParse(snapshot);
   let html: CertificateDownloadPlan["html"] = null;
   if (parsed.success) {
-    const verificationUrl = buildVerificationPath(certificate.credential_id);
+    const origin = await resolveCertificateOrigin(tx, ctx.tenantId);
+    const verificationUrl = certificateVerificationUrl(origin, certificate.credential_id);
     const data = issuedCertificateMergeData(parsed.data, certificate, verificationUrl);
-    html = { design: parsed.data, data, verificationUrl };
+    const artwork = await loadCertificateArtwork(tx, parsed.data, origin);
+    html = { design: parsed.data, data, verificationUrl, artwork };
   }
 
   return {
@@ -608,7 +612,8 @@ export async function materializeCertificateDownload(
     throw certificateDownloadNotReady();
   }
 
-  const html = await designDocumentToHtmlAsync(plan.html.design, plan.html.data, {
+  const design = await withCertificateArtwork(plan.html.design, plan.html.artwork);
+  const html = await designDocumentToHtmlAsync(design, plan.html.data, {
     watermark: false,
     verificationUrl: plan.html.verificationUrl,
   });
@@ -808,7 +813,10 @@ export async function issueCertificate(
         courseTitle: courseTitle ?? template.name,
         issuedAt: certificate.issued_at.toISOString(),
         ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
-        verificationUrl: resolvePublicVerificationUrl(credentialId),
+        verificationUrl: certificateVerificationUrl(
+          await resolveCertificateOrigin(tx, ctx.tenantId),
+          credentialId,
+        ),
       }),
     );
     await certificateRepository.storeVcJson(tx, {
@@ -1306,10 +1314,15 @@ export async function getPublicCredentialDownload(args: {
     throw certificateDownloadNotReady();
   }
 
-  const verificationUrl = buildVerificationPath(certificate.credential_id);
+  const origin = await resolveCertificateOrigin(args.tx, args.tenantId);
+  const verificationUrl = certificateVerificationUrl(origin, certificate.credential_id);
   const data = issuedCertificateMergeData(parsed.data, certificate, verificationUrl);
+  const design = await withCertificateArtwork(
+    parsed.data,
+    await loadCertificateArtwork(args.tx, parsed.data, origin),
+  );
 
-  const html = await designDocumentToHtmlAsync(parsed.data, data, {
+  const html = await designDocumentToHtmlAsync(design, data, {
     watermark: false,
     verificationUrl,
   });

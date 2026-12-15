@@ -33,7 +33,7 @@ const VARIABLES: CertificateDesignDocument["variables"] = [
   { key: "recipient_name", label: "Recipient name", sampleValue: "Alex Morgan" },
   { key: "course_title", label: "Course title", sampleValue: "Introduction to Trading" },
   { key: "issue_date", label: "Issue date", sampleValue: "18 July 2026" },
-  { key: "credential_id", label: "Credential ID", sampleValue: "CERT-7K2M9Q" },
+  { key: "credential_id", label: "Certificate ID", sampleValue: "CERT-7K2M9Q" },
 ];
 
 type Box = { x: number; y: number; width: number; height: number };
