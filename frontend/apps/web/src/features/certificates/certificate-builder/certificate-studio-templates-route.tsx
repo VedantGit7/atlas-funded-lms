@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import type { StarterTemplate } from "./starter-templates";
 import { CertificateStudioTemplates } from "./studio-templates";
-import { certificateStudioNewPath } from "./studio-routes";
+import { certificateStudioEditPath, certificateStudioNewPath } from "./studio-routes";
 
 type CertificateStudioTemplatesRouteProps = {
   publicName: string;
@@ -32,11 +32,19 @@ export function CertificateStudioTemplatesRoute({
     router.push(certificateStudioNewPath());
   }, [router]);
 
+  const onOpenTemplate = useCallback(
+    (id: string) => {
+      router.push(certificateStudioEditPath(id));
+    },
+    [router],
+  );
+
   return (
     <CertificateStudioTemplates
       publicName={publicName}
       onUseTemplate={onUseTemplate}
       onBlank={onBlank}
+      onOpenTemplate={onOpenTemplate}
     />
   );
 }

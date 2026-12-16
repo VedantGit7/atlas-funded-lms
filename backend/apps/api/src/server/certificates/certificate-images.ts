@@ -8,6 +8,7 @@ import {
   readCertificateImage,
   type CertificateImageRow,
 } from "@atlas/storage/certificate-image.service";
+import { listCertificateFonts } from "@atlas/storage/certificate-font.service";
 import type { CertificateDesignDocument } from "./certificate-design-document";
 import type {
   CertificateImageConfirmBody,
@@ -15,8 +16,9 @@ import type {
 } from "./certificate-images.schemas";
 import type { ServiceCtx } from "./certificate.types";
 
-const IMAGE_PATH =
-  /^\/api\/v1\/certificate-images\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+/** An uploaded picture, or an uploaded font. */
+const UPLOAD_PATH =
+  /^\/api\/v1\/certificate-(?:images|fonts)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 /** What a design stores for an uploaded image: its address in the designer. */
 export function certificateImagePath(assetReferenceId: string): string {
@@ -24,7 +26,7 @@ export function certificateImagePath(assetReferenceId: string): string {
 }
 
 function certificateImageId(src: string): string | null {
-  return IMAGE_PATH.exec(src)?.[1]?.toLowerCase() ?? null;
+  return UPLOAD_PATH.exec(src)?.[1]?.toLowerCase() ?? null;
 }
 
 export function certificateImageNotFound(): AtlasHttpError {
@@ -101,10 +103,13 @@ function mapImageSources(
       }
       return element;
     }),
+    ...(design.fonts
+      ? { fonts: design.fonts.map((font) => ({ ...font, src: map(font.src) })) }
+      : {}),
   };
 }
 
-/** The uploaded pictures a design uses, each once. */
+/** The uploaded pictures and fonts a design uses, each once. */
 export function certificateImageIds(design: CertificateDesignDocument): string[] {
   const ids = new Set<string>();
   mapImageSources(design, (src) => {
@@ -120,11 +125,13 @@ export async function loadCertificateArtwork(
   design: CertificateDesignDocument,
   origin: string | null,
 ): Promise<CertificateArtwork> {
-  return { origin, images: await listCertificateImages(tx, certificateImageIds(design)) };
+  const ids = certificateImageIds(design);
+  const fonts = design.fonts?.length ? await listCertificateFonts(tx, ids) : [];
+  return { origin, images: [...(await listCertificateImages(tx, ids)), ...fonts] };
 }
 
 /**
- * The design with its uploaded pictures written in as data, and other
+ * The design with its uploaded pictures and fonts written in as data, and other
  * site-relative pictures given the academy's address. The PDF browser has no
  * page address and no session, so it could load neither.
  *

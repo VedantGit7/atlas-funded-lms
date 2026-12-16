@@ -37,15 +37,22 @@ import {
   Type,
   Undo2,
 } from "lucide-react";
-import type { CertificateDesignDocument } from "@atlas/contracts/certificates/certificate-design-document";
+import type {
+  CertificateDesignDocument,
+  CertificateDesignFont,
+} from "@atlas/contracts/certificates/certificate-design-document";
 import { clientApi } from "../../../lib/client-api";
-import "./studio-chrome.css";
 import {
-  AlignToolbar,
-  ElementInspector,
-  FONT_FAMILIES,
-  PageSetupPanel,
-} from "./studio-shell-inspector";
+  designFontFamilies,
+  listUploadedFonts,
+  loadCertificateFonts,
+} from "./certificate-fonts-client";
+import { CertificatePreviewFrame } from "./certificate-preview-frame";
+import { certificateDesignProblems } from "./design-problems";
+import { PREVIEW_SAMPLES, type PreviewSample } from "./preview-samples";
+import { StudioFontSelect } from "./studio-fonts";
+import "./studio-chrome.css";
+import { AlignToolbar, ElementInspector, PageSetupPanel } from "./studio-shell-inspector";
 import {
   STUDIO_DEFAULT_SWATCHES,
   STUDIO_LOGO_URL,
@@ -53,7 +60,7 @@ import {
 } from "./studio-visual-system";
 import { createStudioStore, type ElementInstance, type StudioStoreInstance } from "./studio-store";
 import { StudioDocPreview } from "./studio-doc-preview";
-import { formatPageSize } from "./studio-units";
+import { formatPageSize, pagePixelSize } from "./studio-units";
 import { CERTIFICATE_IMAGE_ACCEPT, uploadCertificateImage } from "./upload-certificate-image";
 import { STARTER_TEMPLATES, getHomeStarters, type StarterTemplate } from "./starter-templates";
 
@@ -66,6 +73,23 @@ const CertificateStudioCanvas = dynamic(
     ),
   },
 );
+
+const CertificateImportDialog = dynamic(
+  () =>
+    import("../certificate-import/certificate-import-dialog").then(
+      (module) => module.CertificateImportDialog,
+    ),
+  { ssr: false },
+);
+
+const CLOSED_PREVIEW = {
+  open: false,
+  loading: false,
+  html: "",
+  error: null,
+  sample: "sample" as const,
+  problems: [],
+};
 
 type LeftTab = "elements" | "layers" | "brand" | "page";
 
@@ -236,7 +260,33 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
     loading: boolean;
     html: string;
     error: string | null;
-  }>({ open: false, loading: false, html: "", error: null });
+    sample: PreviewSample;
+    problems: string[];
+  }>(CLOSED_PREVIEW);
+  const [publishProblems, setPublishProblems] = useState<string[] | null>(null);
+  const [replacingArtwork, setReplacingArtwork] = useState(false);
+  const [uploadedFonts, setUploadedFonts] = useState<CertificateDesignFont[]>([]);
+
+  useEffect(() => {
+    let current = true;
+    void listUploadedFonts()
+      .then((fonts) => {
+        if (current) setUploadedFonts(fonts);
+      })
+      .catch(() => {
+        // The built-in fonts still work.
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  // The canvas draws with the same font files as the certificate itself.
+  const fontFamilies = designFontFamilies(store.doc).join("|");
+  const designFonts = store.doc.fonts;
+  useEffect(() => {
+    void loadCertificateFonts(fontFamilies.split("|"), designFonts ?? []);
+  }, [fontFamilies, designFonts]);
 
   const homeStarters = useMemo(() => getHomeStarters(), []);
   const templateList = showAllTemplates
@@ -348,42 +398,63 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
     else console.info("[certificate-studio] save", store.templateName, doc);
   }, [onSave, store]);
 
-  const handlePublish = useCallback(() => {
+  const publishNow = useCallback(() => {
+    setPublishProblems(null);
     const doc = store.toDocument();
     if (onPublish) onPublish(doc, store.templateName);
     else console.info("[certificate-studio] publish", store.templateName, doc);
   }, [onPublish, store]);
 
-  const handlePreview = useCallback(() => {
-    store.clearSelection();
-    const doc = store.toDocument();
-    setPreview({ open: true, loading: true, html: "", error: null });
-    void (async () => {
-      try {
-        const { renderCertificatePreviewHtml } = await import("./render/render-certificate");
-        const { sampleDataFromVariables } = await import("./render/design-to-html");
-        const { embedUploadedImages, fitCertificateHtml } =
-          await import("./render/fit-certificate-text");
-        const rendered = await renderCertificatePreviewHtml(
-          await embedUploadedImages(doc),
-          sampleDataFromVariables(doc),
-          { watermark: true, showBleedSafe: store.showGuides },
-        );
-        const html = await fitCertificateHtml(rendered.html);
-        setPreview({ open: true, loading: false, html, error: null });
-      } catch (error) {
-        setPreview({
-          open: true,
-          loading: false,
-          html: "",
-          error: error instanceof Error ? error.message : "Failed to render preview.",
-        });
-      }
-    })();
-  }, [store]);
+  /** Anything that would spoil real certificates is shown before publishing. */
+  const handlePublish = useCallback(() => {
+    const problems = certificateDesignProblems(store.toDocument());
+    if (problems.length > 0) setPublishProblems(problems);
+    else publishNow();
+  }, [publishNow, store]);
+
+  const previewPage = pagePixelSize(store.doc.page);
+
+  const handlePreview = useCallback(
+    (sample: PreviewSample) => {
+      store.clearSelection();
+      const doc = store.toDocument();
+      const problems = certificateDesignProblems(doc);
+      setPreview({ open: true, loading: true, html: "", error: null, sample, problems });
+      void (async () => {
+        try {
+          const { renderStudioPreview } = await import("./render/studio-preview");
+          const { html, tooLong } = await renderStudioPreview(doc, sample, {
+            watermark: true,
+            showBleedSafe: store.showGuides,
+          });
+          setPreview({
+            open: true,
+            loading: false,
+            html,
+            error: null,
+            sample,
+            problems: [
+              ...problems,
+              ...tooLong.map((name) => `“${name}” is too long for its box here.`),
+            ],
+          });
+        } catch (error) {
+          setPreview({
+            open: true,
+            loading: false,
+            html: "",
+            error: error instanceof Error ? error.message : "Failed to render preview.",
+            sample,
+            problems,
+          });
+        }
+      })();
+    },
+    [store],
+  );
 
   const closePreview = useCallback(() => {
-    setPreview({ open: false, loading: false, html: "", error: null });
+    setPreview(CLOSED_PREVIEW);
   }, []);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -515,14 +586,24 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
             <div className="cert-studio__preview-header">
               <span>Preview — {store.templateName || "Untitled certificate"}</span>
               <div className="cert-studio__preview-header-actions">
-                <button
-                  type="button"
-                  className="cert-studio__btn cert-studio__btn--ghost"
-                  onClick={handlePreview}
-                  disabled={preview.loading}
-                >
-                  Refresh
-                </button>
+                <div className="cert-studio__seg" role="group" aria-label="Preview with">
+                  {PREVIEW_SAMPLES.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      className={`cert-studio__btn cert-studio__btn--ghost cert-studio__btn--sm${
+                        preview.sample === option.id ? " is-active" : ""
+                      }`}
+                      aria-pressed={preview.sample === option.id}
+                      disabled={preview.loading}
+                      onClick={() => {
+                        handlePreview(option.id);
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   className="cert-studio__btn"
@@ -533,6 +614,13 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
                 </button>
               </div>
             </div>
+            {preview.problems.length > 0 ? (
+              <ul className="cert-studio__problems">
+                {preview.problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            ) : null}
             {preview.error ? (
               <p className="cert-studio__preview-error" role="alert">
                 {preview.error}
@@ -542,15 +630,75 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
                 Rendering preview…
               </div>
             ) : (
-              <iframe
-                className="cert-studio__preview-frame"
-                title="Certificate preview"
-                srcDoc={preview.html}
-                sandbox=""
-              />
+              <div className="cert-studio__preview-frame">
+                <div
+                  style={{
+                    width: `min(100cqw, 100cqh * ${String(previewPage.width / previewPage.height)})`,
+                  }}
+                >
+                  <CertificatePreviewFrame
+                    title="Certificate preview"
+                    html={preview.html}
+                    page={previewPage}
+                  />
+                </div>
+              </div>
             )}
           </div>
         </div>
+      ) : null}
+
+      {publishProblems ? (
+        <div
+          className="cert-studio__help-backdrop"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="publish-problems-title"
+        >
+          <div className="cert-studio__help-modal">
+            <h2 id="publish-problems-title">Check this before you publish</h2>
+            <ul className="cert-studio__problems">
+              {publishProblems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+            <p className="cert-studio__muted">
+              A published design is locked. To change it later, you make a copy.
+            </p>
+            <div className="cert-studio__problem-actions">
+              <button
+                type="button"
+                className="cert-studio__btn cert-studio__btn--ghost"
+                onClick={publishNow}
+              >
+                Publish anyway
+              </button>
+              <button
+                type="button"
+                className="cert-studio__btn"
+                autoFocus
+                onClick={() => {
+                  setPublishProblems(null);
+                }}
+              >
+                Go back and fix
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {replacingArtwork ? (
+        <CertificateImportDialog
+          replaceIn={store.toDocument()}
+          onClose={() => {
+            setReplacingArtwork(false);
+          }}
+          onReplaced={(src) => {
+            store.setBackground({ type: "image", value: src });
+            setReplacingArtwork(false);
+          }}
+        />
       ) : null}
 
       {helpOpen ? (
@@ -787,7 +935,9 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
           <button
             type="button"
             className="cert-studio__btn cert-studio__btn--ghost"
-            onClick={handlePreview}
+            onClick={() => {
+              handlePreview("sample");
+            }}
           >
             Preview
           </button>
@@ -1101,7 +1251,12 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
 
           {activeTab === "page" ? (
             <div className="cert-studio__panel-body">
-              <PageSetupPanel store={store} />
+              <PageSetupPanel
+                store={store}
+                onReplaceArtwork={() => {
+                  setReplacingArtwork(true);
+                }}
+              />
             </div>
           ) : null}
         </div>
@@ -1111,22 +1266,14 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
         {selectedText ? (
           <div className="cert-studio__magic-bar" role="toolbar" aria-label="Quick text edits">
             <div className="cert-studio__magic-seg">
-              <select
+              <StudioFontSelect
                 aria-label="Font family"
                 value={selectedText.fontFamily}
-                onChange={(event) => {
-                  store.updateElement(selectedText.id, { fontFamily: event.target.value });
+                uploaded={uploadedFonts}
+                onChange={(fontFamily) => {
+                  store.setFont(selectedText.id, fontFamily, uploadedFonts);
                 }}
-              >
-                {FONT_FAMILIES.some((font) => font.value === selectedText.fontFamily) ? null : (
-                  <option value={selectedText.fontFamily}>{selectedText.fontFamily}</option>
-                )}
-                {FONT_FAMILIES.map((font) => (
-                  <option key={font.value} value={font.value}>
-                    {font.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div className="cert-studio__magic-seg">
               <input
@@ -1177,7 +1324,15 @@ export const CertificateStudioShell = observer(function CertificateStudioShell({
           <div className="cert-studio__inspector-scroll">
             {selectionCount >= 1 ? <AlignToolbar store={store} /> : null}
             {selected ? (
-              <ElementInspector store={store} element={selected} swatches={brandSwatches} />
+              <ElementInspector
+                store={store}
+                element={selected}
+                swatches={brandSwatches}
+                uploadedFonts={uploadedFonts}
+                onFontUploaded={(font) => {
+                  setUploadedFonts((current) => [...current, font]);
+                }}
+              />
             ) : selectionCount > 1 ? (
               <p className="cert-studio__muted">{selectionCount} elements selected.</p>
             ) : (

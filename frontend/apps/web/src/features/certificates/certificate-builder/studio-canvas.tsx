@@ -35,6 +35,7 @@ import {
   STUDIO_RULER_PX,
   type DocumentUnit,
 } from "./studio-units";
+import { loadedFontVersion } from "./certificate-fonts-client";
 import { collectSnapTargets, computeSnappedPosition, type SnapGuide } from "./studio-snapping";
 import type { ElementInstance, ImageElementInstance, StudioStoreInstance } from "./studio-store";
 
@@ -54,14 +55,13 @@ function fontStyleFor(element: {
   fontWeight: number | string;
   fontStyle?: string | undefined;
 }): string {
-  const numeric =
+  const weight =
     typeof element.fontWeight === "number"
       ? element.fontWeight
-      : Number.parseInt(element.fontWeight, 10) || 400;
-  const bold = numeric >= 600 || element.fontWeight === "bold";
-  const italic = element.fontStyle === "italic";
-  const style = [bold ? "bold" : "", italic ? "italic" : ""].join(" ").trim();
-  return style.length > 0 ? style : "normal";
+      : element.fontWeight === "bold"
+        ? 700
+        : Number.parseInt(element.fontWeight, 10) || 400;
+  return `${element.fontStyle === "italic" ? "italic " : ""}${String(weight)}`;
 }
 
 const ElementImageNode = observer(function ElementImageNode({
@@ -116,6 +116,8 @@ const ElementChildren = observer(function ElementChildren({
     case "text":
       return (
         <Text
+          // Measured again once its font has loaded.
+          key={loadedFontVersion.get()}
           text={store.displayTextFor(element)}
           width={w}
           fontSize={element.fontSize}

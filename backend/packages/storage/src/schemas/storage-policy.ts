@@ -11,6 +11,8 @@ export const AssetPurposeSchema = z.enum([
   "lesson.thumbnail",
   "module.scorm",
   "certificate.template",
+  /** A font uploaded for certificate designs. Private. */
+  "certificate.font",
   "certificate.render",
   "certificate.wallet",
   "community.attachment",

@@ -15,6 +15,9 @@ import {
   AlignStartVertical,
   Database,
 } from "lucide-react";
+import type { CertificateDesignFont } from "@atlas/contracts/certificates/certificate-design-document";
+import { uploadedFontValue } from "../certificate-import/match-font";
+import { StudioFontSelect, StudioFontUpload } from "./studio-fonts";
 import type { DocumentUnit } from "./studio-units";
 import {
   backgroundWillBeCropped,
@@ -22,14 +25,6 @@ import {
   uploadCertificateImage,
 } from "./upload-certificate-image";
 import { type AlignMode, type ElementInstance, type StudioStoreInstance } from "./studio-store";
-
-const FONT_FAMILIES: { label: string; value: string }[] = [
-  { label: "Plus Jakarta Sans", value: '"Plus Jakarta Sans", system-ui, sans-serif' },
-  { label: "Cormorant Garamond", value: '"Cormorant Garamond", "Times New Roman", serif' },
-  { label: "Georgia", value: "Georgia, serif" },
-  { label: "Times New Roman", value: '"Times New Roman", Times, serif' },
-  { label: "Arial", value: "Arial, Helvetica, sans-serif" },
-];
 
 const FONT_WEIGHTS: { label: string; value: number }[] = [
   { label: "Light", value: 300 },
@@ -64,8 +59,6 @@ const ALIGN_ACTIONS: {
   { mode: "middle", label: "Align middle", icon: AlignCenterVertical },
   { mode: "bottom", label: "Align bottom", icon: AlignEndVertical },
 ];
-
-export { FONT_FAMILIES, FONT_WEIGHTS };
 
 export function NumberInput({
   label,
@@ -157,8 +150,11 @@ export const AlignToolbar = observer(function AlignToolbar({
 
 export const PageSetupPanel = observer(function PageSetupPanel({
   store,
+  onReplaceArtwork,
 }: {
   store: StudioStoreInstance;
+  /** Opens the import window to change the artwork and keep the fields. */
+  onReplaceArtwork: () => void;
 }) {
   const page = store.doc.page;
   const background = store.doc.background;
@@ -352,6 +348,14 @@ export const PageSetupPanel = observer(function PageSetupPanel({
             >
               {uploading ? "Uploading…" : "Upload background image"}
             </button>
+            <button
+              type="button"
+              className="cert-studio__btn cert-studio__btn--ghost cert-studio__btn--sm"
+              disabled={uploading}
+              onClick={onReplaceArtwork}
+            >
+              Use artwork from a PDF
+            </button>
             <p className="cert-studio__muted">
               PNG, JPG or WebP, up to 10 MB. For A4 landscape, 3508 × 2480 px prints sharply.
             </p>
@@ -454,10 +458,14 @@ export const ElementInspector = observer(function ElementInspector({
   store,
   element,
   swatches,
+  uploadedFonts,
+  onFontUploaded,
 }: {
   store: StudioStoreInstance;
   element: ElementInstance;
   swatches: Array<{ color: string; label: string }>;
+  uploadedFonts: CertificateDesignFont[];
+  onFontUploaded: (font: CertificateDesignFont) => void;
 }) {
   const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -541,23 +549,21 @@ export const ElementInspector = observer(function ElementInspector({
             <label className="cert-studio__field-label" htmlFor="insp-font-family">
               Typeface
             </label>
-            <select
+            <StudioFontSelect
               id="insp-font-family"
               className="cert-studio__input"
               value={element.fontFamily}
-              onChange={(event) => {
-                store.updateElement(element.id, { fontFamily: event.target.value });
+              uploaded={uploadedFonts}
+              onChange={(fontFamily) => {
+                store.setFont(element.id, fontFamily, uploadedFonts);
               }}
-            >
-              {FONT_FAMILIES.some((f) => f.value === element.fontFamily) ? null : (
-                <option value={element.fontFamily}>{element.fontFamily}</option>
-              )}
-              {FONT_FAMILIES.map((font) => (
-                <option key={font.value} value={font.value}>
-                  {font.label}
-                </option>
-              ))}
-            </select>
+            />
+            <StudioFontUpload
+              onUploaded={(font) => {
+                onFontUploaded(font);
+                store.setFont(element.id, uploadedFontValue(font.family), [...uploadedFonts, font]);
+              }}
+            />
           </div>
 
           <div className="cert-studio__row">

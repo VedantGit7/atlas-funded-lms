@@ -27,8 +27,9 @@ vi.mock("@atlas/storage/providers/storage-provider-factory", () => ({
       }),
     headObject: ({ key }: { key: string }) => {
       const body = bucket.objects.get(key);
+      const contentType = key.includes("/fonts/") ? "font/woff2" : "image/png";
       return Promise.resolve(
-        body ? { contentType: "image/png", sizeBytes: body.length, checksumSha256: null } : null,
+        body ? { contentType, sizeBytes: body.length, checksumSha256: null } : null,
       );
     },
     getObjectBody: ({ key }: { key: string }) => Promise.resolve(bucket.objects.get(key) ?? null),
@@ -55,6 +56,13 @@ vi.mock("../../../backend/apps/api/src/server/certificates/certificate-pdf-store
 }));
 
 import { listCertificateImages } from "@atlas/storage/certificate-image.service";
+import { listCertificateFonts } from "@atlas/storage/certificate-font.service";
+import {
+  confirmCertificateFontService,
+  createCertificateFontUploadService,
+  listCertificateFontsService,
+} from "../../../backend/apps/api/src/server/certificates/certificate-fonts";
+import type { CertificateDesignFont } from "../../../backend/apps/api/src/server/certificates/certificate-design-document";
 import {
   confirmCertificateImageService,
   createCertificateImageUploadService,
@@ -97,7 +105,32 @@ async function confirmImage(fixture: CertificateFixture, assetReferenceId: strin
   return confirmed.data.src;
 }
 
-async function issueWithBackground(fixture: CertificateFixture, background: string) {
+const WOFF2 = Buffer.concat([Buffer.from("wOF2"), Buffer.alloc(40)]);
+
+async function uploadFont(fixture: CertificateFixture, body = WOFF2) {
+  const signed = await withTenantTx(authoringTenantTx(fixture), (tx) =>
+    createCertificateFontUploadService(tx, adminCtx(fixture, "req_cert_font"), {
+      fileName: "Great Vibes-400-normal.woff2",
+      contentType: "font/woff2",
+      sizeBytes: body.length,
+    }),
+  );
+  bucket.objects.set(signed.data.asset.key, body);
+  return signed.data.asset.id;
+}
+
+async function confirmFont(fixture: CertificateFixture, assetReferenceId: string) {
+  const confirmed = await withTenantTx(authoringTenantTx(fixture), (tx) =>
+    confirmCertificateFontService(tx, adminCtx(fixture, "req_cert_font"), { assetReferenceId }),
+  );
+  return confirmed.data;
+}
+
+async function issueWithBackground(
+  fixture: CertificateFixture,
+  background: string,
+  fonts?: CertificateDesignFont[],
+) {
   const admin = adminCtx(fixture, "req_cert_image_issue");
   return withTenantTx(authoringTenantTx(fixture), async (tx) => {
     await publishAssessmentForTests(tx, fixture.assessmentId);
@@ -119,7 +152,23 @@ async function issueWithBackground(fixture: CertificateFixture, background: stri
             height: 28,
             zIndex: 1,
           },
+          ...(fonts ?? []).map((font, index) => ({
+            id: `text-${String(index)}`,
+            type: "text" as const,
+            x: 20,
+            y: 20,
+            width: 100,
+            height: 20,
+            zIndex: 2,
+            text: "Name",
+            fontFamily: `"${font.family}", Arial`,
+            fontSize: 20,
+            fontWeight: 400,
+            color: "#000000",
+            align: "left" as const,
+          })),
         ],
+        ...(fonts ? { fonts } : {}),
       },
     });
     await publishCertificateTemplate(tx, admin, created.data.id, {});
@@ -189,5 +238,38 @@ describeWithDb("pictures and the QR code on an issued certificate", () => {
     const fixture = await createCertificateFixture();
     const id = await uploadImage(fixture, Buffer.from("<html><script></script></html>"));
     await expect(confirmImage(fixture, id)).rejects.toThrow();
+  });
+
+  it("prints with an uploaded font, which stays inside its own academy", async () => {
+    const fixture = await createCertificateFixture();
+    const other = await createCertificateFixture();
+    const id = await uploadFont(fixture);
+    await expect(confirmFont(other, id)).rejects.toMatchObject({ status: 404 });
+    const font = await confirmFont(fixture, id);
+    expect(font).toMatchObject({ fileName: "Great Vibes-400-normal.woff2" });
+
+    const list = (who: CertificateFixture) =>
+      withTenantTx(authoringTenantTx(who), (tx) => listCertificateFontsService(tx));
+    expect((await list(fixture)).data).toEqual([font]);
+    expect((await list(other)).data).toEqual([]);
+    expect(
+      await withTenantTx(authoringTenantTx(other), (tx) => listCertificateFonts(tx, [id])),
+    ).toEqual([]);
+
+    const background = await confirmImage(fixture, await uploadImage(fixture));
+    const issued = await issueWithBackground(fixture, background, [
+      { family: "Great Vibes", weight: "400", style: "normal", src: font.src },
+    ]);
+    const download = await withTenantTx(authoringTenantTx(fixture), (tx) =>
+      getCertificateDownload(tx, adminCtx(fixture, "req_cert_font_dl"), issued.data.id),
+    );
+    expect(download.body).toContain('@font-face{font-family:"Great Vibes"');
+    expect(download.body).toContain(`data:font/woff2;base64,${WOFF2.toString("base64")}`);
+  });
+
+  it("refuses a file that isn't a font", async () => {
+    const fixture = await createCertificateFixture();
+    const id = await uploadFont(fixture, Buffer.from("<html><script></script></html>"));
+    await expect(confirmFont(fixture, id)).rejects.toThrow();
   });
 });

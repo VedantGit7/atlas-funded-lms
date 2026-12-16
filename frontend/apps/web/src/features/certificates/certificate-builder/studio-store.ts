@@ -20,9 +20,11 @@ import {
 import {
   createEmptyDesignDocument,
   type CertificateDesignDocument,
+  type CertificateDesignFont,
   type CertificateDesignRule,
   type CertificateDesignVariable,
 } from "@atlas/contracts/certificates/certificate-design-document";
+import { primaryFontFamily } from "@atlas/contracts/certificates/certificate-fonts.catalog";
 import { computeFitZoom, pagePixelSize, toPx, type DocumentUnit } from "./studio-units";
 
 const MAX_HISTORY = 50;
@@ -139,6 +141,7 @@ const DocumentModel = types.model("Document", {
   rules: types.maybe(types.frozen<CertificateDesignRule[]>()),
   brandKitRef: types.maybeNull(types.string),
   locale: types.maybe(types.string),
+  fonts: types.maybe(types.frozen<CertificateDesignFont[]>()),
 });
 
 export type ElementInstance = Instance<typeof ElementModel>;
@@ -816,6 +819,30 @@ export const StudioStore = types
         pushHistory();
         self.doc.background.type = background.type;
         self.doc.background.value = background.value;
+      },
+
+      /** Set an element's font, and carry the font itself when it was uploaded. */
+      setFont(
+        elementId: string,
+        fontFamily: string,
+        uploaded: readonly CertificateDesignFont[],
+      ): void {
+        const element = self.doc.elements.find((item) => item.id === elementId);
+        if (element?.type !== "text") return;
+        pushHistory();
+        element.fontFamily = fontFamily;
+        const used = new Set(
+          self.doc.elements.flatMap((item) =>
+            item.type === "text" ? [primaryFontFamily(item.fontFamily)] : [],
+          ),
+        );
+        const faces = new Map<string, CertificateDesignFont>();
+        for (const font of [...(self.doc.fonts ?? []), ...uploaded]) {
+          if (used.has(font.family)) {
+            faces.set(`${font.family}|${font.weight}|${font.style}`, font);
+          }
+        }
+        self.doc.fonts = faces.size > 0 ? [...faces.values()] : undefined;
       },
 
       addVariable(variable: CertificateDesignVariable): void {

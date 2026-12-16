@@ -163,6 +163,25 @@ export async function findReadyCertificateImages(
   `;
 }
 
+export type CertificateFontRow = CertificateImageRow & { file_name: string };
+
+/** Confirmed certificate fonts of the current tenant among `ids`, or all of them, oldest first. */
+export async function findReadyCertificateFonts(
+  tx: TenantTx,
+  ids: readonly string[] | null,
+): Promise<CertificateFontRow[]> {
+  return tx.$queryRaw<CertificateFontRow[]>`
+    SELECT id::text, bucket, object_key, content_type, file_name
+    FROM storage_references
+    WHERE tenant_id = app.current_tenant_id()
+      AND purpose = 'certificate.font'
+      AND status = 'READY'
+      AND (${ids === null} OR id = ANY(${[...(ids ?? [])]}::uuid[]))
+    ORDER BY created_at
+    LIMIT 200
+  `;
+}
+
 /**
  * Uploads that were signed but never confirmed, older than `before`. A signed
  * upload URL lasts minutes, so these will never complete.

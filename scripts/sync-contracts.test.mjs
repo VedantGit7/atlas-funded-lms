@@ -32,6 +32,7 @@ const files = [
   "backend/packages/events/src/event-types.ts",
   "backend/packages/audit/src/schemas/audit.ts",
   "backend/apps/api/src/server/certificates/certificate-design-document.ts",
+  "backend/apps/api/src/server/certificates/certificate-fonts.catalog.ts",
   "backend/apps/api/src/server/marketing-workflows/marketing-workflow.graph.ts",
   "backend/packages/core/src/text/safe-text.ts",
 ];

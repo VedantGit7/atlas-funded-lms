@@ -1276,16 +1276,44 @@ select.cert-studio__input {
   gap: 8px;
 }
 
+.cert-studio__preview-header .cert-studio__btn {
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
+/* The whole certificate, as large as the window allows. */
 .cert-studio__preview-frame {
+  container-type: size;
   flex: 1;
-  width: 100%;
-  border: 0;
-  background: #e8ecf1;
+  display: grid;
+  place-items: center;
+  margin: 16px;
 }
 
 .cert-studio__preview-error {
   margin: 24px;
   color: var(--studio-danger);
+}
+
+.cert-studio__problems {
+  margin: 0;
+  padding: 12px 16px 12px 34px;
+  list-style: disc;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--admin-warning);
+}
+
+.cert-studio__help-modal .cert-studio__problems {
+  padding: 0 0 12px 18px;
+}
+
+.cert-studio__problem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
 }
 
 .cert-studio__field-error {

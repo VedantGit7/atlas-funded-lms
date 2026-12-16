@@ -84,7 +84,7 @@ export async function renderCertificateArtifacts(
     ...(input.verificationUrl ? { verificationUrl: input.verificationUrl } : {}),
   });
   return withChromiumPage(async (page) => {
-    await page.setContent(html, { waitUntil: "networkidle" });
+    await loadCertificatePage(page, html);
     const pdf = Buffer.from(await page.pdf(certificatePdfOptions(doc.page)));
     const png = Buffer.from(
       await page.locator(".cert-page").first().screenshot({ type: "png", scale: "device" }),
@@ -113,9 +113,15 @@ function certificatePdfOptions(page: CertificateDesignPage): Parameters<Page["pd
   };
 }
 
+/** Opens the certificate, with its fonts loaded and its text fitted to them. */
+async function loadCertificatePage(page: Page, html: string): Promise<void> {
+  await page.setContent(html, { waitUntil: "networkidle" });
+  await page.evaluate("window.certificateReady");
+}
+
 async function htmlToPdfBuffer(html: string, designPage: CertificateDesignPage): Promise<Buffer> {
   return withChromiumPage(async (page) => {
-    await page.setContent(html, { waitUntil: "networkidle" });
+    await loadCertificatePage(page, html);
     return Buffer.from(await page.pdf(certificatePdfOptions(designPage)));
   });
 }

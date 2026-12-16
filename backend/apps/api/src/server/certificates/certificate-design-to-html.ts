@@ -7,6 +7,7 @@
 
 import QRCode from "qrcode";
 import { CERTIFICATE_FIT_TEXT_SCRIPT } from "./certificate-fit-text";
+import { certificateFontCss } from "./certificate-font-css";
 import type {
   CertificateDesignDocument,
   CertificateDesignElement,
@@ -64,6 +65,8 @@ export function pageCssSize(page: Pick<CertificateDesignPage, "width" | "height"
 export type DesignToHtmlOptions = {
   watermark?: boolean;
   verificationUrl?: string;
+  /** `@font-face` rules for the fonts the design uses. */
+  fontCss?: string;
   /** Draw bleed / safe area outlines for print preview. */
   showBleedSafe?: boolean;
 };
@@ -428,6 +431,7 @@ function wrapDocumentHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Certificate Preview</title>
 <style>
+${options?.fontCss ?? ""}
   html, body { margin: 0; padding: 0; background: #e8ecf1; }
   .cert-page {
     position: relative;
@@ -502,5 +506,8 @@ export async function designDocumentToHtmlAsync(
   );
 
   const elementsHtml = renderElements(doc, data, hidden, unit, qrDataUrls);
-  return wrapDocumentHtml(doc, elementsHtml, options);
+  return wrapDocumentHtml(doc, elementsHtml, {
+    ...options,
+    fontCss: options?.fontCss ?? (await certificateFontCss(doc)),
+  });
 }

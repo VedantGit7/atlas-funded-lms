@@ -315,6 +315,48 @@
   outline-offset: 2px;
 }
 
+.cert-tpl__import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ct-primary);
+  color: var(--ct-on-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.cert-tpl__import-btn:hover {
+  opacity: 0.9;
+}
+
+.cert-tpl__import-btn:focus-visible {
+  outline: 2px solid var(--ct-primary);
+  outline-offset: 2px;
+}
+
+/* —— The academy's own designs —— */
+.cert-tpl__own {
+  margin: 0 0 40px;
+}
+
+.cert-tpl__section-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.cert-tpl__own-more {
+  margin-top: 16px;
+}
+
 /* —— Chips —— */
 .cert-tpl__chips {
   display: flex;
