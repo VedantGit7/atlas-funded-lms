@@ -147,7 +147,14 @@ const TAG =
 export type LineReading =
   | { kind: "fixed" }
   /** Fills in by itself. `template` uses the designer's own variable names. */
-  | { kind: "field"; template: string; keys: CertificateFieldKey[]; sure: boolean }
+  | {
+      kind: "field";
+      template: string;
+      keys: CertificateFieldKey[];
+      sure: boolean;
+      /** Guessed from plain words, with no tag. */
+      untagged?: true;
+    }
   | { kind: "qr"; sure: boolean }
   /** Has a tag, but not one a certificate knows. */
   | { kind: "unknown"; tag: string };
@@ -176,6 +183,30 @@ export function readLineFields(text: string): LineReading {
   if (keys.length > 0) return { kind: "field", template, keys, sure: seen.sure };
   if (seen.unknown) return { kind: "unknown", tag: seen.unknown };
   const sample = SAMPLE_WORDING[plain(text)];
-  if (sample) return { kind: "field", template: `{{${sample}}}`, keys: [sample], sure: false };
+  if (sample) {
+    return {
+      kind: "field",
+      template: `{{${sample}}}`,
+      keys: [sample],
+      sure: false,
+      untagged: true,
+    };
+  }
   return { kind: "fixed" };
+}
+
+/** With a date tag in the file, the words "Date of issue" are its label, not a second date. */
+export function keepLabels<Line extends { reading: LineReading }>(lines: readonly Line[]): Line[] {
+  const tagged = new Set(
+    lines.flatMap(({ reading }) =>
+      reading.kind === "field" && !reading.untagged ? reading.keys : [],
+    ),
+  );
+  return lines.map((line) =>
+    line.reading.kind === "field" &&
+    line.reading.untagged &&
+    line.reading.keys.every((key) => tagged.has(key))
+      ? { ...line, reading: { kind: "fixed" } }
+      : line,
+  );
 }

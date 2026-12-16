@@ -6,7 +6,10 @@ import {
   type ImportedLine,
   type LineRole,
 } from "../../../frontend/apps/web/src/features/certificates/certificate-import/build-imported-design";
-import { readLineFields } from "../../../frontend/apps/web/src/features/certificates/certificate-import/certificate-fields";
+import {
+  keepLabels,
+  readLineFields,
+} from "../../../frontend/apps/web/src/features/certificates/certificate-import/certificate-fields";
 import { fontForLine } from "../../../frontend/apps/web/src/features/certificates/certificate-import/import-fonts";
 import {
   matchFont,
@@ -128,6 +131,17 @@ describe("recognising details in the text", () => {
   it("guesses at a typo and at sample wording, and says it is a guess", () => {
     expect(readLineFields("{{nmae}}")).toMatchObject({ keys: ["recipient_name"], sure: false });
     expect(readLineFields("Student Name")).toMatchObject({ keys: ["recipient_name"], sure: false });
+  });
+
+  it("takes such wording for a label when the file has a tag for the same detail", () => {
+    const kinds = (...texts: string[]) =>
+      keepLabels(texts.map((text) => ({ reading: readLineFields(text) }))).map(
+        ({ reading }) => reading.kind,
+      );
+    expect(kinds("{{date}}", "Date of issue")).toEqual(["field", "fixed"]);
+    expect(kinds("Certificate ID", "No. {{certificate_id}}")).toEqual(["fixed", "field"]);
+    expect(kinds("{{name}}", "Date of issue")).toEqual(["field", "field"]);
+    expect(kinds("{{name}}", "{{nmae}}")).toEqual(["field", "field"]);
   });
 
   it("finds the QR code's place", () => {

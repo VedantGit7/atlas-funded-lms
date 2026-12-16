@@ -5,7 +5,7 @@
 import type * as Pdfjs from "pdfjs-dist";
 import { PX_PER_MM } from "../certificate-builder/studio-units";
 import type { ImportedLine } from "./build-imported-design";
-import { matchFieldName, readLineFields, type LineReading } from "./certificate-fields";
+import { keepLabels, matchFieldName, readLineFields, type LineReading } from "./certificate-fields";
 import { hiddenSteps, readPdfPageText, type PdfBox, type PdfOperatorList } from "./pdf-page-text";
 
 export const CERTIFICATE_IMPORT_ACCEPT =
@@ -247,7 +247,7 @@ async function readPdfPage(
     return (index: number) => !skip.has(index);
   };
   return {
-    lines,
+    lines: keepLabels(lines),
     boxes,
     size,
     notes,
