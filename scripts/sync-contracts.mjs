@@ -75,6 +75,10 @@ const sourceFiles = [
     "certificates/certificate-design-document.ts",
   ],
   [
+    "backend/apps/api/src/server/certificates/certificate-fonts.catalog.ts",
+    "certificates/certificate-fonts.catalog.ts",
+  ],
+  [
     "backend/apps/api/src/server/marketing-workflows/marketing-workflow.graph.ts",
     "marketing-workflows/marketing-workflow.graph.ts",
   ],

@@ -6,7 +6,8 @@
  * The SVG `viewBox` is the page in pixels, so the preview scales to fit any
  * card with no per-card measuring. Geometry is converted from the document
  * unit to 96dpi pixels (matching the studio canvas and HTML export); variable
- * placeholders are resolved to their sample values.
+ * placeholders are resolved to their sample values. Text is HTML inside the
+ * SVG, so it wraps in its box and shrinks to fit as it does in the PDF.
  */
 
 import type {
@@ -14,6 +15,9 @@ import type {
   CertificateDesignElement,
   CertificateTextElement,
 } from "@atlas/contracts/certificates/certificate-design-document";
+import { useEffect, useRef } from "react";
+import { designFontFamilies, loadCertificateFonts } from "./certificate-fonts-client";
+import { fitCertificateText } from "./render/fit-certificate-text";
 import { pagePixelSize, toPx, type DocumentUnit } from "./studio-units";
 
 function resolveText(element: CertificateTextElement, doc: CertificateDesignDocument): string {
@@ -24,28 +28,10 @@ function resolveText(element: CertificateTextElement, doc: CertificateDesignDocu
     const sample = sampleFor(element.variableKey);
     if (sample) return sample;
   }
-  const resolved = element.text.replace(
+  return element.text.replace(
     /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
     (_match, key: string) => sampleFor(key) ?? "",
   );
-  // Collapse newlines — the SVG preview renders a single line per element.
-  return resolved.replace(/\s*\n\s*/g, " ").trim();
-}
-
-function textAnchorFor(align: CertificateTextElement["align"]): {
-  x: (x: number, w: number) => number;
-  anchor: "start" | "middle" | "end";
-} {
-  switch (align) {
-    case "center":
-      return { x: (x, w) => x + w / 2, anchor: "middle" };
-    case "right":
-      return { x: (x, w) => x + w, anchor: "end" };
-    case "left":
-    case "justify":
-    default:
-      return { x: (x) => x, anchor: "start" };
-  }
 }
 
 function ElementNode({
@@ -69,22 +55,37 @@ function ElementNode({
 
   switch (element.type) {
     case "text": {
-      const { x: anchorX, anchor } = textAnchorFor(element.align);
+      const fits = element.autoFit ?? (Boolean(element.variableKey) || element.text.includes("{{"));
       return (
-        <text
-          x={anchorX(x, w)}
-          y={y + element.fontSize * 0.82}
-          fontFamily={element.fontFamily}
-          fontSize={element.fontSize}
-          fontWeight={element.fontWeight}
-          fontStyle={element.fontStyle ?? "normal"}
-          fill={element.color}
-          textAnchor={anchor}
-          {...(element.letterSpacing ? { letterSpacing: element.letterSpacing } : {})}
+        <foreignObject
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          overflow="visible"
           {...(rotate ? { transform: rotate } : {})}
         >
-          {resolveText(element, doc)}
-        </text>
+          <div
+            {...(fits ? { "data-fit": "" } : {})}
+            style={{
+              width: w,
+              height: h,
+              fontFamily: element.fontFamily,
+              fontSize: element.fontSize,
+              fontWeight: element.fontWeight,
+              fontStyle: element.fontStyle ?? "normal",
+              color: element.color,
+              textAlign: element.align,
+              lineHeight: element.lineHeight ?? 1.2,
+              letterSpacing: element.letterSpacing ?? "normal",
+              direction: element.direction ?? "ltr",
+              whiteSpace: "pre-wrap",
+              overflowWrap: "break-word",
+            }}
+          >
+            {resolveText(element, doc)}
+          </div>
+        </foreignObject>
       );
     }
     case "shape": {
@@ -191,8 +192,18 @@ export function StudioDocPreview({
   const gradientColors =
     bg.type === "gradient" ? (bg.value.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/g) ?? []) : [];
 
+  const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const fit = () => {
+      if (svgRef.current) fitCertificateText(svgRef.current);
+    };
+    fit();
+    void loadCertificateFonts(designFontFamilies(doc), doc.fonts).then(fit);
+  }, [doc]);
+
   return (
     <svg
+      ref={svgRef}
       className={className}
       viewBox={`0 0 ${String(width)} ${String(height)}`}
       preserveAspectRatio="xMidYMid meet"

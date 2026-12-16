@@ -23,6 +23,9 @@ export type SniffedKind =
   | "zip"
   | "ole"
   | "audio"
+  | "truetype"
+  | "opentype"
+  | "woff2"
   | "svg"
   | "markup"
   | "text"
@@ -125,6 +128,9 @@ export function sniffContent(head: Buffer): SniffedKind {
   )
     return "zip";
   if (startsWith(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) return "ole";
+  if (startsWith(head, [0x00, 0x01, 0x00, 0x00]) || ascii(head, "true")) return "truetype";
+  if (ascii(head, "OTTO")) return "opentype";
+  if (ascii(head, "wOF2")) return "woff2";
   // Before audio: the UTF-16LE byte-order mark FF FE also matches an MPEG frame sync.
   if (!isUtf16(head) && isAudio(head)) return "audio";
   if (looksLikeText(head)) {
@@ -159,6 +165,10 @@ const EXPECTED: Record<string, readonly SniffedKind[]> = {
   "application/msword": ["ole"],
   "application/vnd.ms-excel": ["ole"],
   "image/gif": ["gif"],
+  // An .otf may hold TrueType outlines, and some tools save either as .ttf.
+  "font/ttf": ["truetype", "opentype"],
+  "font/otf": ["opentype", "truetype"],
+  "font/woff2": ["woff2"],
   "text/plain": ["text"],
   "text/csv": ["text"],
 };

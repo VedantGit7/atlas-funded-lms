@@ -1,13 +1,19 @@
 import type { CertificateDesignDocument } from "@atlas/contracts/certificates/certificate-design-document";
+import { fileAsDataUrl } from "../certificate-fonts-client";
 
 /**
  * Shrinks `data-fit` text to its box, exactly as the PDF does
- * (certificate-fit-text.ts in the API): keep the two in step.
+ * (certificate-fit-text.ts in the API): keep the two in step. Can be run again,
+ * for example once fonts have loaded. Returns the boxes whose text is still too
+ * long at the smallest size.
  */
-export function fitCertificateText(root: ParentNode): void {
+export function fitCertificateText(root: ParentNode): HTMLElement[] {
+  const tooLong: HTMLElement[] = [];
   for (const box of root.querySelectorAll<HTMLElement>("[data-fit]")) {
     const view = box.ownerDocument.defaultView;
     if (!view) continue;
+    box.style.fontSize = box.dataset["designedSize"] ?? box.style.fontSize;
+    box.dataset["designedSize"] = box.style.fontSize;
     const style = view.getComputedStyle(box);
     const designed = Number.parseFloat(style.fontSize);
     const ratio = Number.parseFloat(style.lineHeight) / designed || 1.2;
@@ -21,15 +27,20 @@ export function fitCertificateText(root: ParentNode): void {
       size -= 0.5;
       box.style.fontSize = `${String(size)}px`;
     }
+    if (overflows()) tooLong.push(box);
     box.style.overflowWrap = "break-word";
   }
+  return tooLong;
 }
 
 /**
  * The preview window is locked down (no scripts), so the text is fitted in a
  * hidden copy of the page first and the result is what the preview shows.
+ * `tooLong` holds the ids of the elements whose text does not fit at all.
  */
-export async function fitCertificateHtml(html: string): Promise<string> {
+export async function fitCertificateHtml(
+  html: string,
+): Promise<{ html: string; tooLong: string[] }> {
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-same-origin");
   frame.setAttribute("aria-hidden", "true");
@@ -45,37 +56,28 @@ export async function fitCertificateHtml(html: string): Promise<string> {
       document.body.appendChild(frame);
     });
     const page = frame.contentDocument;
-    if (!page) return html;
-    fitCertificateText(page);
-    return `<!DOCTYPE html>\n${page.documentElement.outerHTML}`;
+    if (!page) return { html, tooLong: [] };
+    await Promise.all(Array.from(page.fonts, (font) => font.load().catch(() => undefined)));
+    const tooLong = fitCertificateText(page).map((box) => box.dataset["elementId"] ?? "");
+    return { html: `<!DOCTYPE html>\n${page.documentElement.outerHTML}`, tooLong };
   } finally {
     frame.remove();
   }
 }
 
-const UPLOADED_IMAGE = /^\/api\/v1\/certificate-images\//;
+const UPLOADED_FILE = /^\/api\/v1\/certificate-(?:images|fonts)\//;
 
-async function toDataUrl(src: string): Promise<string> {
-  const response = await fetch(src, { credentials: "same-origin" });
-  if (!response.ok) throw new Error("An image in this design couldn't be loaded. Try again.");
-  const blob = await response.blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      resolve(reader.result as string);
-    };
-    reader.onerror = () => {
-      reject(new Error("An image in this design couldn't be loaded. Try again."));
-    };
-    reader.readAsDataURL(blob);
-  });
-}
-
-/** Uploaded pictures need a signed-in request, which the locked-down preview can't make. */
-export async function embedUploadedImages(
+/**
+ * Uploaded pictures and fonts need a signed-in request, which the locked-down
+ * preview can't make, so they are written into the design first.
+ */
+export async function embedUploadedFiles(
   doc: CertificateDesignDocument,
 ): Promise<CertificateDesignDocument> {
-  const embed = async (src: string) => (UPLOADED_IMAGE.test(src) ? toDataUrl(src) : src);
+  const embed = async (src: string) =>
+    UPLOADED_FILE.test(src)
+      ? fileAsDataUrl(src, "An image in this design couldn't be loaded. Try again.")
+      : src;
   return {
     ...doc,
     background:
@@ -91,5 +93,20 @@ export async function embedUploadedImages(
         return element;
       }),
     ),
+    ...(doc.fonts
+      ? {
+          fonts: await Promise.all(
+            doc.fonts.map(async (font) => ({
+              ...font,
+              src: UPLOADED_FILE.test(font.src)
+                ? await fileAsDataUrl(
+                    font.src,
+                    "A font in this design couldn't be loaded. Try again.",
+                  )
+                : font.src,
+            })),
+          ),
+        }
+      : {}),
   };
 }

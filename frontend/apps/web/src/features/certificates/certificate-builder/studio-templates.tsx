@@ -8,9 +8,20 @@
  */
 
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search, User, Menu, X, Plus, Star, ChevronDown, LayoutTemplate } from "lucide-react";
+import {
+  Search,
+  User,
+  Menu,
+  X,
+  Plus,
+  Star,
+  ChevronDown,
+  LayoutTemplate,
+  FileUp,
+} from "lucide-react";
 import {
   GALLERY_CATEGORY_CHIPS,
   type GalleryCategory,
@@ -28,8 +39,17 @@ import {
   loadTemplateUsage,
   saveTemplateFavorites,
 } from "./studio-template-prefs";
+import { YourTemplates } from "./your-templates";
 import "./studio-home.css";
 import "./studio-templates.css";
+
+const CertificateImportDialog = dynamic(
+  () =>
+    import("../certificate-import/certificate-import-dialog").then(
+      (module) => module.CertificateImportDialog,
+    ),
+  { ssr: false },
+);
 
 type FilterId = GalleryCategory | "most-used" | "favorites";
 
@@ -37,6 +57,8 @@ type CertificateStudioTemplatesProps = {
   publicName: string;
   onUseTemplate: (starter: StarterTemplate) => void;
   onBlank: () => void;
+  /** Open one of the academy's own designs. */
+  onOpenTemplate: (id: string) => void;
 };
 
 const FILTER_CHIPS: Array<{ id: FilterId; label: string }> = [
@@ -51,11 +73,13 @@ export function CertificateStudioTemplates({
   publicName,
   onUseTemplate,
   onBlank,
+  onOpenTemplate,
 }: CertificateStudioTemplatesProps) {
   const pathname = usePathname();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterId>("all");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [usage, setUsage] = useState<Record<string, number>>({});
@@ -186,7 +210,9 @@ export function CertificateStudioTemplates({
         <header className="cert-tpl__header">
           <div>
             <h2 className="cert-tpl__title">Templates</h2>
-            <p className="cert-tpl__subtitle">Choose a blueprint or start from scratch.</p>
+            <p className="cert-tpl__subtitle">
+              Import your own design, choose a ready-made one, or start from scratch.
+            </p>
           </div>
           <div className="cert-tpl__header-actions">
             <label className="cert-tpl__search">
@@ -206,8 +232,20 @@ export function CertificateStudioTemplates({
               <Plus size={18} strokeWidth={2.25} aria-hidden />
               Create blank
             </button>
+            <button
+              type="button"
+              className="cert-tpl__import-btn"
+              onClick={() => {
+                setImporting(true);
+              }}
+            >
+              <FileUp size={18} strokeWidth={2} aria-hidden />
+              Import template
+            </button>
           </div>
         </header>
+
+        <YourTemplates search={search} onOpen={onOpenTemplate} />
 
         <div className="cert-tpl__chips" role="tablist" aria-label="Template categories">
           {FILTER_CHIPS.map((chip) => (
@@ -328,6 +366,15 @@ export function CertificateStudioTemplates({
           </div>
         ) : null}
       </main>
+
+      {importing ? (
+        <CertificateImportDialog
+          onClose={() => {
+            setImporting(false);
+          }}
+          onCreated={onOpenTemplate}
+        />
+      ) : null}
     </div>
   );
 }

@@ -42,6 +42,8 @@ export function buildTenantStorageKey(input: BuildStorageKeyInput): string {
       return `tenants/${input.tenantId}/modules/${input.resourceId}/scorm/${objectId}-${safeFileName}`;
     case "certificate.template":
       return `tenants/${input.tenantId}/certificates/templates/${objectId}-${safeFileName}`;
+    case "certificate.font":
+      return `tenants/${input.tenantId}/certificates/fonts/${objectId}-${safeFileName}`;
     case "certificate.render":
       if (!input.resourceId) throw new Error("RESOURCE_ID_REQUIRED_FOR_CERTIFICATE_RENDER");
       return `tenants/${input.tenantId}/certificates/${input.resourceId}/${safeFileName}`;

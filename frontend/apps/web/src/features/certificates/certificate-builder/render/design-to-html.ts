@@ -36,6 +36,8 @@ export function pageCssSize(
 export type DesignToHtmlOptions = {
   watermark?: boolean;
   verificationUrl?: string;
+  /** `@font-face` rules for the fonts the design uses. */
+  fontCss?: string;
   /** Draw bleed / safe area outlines for print preview. */
   showBleedSafe?: boolean;
 };
@@ -400,6 +402,7 @@ function wrapDocumentHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Certificate Preview</title>
 <style>
+${options?.fontCss ?? ""}
   html, body { margin: 0; padding: 0; background: #e8ecf1; }
   .cert-page {
     position: relative;

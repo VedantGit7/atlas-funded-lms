@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CERTIFICATE_FONT_FAMILY, CERTIFICATE_FONT_WEIGHT } from "./certificate-fonts.catalog";
 
 const certificatePageUnitSchema = z.enum(["px", "mm", "in"]);
 const certificatePageOrientationSchema = z.enum(["landscape", "portrait"]);
@@ -128,6 +129,16 @@ export const certificateDesignRuleSchema = z
   })
   .strict();
 
+/** A font uploaded for this design, so its certificates always print with it. */
+export const certificateDesignFontSchema = z
+  .object({
+    family: z.string().regex(CERTIFICATE_FONT_FAMILY),
+    weight: z.string().regex(CERTIFICATE_FONT_WEIGHT),
+    style: z.enum(["normal", "italic"]),
+    src: z.string().min(1),
+  })
+  .strict();
+
 export const certificateDesignDocumentSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -136,6 +147,7 @@ export const certificateDesignDocumentSchema = z
     elements: z.array(certificateDesignElementSchema),
     variables: z.array(certificateDesignVariableSchema).optional(),
     rules: z.array(certificateDesignRuleSchema).optional(),
+    fonts: z.array(certificateDesignFontSchema).max(24).optional(),
     brandKitRef: z.string().nullable().optional(),
     locale: z.string().optional(),
   })
@@ -151,6 +163,7 @@ export type CertificateSignatureElement = z.infer<typeof certificateSignatureEle
 export type CertificateDesignElement = z.infer<typeof certificateDesignElementSchema>;
 export type CertificateDesignVariable = z.infer<typeof certificateDesignVariableSchema>;
 export type CertificateDesignRule = z.infer<typeof certificateDesignRuleSchema>;
+export type CertificateDesignFont = z.infer<typeof certificateDesignFontSchema>;
 export type CertificateDesignDocument = z.infer<typeof certificateDesignDocumentSchema>;
 
 export function createEmptyDesignDocument(): CertificateDesignDocument {

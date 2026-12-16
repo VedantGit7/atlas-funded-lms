@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockLaunch, mockPdf, mockSetContent, mockClose } = vi.hoisted(() => ({
+const { mockLaunch, mockPdf, mockSetContent, mockEvaluate, mockClose } = vi.hoisted(() => ({
   mockLaunch: vi.fn(),
   mockPdf: vi.fn(),
   mockSetContent: vi.fn(),
+  mockEvaluate: vi.fn(),
   mockClose: vi.fn(),
 }));
 
@@ -43,12 +44,14 @@ describe("renderCertificatePdfBuffer page.pdf options", () => {
     mockLaunch.mockReset();
     mockPdf.mockReset();
     mockSetContent.mockReset();
+    mockEvaluate.mockReset();
     mockClose.mockReset();
     mockPdf.mockResolvedValue(Buffer.from("%PDF-1.4 mock"));
     mockSetContent.mockResolvedValue(undefined);
+    mockEvaluate.mockResolvedValue(undefined);
     mockClose.mockResolvedValue(undefined);
     mockLaunch.mockResolvedValue({
-      newPage: async () => ({ setContent: mockSetContent, pdf: mockPdf }),
+      newPage: async () => ({ setContent: mockSetContent, evaluate: mockEvaluate, pdf: mockPdf }),
       close: mockClose,
     });
   });
@@ -71,6 +74,15 @@ describe("renderCertificatePdfBuffer page.pdf options", () => {
     // shrink the certificate to fit (seen at 0.87x after an orientation flip).
     expect(html).toContain("contain: strict;");
     expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the fonts, and for the text to be fitted to them, before printing", async () => {
+    const { html } = await renderAndCapture(createEmptyDesignDocument());
+    expect(html).toContain("window.certificateReady = ");
+    expect(mockEvaluate).toHaveBeenCalledWith("window.certificateReady");
+    expect(mockEvaluate.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPdf.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it("keeps portrait designs portrait", async () => {

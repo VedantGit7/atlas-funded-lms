@@ -15,6 +15,8 @@ const BRANDING_MIME_TYPES = new Set([
  */
 const OG_IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
+const CERTIFICATE_FONT_MIME_TYPES = new Set(["font/ttf", "font/otf", "font/woff2"]);
+
 const LESSON_ASSET_MIME_TYPES = new Set([
   "application/pdf",
   "image/png",
@@ -126,6 +128,13 @@ export function assertAllowedMimeType(args: { purpose: AssetPurpose; contentType
   if (args.purpose === "certificate.template") {
     if (!OG_IMAGE_MIME_TYPES.has(contentType)) {
       throw new Error("UNSUPPORTED_CERTIFICATE_IMAGE_TYPE");
+    }
+    return;
+  }
+
+  if (args.purpose === "certificate.font") {
+    if (!CERTIFICATE_FONT_MIME_TYPES.has(contentType)) {
+      throw new Error("UNSUPPORTED_CERTIFICATE_FONT_TYPE");
     }
     return;
   }
