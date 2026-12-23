@@ -104,6 +104,7 @@ export function VerificationCard({
 }: VerificationCardProps) {
   const displayIssuer = data.issuer.displayName ?? issuerName ?? "Issuer";
   const status = presentStatus(data.status);
+  const isValid = data.status === "issued";
   const courseTitle = data.courseTitle ?? "Certificate of completion";
   const issuedDate = formatDate(data.issuedAt);
   const expiresDate = formatDate(data.expiresAt);
@@ -205,28 +206,31 @@ export function VerificationCard({
           shareTitle={`${courseTitle} — ${displayIssuer}`}
           downloadUrl={data.downloadUrl ?? null}
           certificateId={data.certificateId ?? null}
+          isValid={isValid}
         />
 
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-sm print:hidden">
-          <a
-            href={linkedInUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 font-medium text-[#0a66c2] hover:underline"
-          >
-            Add to LinkedIn profile
-          </a>
-          {openBadgeUrl ? (
+        {isValid ? (
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm print:hidden">
             <a
-              href={openBadgeUrl}
+              href={linkedInUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 font-medium text-neutral-600 hover:underline"
+              className="inline-flex items-center gap-2 font-medium text-[#0a66c2] hover:underline"
             >
-              View Open Badge (VC)
+              Add to LinkedIn profile
             </a>
-          ) : null}
-        </div>
+            {openBadgeUrl ? (
+              <a
+                href={openBadgeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 font-medium text-neutral-600 hover:underline"
+              >
+                View Open Badge (VC)
+              </a>
+            ) : null}
+          </div>
+        ) : null}
 
         {verifiedDate ? (
           <p className="mt-4 text-xs text-neutral-400">Verified {verifiedDate}</p>

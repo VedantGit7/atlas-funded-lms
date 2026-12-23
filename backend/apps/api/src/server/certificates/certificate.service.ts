@@ -34,6 +34,7 @@ import {
   certificateDownloadNotReady,
   certificateImageNotReady,
   certificateIssueConflict,
+  certificateNoLongerValid,
   certificateNotFound,
   certificateRecipientNameMissing,
   certificateRevokeConflict,
@@ -57,6 +58,7 @@ import { anchorCertificateHash } from "./certificate-blockchain.service";
 import { setCertificateStatusBit } from "./certificate-status-list.service";
 import {
   hashCertificateDesignSnapshot,
+  isCertificateValid,
   readSnapshotValidityDays,
   resolveCertificateExpiry,
 } from "./certificate-lifecycle";
@@ -551,6 +553,11 @@ export async function planCertificateDownload(
   }
   if (!admin && certificate.membership_id !== ctx.actorMembershipId) {
     throw certificateNotFound();
+  }
+  // An expired one stays the learner's own record; one taken back does not.
+  // Admins can still fetch either for the academy's records.
+  if (!admin && (certificate.status === "revoked" || certificate.status === "suspended")) {
+    throw certificateNoLongerValid();
   }
 
   const safeCredential = certificate.credential_id.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -1260,9 +1267,10 @@ export async function verifyCredentialPublic(args: {
       serialNumber: certificate.serial_number ?? undefined,
       // The rendered PDF/PNG is only linkable once the async render job has
       // uploaded it; expose a stable public download path when present.
-      downloadUrl: certificate.r2_object_key
-        ? `/api/v1/public/credentials/${certificate.credential_id}/download`
-        : undefined,
+      downloadUrl:
+        certificate.r2_object_key && isCertificateValid(certificate)
+          ? `/api/v1/public/credentials/${certificate.credential_id}/download`
+          : undefined,
     },
   };
 }
@@ -1271,8 +1279,8 @@ export async function verifyCredentialPublic(args: {
  * Public, unauthenticated download of an issued credential's rendered
  * certificate, keyed by `credentialId`. Serves the design-snapshot HTML so a
  * verifier who followed the `downloadUrl` from the verify surface gets the
- * document without needing a session. Revoked/expired/suspended credentials
- * still resolve (the verify page communicates status separately).
+ * document without needing a session. Revoked, suspended and expired
+ * credentials are refused: the document itself would still look valid.
  */
 export async function getPublicCredentialDownload(args: {
   tx: TenantTx;
@@ -1294,6 +1302,7 @@ export async function getPublicCredentialDownload(args: {
   if (!certificate) {
     throw certificateNotFound();
   }
+  if (!isCertificateValid(certificate)) throw certificateNoLongerValid();
 
   const safeCredential = certificate.credential_id.replace(/[^a-zA-Z0-9_-]/g, "");
 

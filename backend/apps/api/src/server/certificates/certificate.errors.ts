@@ -73,6 +73,15 @@ export function certificateImageNotReady(): AtlasHttpError {
   });
 }
 
+/** Nothing to keep or show off is handed out for a certificate that no longer stands. */
+export function certificateNoLongerValid(): AtlasHttpError {
+  return new AtlasHttpError({
+    code: "VALIDATION_ERROR",
+    status: 409,
+    message: "This certificate is no longer valid.",
+  });
+}
+
 export function certificateWorkflowNotConfigured(): AtlasHttpError {
   return new AtlasHttpError({
     code: "VALIDATION_ERROR",

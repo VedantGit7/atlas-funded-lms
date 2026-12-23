@@ -19,6 +19,8 @@ type VerificationActionsProps = {
   shareTitle: string;
   downloadUrl?: string | null;
   certificateId?: string | null;
+  /** False once revoked, suspended or expired: only the link can still be shared. */
+  isValid: boolean;
 };
 
 const buttonBase =
@@ -29,6 +31,7 @@ export function VerificationActions({
   shareTitle,
   downloadUrl,
   certificateId,
+  isValid,
 }: VerificationActionsProps) {
   const [copied, setCopied] = useState(false);
 
@@ -68,7 +71,7 @@ export function VerificationActions({
         {copied ? "Link copied" : "Share"}
       </button>
 
-      {downloadUrl ? (
+      {isValid && downloadUrl ? (
         <a
           href={downloadUrl}
           download
@@ -78,16 +81,20 @@ export function VerificationActions({
         </a>
       ) : null}
 
-      <WalletIssueButton
-        label="Add to Apple Wallet"
-        platform="apple"
-        certificateId={certificateId ?? null}
-      />
-      <WalletIssueButton
-        label="Add to Google Wallet"
-        platform="google"
-        certificateId={certificateId ?? null}
-      />
+      {isValid ? (
+        <>
+          <WalletIssueButton
+            label="Add to Apple Wallet"
+            platform="apple"
+            certificateId={certificateId ?? null}
+          />
+          <WalletIssueButton
+            label="Add to Google Wallet"
+            platform="google"
+            certificateId={certificateId ?? null}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

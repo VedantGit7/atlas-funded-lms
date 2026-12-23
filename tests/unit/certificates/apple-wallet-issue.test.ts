@@ -45,6 +45,7 @@ const certificateRow = {
   serial_number: "SN-1",
   recipient_name: "Ada",
   course_title: "Trading 101",
+  status: "issued",
 };
 
 function fakeTx() {
