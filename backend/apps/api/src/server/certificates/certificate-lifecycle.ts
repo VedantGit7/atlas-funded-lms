@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
+/** Revoked, suspended and expired certificates no longer stand. */
+export function isCertificateValid(certificate: { status: string }): boolean {
+  return certificate.status === "issued";
+}
+
 export function hashCertificateDesignSnapshot(snapshot: unknown): string {
   return createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
 }

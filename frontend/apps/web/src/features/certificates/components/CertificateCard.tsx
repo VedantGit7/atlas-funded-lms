@@ -46,6 +46,8 @@ export function CertificateCard({
   const Icon = certificateIcon(certificate.templateId || certificate.credentialId || String(index));
   const status = statusMeta(certificate.status);
   const isRevoked = certificate.status === "revoked";
+  // The server refuses these downloads too.
+  const isTakenBack = isRevoked || certificate.status === "suspended";
   const issued = formatIssueDate(certificate.issuedAt);
   const recipient = certificate.recipientLabel?.trim();
 
@@ -171,7 +173,7 @@ export function CertificateCard({
           <button
             key={format}
             type="button"
-            disabled={isRevoked || downloading !== null}
+            disabled={isTakenBack || downloading !== null}
             aria-busy={downloading === format}
             onClick={() => {
               void download(format);

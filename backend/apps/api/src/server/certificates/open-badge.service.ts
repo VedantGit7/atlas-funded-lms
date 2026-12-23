@@ -18,6 +18,8 @@ import { createPrivateKey, sign as cryptoSign, type KeyObject } from "node:crypt
 import { enforceEntitlement } from "@atlas/authorization";
 import { readRuntimeBrandingProjection } from "@atlas/domain-branding";
 import type { TenantTx } from "@atlas/db";
+import { certificateNoLongerValid } from "./certificate.errors";
+import { isCertificateValid } from "./certificate-lifecycle";
 import { certificateRepository } from "./certificate.repository";
 
 export type OpenBadgeCredentialInput = {
@@ -191,6 +193,8 @@ export async function getPublicOpenBadgeCredential(args: {
   if (!certificate) {
     return null;
   }
+  // The badge says nothing about its status, so on its own it would read as good.
+  if (!isCertificateValid(certificate)) throw certificateNoLongerValid();
 
   if (certificate.vc_json && typeof certificate.vc_json === "object") {
     return certificate.vc_json as OpenBadgeCredential;

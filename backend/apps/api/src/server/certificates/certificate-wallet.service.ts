@@ -15,7 +15,8 @@
 import { createHash } from "node:crypto";
 import { withTenantTx, type TenantTx } from "@atlas/db";
 import { certificateRepository } from "./certificate.repository";
-import { certificateNotFound } from "./certificate.errors";
+import { certificateNoLongerValid, certificateNotFound } from "./certificate.errors";
+import { isCertificateValid } from "./certificate-lifecycle";
 import { isCertificateFeatureEnabled } from "./certificate-feature-flags";
 import { APPLE_PKPASS_CONTENT_TYPE, storeCertificateWalletPass } from "./certificate-wallet-store";
 import type { CertificateRow } from "./certificate.types";
@@ -270,6 +271,7 @@ async function loadOwnedCertificate(
   if (!certificate || certificate.tenant_id !== ctx.tenantId) {
     throw certificateNotFound();
   }
+  if (!isCertificateValid(certificate)) throw certificateNoLongerValid();
   return certificate;
 }
 
