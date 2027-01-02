@@ -10,6 +10,10 @@ import {
   issueHeldCourseCertificates,
 } from "./course-certificate-issuance.service";
 import { isCertificateFeatureEnabled } from "./certificate-feature-flags";
+import {
+  issueHeldPathCertificates,
+  syncLearnerPathProgress,
+} from "../learning-paths/path-progress.service";
 import { processCertificateOutboxBatch } from "./certificate-worker-router";
 import { isDeployedRuntime } from "@atlas/core/config/runtime-environment";
 
@@ -23,6 +27,14 @@ const COURSE_CERTIFICATE_SOURCE_EVENTS = [
 ] as const;
 
 const nameAddedPayloadSchema = z.object({ membershipId: z.uuid() });
+
+function learnerOfEvent(eventType: string, payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const record = payload as Record<string, unknown>;
+  const value =
+    eventType === "assessment.graded" ? record["learnerMembershipId"] : record["membershipId"];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
 
 export async function handleCourseCertificateOutboxEvent(event: {
   id: string;
@@ -71,6 +83,11 @@ export async function handleCourseCertificateOutboxEvent(event: {
           { tenantId, requestId: event.requestId },
           { membershipId: nameAdded.membershipId, sourceEventId: event.id },
         );
+        await issueHeldPathCertificates(
+          tx,
+          { tenantId, requestId: event.requestId },
+          nameAdded.membershipId,
+        );
         return;
       }
       await handleCourseCertificateSourceEvent(
@@ -82,6 +99,12 @@ export async function handleCourseCertificateOutboxEvent(event: {
           payload: event.payload,
         },
       );
+      // A finished lesson or passed test can finish a learning path step,
+      // and so the path and its certificate (competitor plan #14).
+      const learner = learnerOfEvent(event.eventType, event.payload);
+      if (learner) {
+        await syncLearnerPathProgress(tx, { tenantId, requestId: event.requestId }, learner);
+      }
     },
   );
 

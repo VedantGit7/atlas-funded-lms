@@ -12,6 +12,11 @@ import { validationError } from "./coupon-rules";
 import { spendWalletCredits } from "../sales-wallet/sales-wallet.service";
 import { applyReferralPurchaseCredits } from "../sales-referrals/sales-referrals.service";
 import { applyAffiliateCommission } from "../sales-affiliates/sales-affiliates.service";
+import {
+  fulfillPaidCompetitionOrder,
+  isCompetitionCheckoutOrder,
+} from "../trading-competitions/trading-competitions.fulfilment";
+import { allocateInvoiceNumber } from "./invoice-number";
 
 /**
  * Fulfilling a paid course order: marking it paid, applying its one-time
@@ -73,30 +78,9 @@ function asCheckoutMetadata(value: unknown): CourseCheckoutMetadata | null {
   };
 }
 
-export async function allocateInvoiceNumber(tx: TenantTx, paymentOrderId: string): Promise<string> {
-  const invoiceRows = await tx.$queryRawUnsafe<
-    Array<{ prefix: string | null; next_number: number | null }>
-  >(
-    `
-    update learner_billing_config
-    set
-      invoice_next_number = coalesce(invoice_next_number, 1) + 1,
-      updated_at = now()
-    where tenant_id = app.current_tenant_id()
-    returning
-      invoice_prefix as prefix,
-      (invoice_next_number - 1) as next_number
-    `,
-  );
-  const invoiceRow = invoiceRows[0];
-  const invoicePrefix =
-    (invoiceRow?.prefix?.trim() || "INV").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16) || "INV";
-  return invoiceRow?.next_number != null
-    ? `${invoicePrefix}-${String(invoiceRow.next_number).padStart(5, "0")}`
-    : `INV-${paymentOrderId.slice(0, 8).toUpperCase()}`;
-}
+export { allocateInvoiceNumber };
 
-type PaymentOrderFulfillRow = {
+export type PaymentOrderFulfillRow = {
   id: string;
   membership_id: string | null;
   external_id: string | null;
@@ -507,7 +491,7 @@ export async function fulfillPaidCourseOrderByExternalId(
   tx: TenantTx,
   ctx: ServiceCtx,
   payment: VerifiedGatewayPayment,
-): Promise<{ enrollmentId: string; created: boolean; paymentOrderId: string } | null> {
+): Promise<{ enrollmentId: string | null; created: boolean; paymentOrderId: string } | null> {
   const matches = await findPaymentOrdersByExternalId(tx, payment.externalId);
 
   if (matches.length > 1) {
@@ -557,6 +541,11 @@ export async function fulfillPaidCourseOrderByExternalId(
       capturedCurrency: payment.currency ?? null,
     });
     return null;
+  }
+
+  // Competition entries are sold through the same checkout and webhooks.
+  if (isCompetitionCheckoutOrder(order.metadata_json)) {
+    return fulfillPaidCompetitionOrder(tx, ctx, order);
   }
 
   return fulfillPaidCourseOrder(tx, ctx, order);

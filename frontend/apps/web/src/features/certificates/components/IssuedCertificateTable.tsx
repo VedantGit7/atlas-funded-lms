@@ -15,6 +15,7 @@ import {
   type CertificateStatus,
 } from "./certificate-template-admin-shared";
 import { formatDate } from "../../../lib/format/academy-format";
+import { certificateTitle } from "../certificates-view";
 
 type IssuedCertificateTableProps = {
   certificates: CertificateDto[];
@@ -53,7 +54,8 @@ export function IssuedCertificateTable({
       return (
         recipient.includes(query) ||
         certificate.credentialId.toLowerCase().includes(query) ||
-        certificate.templateName.toLowerCase().includes(query)
+        certificate.templateName.toLowerCase().includes(query) ||
+        certificateTitle(certificate).toLowerCase().includes(query)
       );
     });
   }, [certificates, search, statusFilter]);
@@ -180,7 +182,12 @@ export function IssuedCertificateTable({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-[var(--admin-on-surface)]">
-                      {certificate.templateName}
+                      {certificateTitle(certificate)}
+                      {certificateTitle(certificate) !== certificate.templateName ? (
+                        <span className="block text-xs font-normal text-[var(--admin-on-surface-variant)]">
+                          {certificate.templateName}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">

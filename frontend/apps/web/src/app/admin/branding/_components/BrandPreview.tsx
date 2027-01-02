@@ -21,10 +21,18 @@ export function BrandPreview({ branding, theme }: BrandPreviewProps) {
   const defaultMode = theme.tokens.modeDefault === "dark" ? "dark" : "light";
   const [previewMode, setPreviewMode] = useState<"light" | "dark">(defaultMode);
   const semantic = mapTenantThemeToSemanticPayload(theme.tokens);
+  // The home page editor's headline first, then one written on the old field.
+  const homePage = branding.publicLandingCopy?.["homePage"] as
+    | { hero?: { headline?: unknown } }
+    | undefined;
+  const homeHeadline = homePage?.hero?.headline;
+  const legacyHeadline = branding.publicLandingCopy?.["headline"];
   const headline =
-    typeof branding.publicLandingCopy?.["headline"] === "string"
-      ? branding.publicLandingCopy["headline"]
-      : "Your academy headline appears here.";
+    typeof homeHeadline === "string" && homeHeadline.trim()
+      ? homeHeadline
+      : typeof legacyHeadline === "string" && legacyHeadline.trim()
+        ? legacyHeadline
+        : "Your academy headline appears here.";
 
   useEffect(() => {
     if (theme.tokens.modeDefault !== "system") {

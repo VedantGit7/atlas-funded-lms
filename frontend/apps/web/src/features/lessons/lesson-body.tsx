@@ -6,6 +6,7 @@ import { ClipboardCheck, Download, ExternalLink, FileText, Music } from "lucide-
 import type { z } from "zod";
 import type { lessonPlayerContentSchema } from "@atlas/contracts/lessons/lesson-schemas";
 import { ArticleMarkdown } from "./article-markdown";
+import { ArticleReadingAids } from "./article-reading-aids";
 import { LessonAssignmentCard } from "./lesson-assignment-card";
 import { LessonQuizCard } from "./lesson-quiz-card";
 import { LessonVideoEmbed } from "./lesson-video-embed";
@@ -262,8 +263,9 @@ export function LessonBody({
       if (content.body) {
         return (
           <div className="space-y-6">
+            <ArticleReadingAids body={content.body} />
             {video}
-            <ArticleMarkdown text={content.body} />
+            <ArticleMarkdown text={content.body} headingAnchors />
           </div>
         );
       }

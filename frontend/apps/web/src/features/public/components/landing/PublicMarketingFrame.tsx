@@ -8,6 +8,12 @@ import { hasSignedInViewer } from "../../../../lib/server/viewer-session";
 import { LandingFooter } from "./LandingFooter";
 import { TenantLandingFrame } from "./LandingInteractive";
 import { loadPublicSiteExtras } from "./public-site-extras.server";
+import {
+  DEFAULT_SECTION_VISIBILITY,
+  homePageNotice,
+  homePageSectionVisibility,
+  resolveHomePage,
+} from "./home-page-content";
 import "@/components/theme/fba-theme.css";
 import "./fba-landing.css";
 
@@ -42,6 +48,9 @@ export async function PublicMarketingFrame({ children }: { children: ReactNode }
   const publicName = landing?.publicName ?? branding.academyName ?? null;
   const logoUrl = branding.logoLightUrl ?? branding.logoDarkUrl ?? null;
   const diagnosticAvailable = landing?.diagnosticAvailable === true;
+  // The header and footer link only to home page sections that are on.
+  const page = landing ? resolveHomePage(landing.homePage, diagnosticAvailable) : null;
+  const sections = page ? homePageSectionVisibility(page) : DEFAULT_SECTION_VISIBILITY;
 
   return (
     <PublicSiteShell
@@ -56,6 +65,8 @@ export async function PublicMarketingFrame({ children }: { children: ReactNode }
         logoUrl={logoUrl}
         diagnosticAvailable={diagnosticAvailable}
         onHome={false}
+        sections={sections}
+        notice={page ? homePageNotice(page) : null}
       >
         {children}
         <LandingFooter
@@ -65,6 +76,9 @@ export async function PublicMarketingFrame({ children }: { children: ReactNode }
           diagnosticAvailable={diagnosticAvailable}
           affiliateEnabled={extras.affiliateEnabled}
           supportEmail={extras.supportEmail}
+          glossaryAvailable={extras.glossaryAvailable}
+          resultsAvailable={extras.resultsAvailable}
+          sections={sections}
         />
       </TenantLandingFrame>
     </PublicSiteShell>

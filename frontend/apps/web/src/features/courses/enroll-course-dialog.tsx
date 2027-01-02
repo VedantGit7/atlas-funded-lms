@@ -5,6 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ClientApiError, clientApi, createClientUuid } from "../../lib/client-api";
 import { sendMemberAttributionEvent } from "../../lib/attribution/member-attribution";
 import {
+  openRazorpayCheckout,
+  type RazorpayClientCheckout,
+} from "../../lib/payments/razorpay-checkout";
+import {
   formatMoney,
   type PriceBreakdown,
   type PublicCouponDto,
@@ -32,16 +36,6 @@ type QuoteResponse = {
   };
 };
 
-type RazorpayClientCheckout = {
-  provider: "razorpay";
-  keyId: string;
-  orderId: string;
-  amountCents: number;
-  currency: string;
-  name: string;
-  description?: string;
-};
-
 type PurchaseResponse = {
   data: {
     enrollmentId: string | null;
@@ -52,40 +46,6 @@ type PurchaseResponse = {
     pricing: PriceBreakdown;
   };
 };
-
-type RazorpayCheckoutInstance = {
-  open: () => void;
-  on: (event: string, handler: (response: unknown) => void) => void;
-};
-
-type RazorpayCheckoutConstructor = new (
-  options: Record<string, unknown>,
-) => RazorpayCheckoutInstance;
-
-function loadRazorpayCheckoutScript(): Promise<RazorpayCheckoutConstructor> {
-  return new Promise((resolve, reject) => {
-    const existing = (window as unknown as { Razorpay?: RazorpayCheckoutConstructor }).Razorpay;
-    if (existing) {
-      resolve(existing);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.onload = () => {
-      const ctor = (window as unknown as { Razorpay?: RazorpayCheckoutConstructor }).Razorpay;
-      if (!ctor) {
-        reject(new Error("Razorpay Checkout failed to load."));
-        return;
-      }
-      resolve(ctor);
-    };
-    script.onerror = () => {
-      reject(new Error("Unable to load Razorpay Checkout."));
-    };
-    document.body.appendChild(script);
-  });
-}
 
 export function EnrollCourseDialog({
   courseId,
@@ -246,32 +206,8 @@ export function EnrollCourseDialog({
 
       const clientCheckout = response.data.clientCheckout;
       if (clientCheckout?.provider === "razorpay") {
-        const RazorpayCtor = await loadRazorpayCheckoutScript();
         const successUrl = `${origin}${returnPath}${returnPath.includes("?") ? "&" : "?"}checkout=success`;
-        await new Promise<void>((resolve, reject) => {
-          const rzp = new RazorpayCtor({
-            key: clientCheckout.keyId,
-            amount: clientCheckout.amountCents,
-            currency: clientCheckout.currency,
-            name: clientCheckout.name,
-            description: clientCheckout.description ?? clientCheckout.name,
-            order_id: clientCheckout.orderId,
-            handler: () => {
-              // Enrollment is fulfilled by the Razorpay webhook; navigate to success.
-              window.location.assign(successUrl);
-              resolve();
-            },
-            modal: {
-              ondismiss: () => {
-                reject(new Error("Payment cancelled."));
-              },
-            },
-          });
-          rzp.on("payment.failed", () => {
-            reject(new Error("Payment failed. Please try again."));
-          });
-          rzp.open();
-        });
+        await openRazorpayCheckout(clientCheckout, successUrl);
         return;
       }
 

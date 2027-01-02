@@ -247,21 +247,22 @@ type RoleToggleProps = {
 };
 
 export function RoleToggle({ label, checked, disabled = false, onChange }: RoleToggleProps) {
+  // A real button, so keyboards reach it and screen readers read its label
+  // (it was a span inside a label, with no name and no focus).
   return (
-    <label
-      className={[
-        "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-1 py-1",
-        disabled ? "cursor-not-allowed opacity-50" : "",
-      ].join(" ")}
-      onClick={(event) => {
-        event.preventDefault();
-        if (!disabled) onChange(!checked);
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => {
+        onChange(!checked);
       }}
+      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--admin-primary)] disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span className="text-sm font-medium text-[var(--admin-on-surface)]">{label}</span>
       <span
-        role="switch"
-        aria-checked={checked}
+        aria-hidden="true"
         className={[
           "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200",
           checked ? "bg-[var(--admin-primary)]" : "bg-[var(--admin-surface-high)]",
@@ -274,6 +275,6 @@ export function RoleToggle({ label, checked, disabled = false, onChange }: RoleT
           ].join(" ")}
         />
       </span>
-    </label>
+    </button>
   );
 }

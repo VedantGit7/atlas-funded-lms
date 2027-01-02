@@ -10,6 +10,8 @@ export type GateEvaluationContext = {
   stepPosition: number;
   stepRefId: string | null;
   previousStepCompleted: boolean;
+  /** Every step before this one is done: the "final test" gate (competitor plan #11). */
+  allPreviousStepsCompleted?: boolean;
   assessmentPassed: boolean;
   competencyBandSatisfied: boolean;
   manualApproved: boolean;
@@ -25,6 +27,8 @@ export function evaluateGateState(
       return "satisfied";
     case "previous_step_completed":
       return ctx.previousStepCompleted ? "satisfied" : "locked";
+    case "all_previous_steps_completed":
+      return ctx.allPreviousStepsCompleted ? "satisfied" : "locked";
     case "assessment_passed":
       return ctx.assessmentPassed ? "satisfied" : "locked";
     case "competency_band":

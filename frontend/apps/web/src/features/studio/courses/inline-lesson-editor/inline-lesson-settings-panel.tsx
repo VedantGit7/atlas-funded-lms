@@ -13,6 +13,7 @@ import {
 } from "./lesson-settings-metadata";
 import { LessonSettingsBrandingSection } from "./inline-lesson-settings-branding";
 import { LessonSettingsFeaturesSection } from "./inline-lesson-settings-features";
+import { LessonSettingsDrillSection } from "./inline-lesson-settings-drill";
 import { LessonSettingsLessonTagSection } from "./inline-lesson-settings-lesson-tag";
 import { InlineLessonCreateTagScreen } from "./inline-lesson-create-tag-screen";
 import { InlineLessonAttachTagScreen } from "./inline-lesson-attach-tag-screen";
@@ -193,6 +194,9 @@ export function InlineLessonSettingsPanel({
           ) : null}
           {section === "features" ? (
             <LessonSettingsFeaturesSection form={form} disabled={disabled} onChange={patchForm} />
+          ) : null}
+          {section === "drill" ? (
+            <LessonSettingsDrillSection lessonId={lesson.id} disabled={disabled} />
           ) : null}
         </LessonSettingsShell>
       )}

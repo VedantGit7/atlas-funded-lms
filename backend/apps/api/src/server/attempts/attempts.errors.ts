@@ -32,6 +32,26 @@ export function attemptLimitReached(): AtlasHttpError {
   });
 }
 
+/** A short "3 hours 5 minutes" for the wait before a retake. */
+export function describeWait(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const part = (count: number, unit: string) => `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
+  if (hours === 0) return part(rest, "minute");
+  return rest === 0 ? part(hours, "hour") : `${part(hours, "hour")} ${part(rest, "minute")}`;
+}
+
+export function attemptRetakeTooSoon(allowedAt: Date, now: Date = new Date()): AtlasHttpError {
+  const seconds = Math.ceil((allowedAt.getTime() - now.getTime()) / 1000);
+  return new AtlasHttpError({
+    code: "VALIDATION_ERROR",
+    status: 409,
+    message: `You can try this again in ${describeWait(seconds)}. Use the time to review the lesson.`,
+    retryAfterSeconds: Math.max(1, seconds),
+  });
+}
+
 export function assessmentNotPublished(): AtlasHttpError {
   return new AtlasHttpError({
     code: "PERMISSION_DENIED",

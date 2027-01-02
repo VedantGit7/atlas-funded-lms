@@ -4,6 +4,7 @@ import type { TenantTx } from "@atlas/db";
 import { withTenantTx } from "@atlas/db";
 import { outbox } from "@atlas/events";
 import { issueCertificate } from "../certificates/certificate.service";
+import { issuePersonalRewardCoupon } from "../sales-coupons/reward-coupons.service";
 import type { JobStatus } from "./automation.dto";
 
 import { AUTOMATION_RUN_COMPLETED_EVENT, isAutomationCycleEvent } from "./automation.events";
@@ -12,6 +13,7 @@ import {
   evaluateAutomationCondition,
   parseAutomationAction,
   parseAutomationCondition,
+  payloadScorePercent,
   resolveMembershipIdFromPayload,
   resolvePayloadField,
   validateTriggerPayloadShape,
@@ -106,6 +108,8 @@ async function executeRegisteredAction(args: {
           templateId: action["templateId"],
           recipientMembershipId,
           source: { type: action["sourceType"], id: sourceIdValue },
+          // A test or class scorecard result prints on the certificate (plan #15).
+          score: payloadScorePercent(args.payload),
         },
         buildAutomationActionIdempotencyKey({
           automationRuleId: args.rule.id,
@@ -121,6 +125,37 @@ async function executeRegisteredAction(args: {
           certificateId: issued.data.id,
           credentialId: issued.data.credentialId,
         },
+      };
+    }
+    case "coupon.issue_personal": {
+      const membershipId = resolveMembershipIdFromPayload(
+        args.payload,
+        action["membershipIdField"],
+      );
+      if (!membershipId) {
+        return {
+          outcome: "skipped",
+          result: { actionType: action.type, reason: "MEMBERSHIP_ID_MISSING" },
+        };
+      }
+      const issued = await issuePersonalRewardCoupon(
+        args.tx,
+        { tenantId: args.ctx.tenantId, requestId: args.ctx.requestId },
+        {
+          action,
+          membershipId,
+          sourceKey: buildAutomationActionIdempotencyKey({
+            automationRuleId: args.rule.id,
+            sourceEventId: args.sourceEventId,
+            actionType: action.type,
+          }),
+          automationRuleId: args.rule.id,
+          sourceEventId: args.sourceEventId,
+        },
+      );
+      return {
+        outcome: "succeeded",
+        result: { actionType: action.type, couponId: issued.couponId, membershipId },
       };
     }
     default:

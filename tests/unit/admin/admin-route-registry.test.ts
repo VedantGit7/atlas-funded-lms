@@ -8,11 +8,11 @@ import {
 } from "../../../frontend/apps/web/src/features/admin/admin-route-registry";
 
 describe("admin route registry", () => {
-  it("defines exact T1-T101 contract registry", () => {
+  it("defines exact T1-T106 contract registry", () => {
     const screenIds = [...new Set(listAdminScreenIds())];
-    expect(screenIds).toHaveLength(101);
+    expect(screenIds).toHaveLength(106);
     expect(screenIds[0]).toBe("T1");
-    expect(screenIds[100]).toBe("T101");
+    expect(screenIds[105]).toBe("T106");
   });
 
   it("maps known screens to approved paths", () => {
@@ -113,6 +113,11 @@ describe("admin route registry", () => {
     expect(getAdminRouteByScreenId("T99").pathPattern).toBe("/admin/sales/coupons/create");
     expect(getAdminRouteByScreenId("T100").pathPattern).toBe("/admin/sales/coupons/:id");
     expect(getAdminRouteByScreenId("T101").pathPattern).toBe("/admin/admin-menu");
+    expect(getAdminRouteByScreenId("T102").pathPattern).toBe("/admin/trading-competitions");
+    expect(getAdminRouteByScreenId("T105").pathPattern).toBe(
+      "/admin/trading-competitions/:id/edit",
+    );
+    expect(getAdminRouteByScreenId("T106").pathPattern).toBe("/admin/results-wall");
   });
 
   it("does not register forbidden duplicate admin content routes", () => {
@@ -126,6 +131,7 @@ describe("admin route registry", () => {
     expect(getAdminRouteByScreenId("T12").entitlement).toBe("certification.enable");
     expect(getAdminRouteByScreenId("T21").entitlement).toBe("analytics.dashboard.view");
     expect(getAdminRouteByScreenId("T23").entitlement).toBe("data.export.enable");
+    expect(getAdminRouteByScreenId("T104").entitlement).toBe("gamification.enable");
   });
 
   it("reuses studio, moderation, and review paths without duplicating admin routes", () => {

@@ -684,6 +684,14 @@ export const certificateRepository = {
       return rows[0]?.status === "PUBLISHED";
     }
 
+    if (source.type === "trading_competition") {
+      // Competition certificates go out once the academy confirms the results.
+      const rows = await tx.$queryRaw<Array<{ status: string }>>`
+        select status from trading_competitions where id = ${source.id}::uuid limit 1
+      `;
+      return rows[0]?.status === "final";
+    }
+
     const rows = await tx.$queryRaw<Array<{ status: string }>>`
       select status::text from assessments where id = ${source.id}::uuid limit 1
     `;

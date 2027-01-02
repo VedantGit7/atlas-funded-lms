@@ -34,6 +34,7 @@ import {
   quizAssessmentIdOf,
   quizLessonNeedsPass,
 } from "./quiz-lessons";
+import { drillLessonNeedsPass, findLessonDrillGate } from "../drills/drill-completion";
 
 type ServiceCtx = {
   tenantId: string;
@@ -113,6 +114,18 @@ export async function recordLessonProgress(
     }
   }
 
+  // A lesson whose trading drill completes it works like a quiz lesson:
+  // passing completes it (also on the next visit for an earlier pass), and
+  // "Mark complete" waits for a pass. The drill then replaces the watch rule.
+  const drillGate =
+    quizId || existingStatus === "completed"
+      ? { required: false, passed: false }
+      : await findLessonDrillGate(tx, { lessonId, membershipId: ctx.actorMembershipId });
+  if (drillGate.required) {
+    if (drillGate.passed) markCompleted = true;
+    else if (markCompleted) throw drillLessonNeedsPass();
+  }
+
   // Video, audio and live classes complete by watching or joining
   // (lesson-completion-rule.ts); quiz and assignment lessons get "manual"
   // there and keep their own rule above.
@@ -124,7 +137,7 @@ export async function recordLessonProgress(
     new Date(),
   );
   const mediaCompletion = evaluateMediaCompletion(rule, media.next);
-  if (existingStatus !== "completed" && rule.kind !== "manual") {
+  if (existingStatus !== "completed" && rule.kind !== "manual" && !drillGate.required) {
     if (mediaCompletion.met) {
       markCompleted = true;
     } else if (markCompleted && mediaCompletion.manualBlocked) {

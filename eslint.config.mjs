@@ -462,6 +462,8 @@ export default tseslint.config(
       "frontend/apps/web/src/components/ThemeInitScript.tsx",
       // A fixed script that keeps the browser's install offer.
       "frontend/apps/web/src/features/install-app/InstallPromptCapture.tsx",
+      // Search-engine structured data: JSON with "<" escaped, never run as script.
+      "frontend/apps/web/src/features/public/seo/JsonLdScript.tsx",
     ],
     rules: {
       "no-restricted-syntax": [

@@ -60,6 +60,7 @@ import {
   outlineButtonClassName,
   primaryButtonClassName,
 } from "../automation-admin-shared";
+import { currentAcademyFormat } from "../../../lib/format/academy-format";
 
 type RuleDto = z.infer<typeof automationRuleDtoSchema>;
 type RunDto = z.infer<typeof automationRunDtoSchema>;
@@ -110,6 +111,13 @@ function defaultCreateDraft(): AutomationDraft {
     recipientMembershipIdField: "learnerMembershipId",
     sourceType: "assessment",
     sourceIdField: "assessmentId",
+    rewardName: "Reward for passing",
+    rewardDiscountType: "PERCENT",
+    rewardDiscountValue: 20,
+    // The academy's own currency: a USD code can't be used on a rupee course.
+    rewardCurrency: currentAcademyFormat().currency,
+    rewardValidDays: 14,
+    rewardCodePrefix: "REWARD",
   };
 }
 
@@ -131,7 +139,17 @@ function loadDraftFromRule(rule: RuleDto): AutomationDraft {
 
   try {
     const action = parseAutomationAction(rule.actionJson);
-    if (action.type === "certificate.issue") {
+    if (action.type === "coupon.issue_personal") {
+      draft.actionType = "coupon.issue_personal";
+      draft.rewardName = action.name;
+      draft.rewardDiscountType = action.discountType;
+      draft.rewardDiscountValue =
+        action.discountType === "PERCENT" ? action.discountValue : action.discountValue / 100;
+      draft.rewardCurrency = action.currency;
+      draft.rewardValidDays = action.validDays;
+      draft.rewardCodePrefix = action.codePrefix;
+      draft.membershipIdField = action.membershipIdField;
+    } else if (action.type === "certificate.issue") {
       draft.actionType = "certificate.issue";
       draft.certificateTemplateId = action.templateId;
       draft.recipientMembershipIdField = action.recipientMembershipIdField;
@@ -151,6 +169,133 @@ function loadDraftFromRule(rule: RuleDto): AutomationDraft {
 
 function draftsEqual(a: AutomationDraft, b: AutomationDraft): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * The reward code action (competitor plan #16): each learner who sets the
+ * rule off gets a one-use code of their own, by email and in their inbox.
+ */
+function RewardCodeFields({
+  draft,
+  errors,
+  disabled,
+  onChange,
+}: {
+  draft: AutomationDraft;
+  errors: Partial<Record<string, string>>;
+  disabled: boolean;
+  onChange: <K extends keyof AutomationDraft>(key: K, value: AutomationDraft[K]) => void;
+}) {
+  const percent = draft.rewardDiscountType === "PERCENT";
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="space-y-1.5">
+          <span className={labelClassName}>Reward name</span>
+          <input
+            className={fieldClassName}
+            value={draft.rewardName}
+            maxLength={120}
+            onChange={(event) => {
+              onChange("rewardName", event.target.value);
+            }}
+            disabled={disabled}
+            aria-invalid={Boolean(errors["rewardName"])}
+          />
+          <FieldError message={errors["rewardName"]} />
+        </label>
+        <label className="space-y-1.5">
+          <span className={labelClassName}>Code starts with</span>
+          <input
+            className={`${fieldClassName} font-mono uppercase`}
+            value={draft.rewardCodePrefix}
+            maxLength={12}
+            onChange={(event) => {
+              onChange("rewardCodePrefix", event.target.value.toUpperCase());
+            }}
+            disabled={disabled}
+            aria-invalid={Boolean(errors["rewardCodePrefix"])}
+          />
+          <FieldError message={errors["rewardCodePrefix"]} />
+        </label>
+        <GamificationSelectField
+          label="Discount"
+          value={draft.rewardDiscountType}
+          options={[
+            { value: "PERCENT", label: "Percent off" },
+            { value: "FIXED", label: "Amount off" },
+          ]}
+          onChange={(value) => {
+            onChange("rewardDiscountType", value as "PERCENT" | "FIXED");
+          }}
+          disabled={disabled}
+        />
+        <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
+          <label className="space-y-1.5">
+            <span className={labelClassName}>{percent ? "Percent" : "Amount"}</span>
+            <input
+              type="number"
+              min={percent ? 1 : 0.01}
+              max={percent ? 100 : undefined}
+              step={percent ? 1 : 0.01}
+              className={`${fieldClassName} tabular-nums`}
+              value={Number.isFinite(draft.rewardDiscountValue) ? draft.rewardDiscountValue : ""}
+              onChange={(event) => {
+                onChange("rewardDiscountValue", event.target.valueAsNumber);
+              }}
+              disabled={disabled}
+              aria-invalid={Boolean(errors["rewardDiscountValue"])}
+            />
+          </label>
+          <label className="space-y-1.5">
+            <span className={labelClassName}>Currency</span>
+            <input
+              className={`${fieldClassName} font-mono uppercase`}
+              value={draft.rewardCurrency}
+              maxLength={3}
+              onChange={(event) => {
+                onChange("rewardCurrency", event.target.value.toUpperCase());
+              }}
+              disabled={disabled}
+            />
+          </label>
+          <div className="col-span-2">
+            <FieldError message={errors["rewardDiscountValue"]} />
+          </div>
+        </div>
+        <label className="space-y-1.5">
+          <span className={labelClassName}>Works for (days)</span>
+          <input
+            type="number"
+            min={1}
+            max={365}
+            className={`${fieldClassName} tabular-nums`}
+            value={Number.isFinite(draft.rewardValidDays) ? draft.rewardValidDays : ""}
+            onChange={(event) => {
+              onChange("rewardValidDays", event.target.valueAsNumber);
+            }}
+            disabled={disabled}
+            aria-invalid={Boolean(errors["rewardValidDays"])}
+          />
+          <FieldError message={errors["rewardValidDays"]} />
+        </label>
+        <GamificationSelectField
+          label="Learner field"
+          value={draft.membershipIdField}
+          options={[...MEMBERSHIP_FIELD_OPTIONS]}
+          onChange={(value) => {
+            onChange("membershipIdField", value as "membershipId" | "learnerMembershipId");
+          }}
+          disabled={disabled}
+        />
+      </div>
+      <p className="rounded-lg bg-[var(--admin-surface-low)] px-4 py-3 text-xs leading-relaxed text-[var(--admin-on-surface-variant)]">
+        Each learner gets a code of their own, such as {draft.rewardCodePrefix || "REWARD"}
+        -7KQ2XM9P. It works once, only on their account, on any course. They get it by email and in
+        their inbox; you can change the email in System emails, under Reward code.
+      </p>
+    </div>
+  );
 }
 
 function FieldError({ message }: { message?: string | undefined }) {
@@ -760,9 +905,35 @@ export function AutomationRulesAdmin({
                       >
                         Issue certificate
                       </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={draft.actionType === "coupon.issue_personal"}
+                        className={
+                          draft.actionType === "coupon.issue_personal"
+                            ? automationActionToggleActiveClassName
+                            : automationActionToggleInactiveClassName
+                        }
+                        onClick={() => {
+                          updateDraft("actionType", "coupon.issue_personal");
+                          if (draft.membershipIdField === "membershipId") {
+                            updateDraft("membershipIdField", "learnerMembershipId");
+                          }
+                        }}
+                        disabled={!canManage}
+                      >
+                        Give a reward code
+                      </button>
                     </div>
 
-                    {draft.actionType === "notification.request" ? (
+                    {draft.actionType === "coupon.issue_personal" ? (
+                      <RewardCodeFields
+                        draft={draft}
+                        errors={fieldErrors}
+                        disabled={!canManage}
+                        onChange={updateDraft}
+                      />
+                    ) : draft.actionType === "notification.request" ? (
                       <div className="grid gap-4 md:grid-cols-2">
                         <div className="space-y-1.5">
                           <span className={labelClassName}>Template key</span>

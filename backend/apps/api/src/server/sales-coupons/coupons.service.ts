@@ -74,7 +74,7 @@ async function toCouponDto(tx: TenantTx, row: CouponRow) {
  *
  * The alphabet already excludes I/O/0/1 to avoid transcription errors.
  */
-function randomCodeSuffix(length = 6) {
+export function randomCodeSuffix(length = 6) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let result = "";
   for (let i = 0; i < length; i += 1) {

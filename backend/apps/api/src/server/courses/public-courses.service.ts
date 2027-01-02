@@ -100,6 +100,7 @@ export async function getPublicCourse(
           position: lesson.position,
           durationSeconds: lesson.durationSeconds,
           lessonType: lesson.lessonType,
+          isPreview: lesson.isPreview,
         })),
       })),
       updatedAt: course.updatedAt,

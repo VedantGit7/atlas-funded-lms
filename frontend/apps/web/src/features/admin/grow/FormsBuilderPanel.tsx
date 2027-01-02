@@ -23,6 +23,7 @@ import { MESSENGER_WIZARD_FIELD_CLASS, MESSENGER_WIZARD_LABEL_CLASS } from "./pu
 import {
   FORM_FIELD_TYPE_OPTIONS,
   FORMS_LIST_HREF,
+  cleanLeadRules,
   formFieldTypeLabel,
   formStatusLabel,
   formSubmissionsHref,
@@ -146,6 +147,10 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [googleSignup, setGoogleSignup] = useState(false);
+  const [batchId, setBatchId] = useState("");
+  const [batchOptions, setBatchOptions] = useState<
+    Array<{ id: string; name: string; courseId: string | null }>
+  >([]);
   const [fields, setFields] = useState<FormField[]>([]);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [configTab, setConfigTab] = useState<ConfigTab>("field");
@@ -172,6 +177,7 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
       setTitle(data.title);
       setDescription(data.description ?? "");
       setGoogleSignup(data.googleSignupEnabled);
+      setBatchId(data.batchId ?? "");
       setFields(data.fields);
       setSelectedFieldId((prev) => prev ?? data.fields[0]?.id ?? null);
       setButtonText(data.buttonText);
@@ -190,6 +196,30 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Batches a form can take applications for (competitor plan #19).
+  useEffect(() => {
+    let cancelled = false;
+    void clientApi
+      .get<{
+        data: {
+          items: Array<{ id: string; name: string; courseId: string | null; status: string }>;
+        };
+      }>("/api/v1/batches")
+      .then((response) => {
+        if (!cancelled) {
+          setBatchOptions(
+            response.data.items.filter((batch) => batch.courseId && batch.status === "ACTIVE"),
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBatchOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const live = form?.status === "LIVE";
   const orderedFields = useMemo(
@@ -254,6 +284,7 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
         title: title.trim(),
         description: description.trim() || null,
         googleSignupEnabled: googleSignup,
+        batchId: batchId || null,
       },
       "form-basics",
       { silent: true },
@@ -271,8 +302,11 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
             ? {
                 ...field,
                 options: (field.options ?? []).map((option) => option.trim()).filter(Boolean),
+                optionTags: undefined,
+                followUpOptions: undefined,
+                ...cleanLeadRules(field),
               }
-            : { ...field, options: undefined },
+            : { ...field, options: undefined, optionTags: undefined, followUpOptions: undefined },
         ),
       },
       "form-fields",
@@ -762,6 +796,13 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
                       >
                         One option per line.
                       </p>
+                      <LeadRulesEditor
+                        field={selectedField}
+                        disabled={live || busy}
+                        onChange={(patch) => {
+                          updateField(selectedField.id, patch);
+                        }}
+                      />
                     </div>
                   ) : null}
                   {hasPlaceholder(selectedField.fieldType) ? (
@@ -971,6 +1012,34 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
                   </label>
                 ) : null}
                 <div>
+                  <label htmlFor="form-batch" className={LABEL_CLASS}>
+                    Application for a batch
+                  </label>
+                  <select
+                    id="form-batch"
+                    value={batchId}
+                    disabled={live || busy}
+                    onChange={(event) => {
+                      setBatchId(event.target.value);
+                    }}
+                    className={MESSENGER_WIZARD_FIELD_CLASS}
+                  >
+                    <option value="">Not an application</option>
+                    {batchOptions.map((batch) => (
+                      <option key={batch.id} value={batch.id}>
+                        {batch.name}
+                      </option>
+                    ))}
+                    {batchId && !batchOptions.some((batch) => batch.id === batchId) ? (
+                      <option value={batchId}>Current batch (closed or without a course)</option>
+                    ) : null}
+                  </select>
+                  <p className="mt-1 text-xs text-[var(--admin-on-surface-variant)]">
+                    Each entry asks for a seat in this batch. Approve or decline it under Admin,
+                    Batches, Requests.
+                  </p>
+                </div>
+                <div>
                   <label htmlFor="form-description" className={LABEL_CLASS}>
                     Description
                   </label>
@@ -1055,5 +1124,76 @@ export function FormsBuilderPanel({ formId }: { formId: string }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * What each answer tells the team (competitor plan #4): a tag for the contact,
+ * and whether picking it puts them on the call-back list in Contacts.
+ */
+function LeadRulesEditor({
+  field,
+  disabled,
+  onChange,
+}: {
+  field: FormField;
+  disabled: boolean;
+  onChange: (patch: Partial<FormField>) => void;
+}) {
+  const options = (field.options ?? []).map((option) => option.trim()).filter(Boolean);
+  if (options.length === 0) return null;
+  const tags = field.optionTags ?? {};
+  const followUp = field.followUpOptions ?? [];
+  return (
+    <fieldset className="mt-4 rounded-lg border border-[var(--admin-border)] p-3">
+      <legend className="px-1 text-xs font-semibold text-[var(--admin-on-surface)]">
+        What each answer tells you
+      </legend>
+      <p className="mb-3 text-xs leading-relaxed text-[var(--admin-on-surface-variant)]">
+        Give an answer a tag to filter contacts by it. Tick Call back to put whoever picks it on
+        your call list.
+      </p>
+      <ul className="space-y-2">
+        {options.map((option, index) => (
+          <li key={option} className="grid grid-cols-[minmax(0,1fr)_8rem_auto] items-center gap-2">
+            <span className="truncate text-xs text-[var(--admin-on-surface)]" title={option}>
+              {option}
+            </span>
+            <input
+              aria-label={`Tag for ${option}`}
+              placeholder="Tag"
+              value={tags[option] ?? ""}
+              maxLength={40}
+              disabled={disabled}
+              onChange={(event) => {
+                onChange({ optionTags: { ...tags, [option]: event.target.value } });
+              }}
+              className="w-full rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1.5 text-xs text-[var(--admin-on-surface)] outline-none focus:border-[var(--admin-primary)] focus:ring-2 focus:ring-[var(--admin-primary)]/30"
+            />
+            <label
+              htmlFor={`${field.id}-follow-${String(index)}`}
+              className="inline-flex items-center gap-1.5 text-xs text-[var(--admin-on-surface-variant)]"
+            >
+              <input
+                id={`${field.id}-follow-${String(index)}`}
+                type="checkbox"
+                aria-label={`Call back when someone picks ${option}`}
+                checked={followUp.includes(option)}
+                disabled={disabled}
+                onChange={(event) => {
+                  onChange({
+                    followUpOptions: event.target.checked
+                      ? [...followUp, option]
+                      : followUp.filter((value) => value !== option),
+                  });
+                }}
+                className="h-3.5 w-3.5 accent-[var(--admin-primary)]"
+              />
+              Call back
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
   );
 }

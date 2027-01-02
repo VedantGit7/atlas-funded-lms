@@ -189,6 +189,105 @@ export const salesCouponsRepository = {
     return rows.map((row) => row.course_id);
   },
 
+  /**
+   * A learner's own reward code (competitor plan #16): active at once, one
+   * use, private, and marked with whose it is.
+   */
+  async insertPersonal(
+    tx: TenantTx,
+    args: {
+      code: string;
+      name: string;
+      discountType: "PERCENT" | "FIXED";
+      discountValue: number;
+      maxDiscountCents: number | null;
+      currency: string;
+      endsAt: Date;
+      appliesToAllCourses: boolean;
+      createdByMembershipId: string;
+      metadata: Record<string, string>;
+    },
+  ): Promise<string> {
+    const id = randomUUID();
+    await tx.$executeRawUnsafe(
+      `
+      insert into sales_coupons (
+        id, tenant_id, code, name, status, discount_type, discount_value,
+        max_discount_cents, currency, starts_at, ends_at, total_usage_limit,
+        per_learner_limit, visibility, device_type, applies_to_all_courses,
+        created_by_membership_id, activated_at, metadata_json
+      ) values (
+        $1::uuid, app.current_tenant_id(), $2, $3, 'ACTIVE', $4, $5,
+        $6, $7, now(), $8::timestamptz, 1,
+        1, 'PRIVATE', 'ALL', $9,
+        $10::uuid, now(), $11::jsonb
+      )
+      `,
+      id,
+      args.code,
+      args.name,
+      args.discountType,
+      args.discountValue,
+      args.maxDiscountCents,
+      args.currency,
+      args.endsAt,
+      args.appliesToAllCourses,
+      args.createdByMembershipId,
+      JSON.stringify(args.metadata),
+    );
+    return id;
+  },
+
+  /** The coupon already issued for this automation run, if any. */
+  async findIdBySourceKey(tx: TenantTx, sourceKey: string): Promise<string | null> {
+    const rows = await tx.$queryRawUnsafe<Array<{ id: string }>>(
+      `select id::text from sales_coupons where metadata_json->>'sourceKey' = $1 limit 1`,
+      sourceKey,
+    );
+    return rows[0]?.id ?? null;
+  },
+
+  /** Whose reward code this is; null for an ordinary coupon anyone may use. */
+  async findPersonalOwner(tx: TenantTx, couponId: string): Promise<string | null> {
+    const rows = await tx.$queryRawUnsafe<Array<{ owner: string | null }>>(
+      `select metadata_json->>'personalMembershipId' as owner from sales_coupons where id = $1::uuid`,
+      couponId,
+    );
+    return rows[0]?.owner ?? null;
+  },
+
+  /** A learner's reward codes they can still use, newest first. */
+  async listUsablePersonal(tx: TenantTx, membershipId: string) {
+    return tx.$queryRawUnsafe<
+      Array<{
+        id: string;
+        code: string;
+        name: string;
+        discount_type: string;
+        discount_value: number;
+        max_discount_cents: number | null;
+        currency: string;
+        ends_at: Date | null;
+        applies_to_all_courses: boolean;
+      }>
+    >(
+      `
+      select c.id::text, c.code, c.name, c.discount_type, c.discount_value,
+             c.max_discount_cents, c.currency, c.ends_at, c.applies_to_all_courses
+      from sales_coupons c
+      where c.metadata_json->>'personalMembershipId' = $1
+        and c.status = 'ACTIVE'
+        and (c.ends_at is null or c.ends_at > now())
+        and not exists (
+          select 1 from sales_coupon_redemptions r where r.coupon_id = c.id
+        )
+      order by c.created_at desc
+      limit 20
+      `,
+      membershipId,
+    );
+  },
+
   async insert(tx: TenantTx, args: CouponInsertInput): Promise<string> {
     const id = randomUUID();
     await tx.$executeRawUnsafe(

@@ -47,6 +47,7 @@ type ServiceCtx = {
 /** One submission, marked by hand; answers show once marked. */
 export const ASSIGNMENT_SETTINGS: LessonQuizSettings = {
   attemptsAllowed: 1,
+  retakeWaitHours: 0,
   timeLimitSeconds: null,
   passMarkPercent: 0,
   shuffleItems: false,

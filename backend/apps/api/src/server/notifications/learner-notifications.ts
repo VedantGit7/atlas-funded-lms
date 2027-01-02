@@ -9,6 +9,7 @@ import type { LearnerEmailNotificationKey } from "./notification.events";
 import { notificationRepository } from "./notification.repository";
 import { buildSafeInboxPayload, publishNotificationQueuedEvent } from "./notification.service";
 import { escapeHtml } from "./security-notification.templates";
+import { queueWhatsappNotices } from "../whatsapp/whatsapp-notices.service";
 
 /**
  * Learner notifications (QA review 2 Stage 3.6, H17, H32; S3.7): enrolled,
@@ -16,7 +17,9 @@ import { escapeHtml } from "./security-notification.templates";
  * academy switched the email off in System emails or the learner turned it
  * off in their settings, by email through the `notification.queued` path.
  * Every notice and email is keyed by the occurrence and the learner, so a
- * retry never sends one twice.
+ * retry never sends one twice. Learners who agreed to WhatsApp messages also
+ * get a WhatsApp copy when the academy turned that on for the notice
+ * (competitor plan #16, #18).
  */
 
 type Ctx = { tenantId: string; requestId: string };
@@ -28,6 +31,9 @@ const BUILT_IN_TEMPLATE_IDS: Record<LearnerEmailNotificationKey, string> = {
   "learning.enrolled": "00000000-0000-4000-8000-0000000000d1",
   "learning.lesson_added": "00000000-0000-4000-8000-0000000000d2",
   "learning.work_graded": "00000000-0000-4000-8000-0000000000d3",
+  "learning.reward_coupon": "00000000-0000-4000-8000-0000000000d4",
+  "learning.batch_seat": "00000000-0000-4000-8000-0000000000d5",
+  "learning.result_reviewed": "00000000-0000-4000-8000-0000000000d6",
 };
 
 /** A UUID derived from text, so the same notice always gets the same id. */
@@ -121,7 +127,7 @@ async function siteUrlFor(tx: TenantTx, tenantId: string): Promise<string | null
  *
  * @param occurrence what happened, unique per event (an enrolment id, a
  *   grading task, a set of lessons going live)
- * @returns how many inbox notices and emails were queued
+ * @returns how many inbox notices, emails and WhatsApp messages were queued
  */
 export async function notifyLearners(
   tx: TenantTx,
@@ -133,9 +139,9 @@ export async function notifyLearners(
     variables: Record<string, string>;
     actionPath: string;
   },
-): Promise<{ inApp: number; emails: number }> {
+): Promise<{ inApp: number; emails: number; whatsapp: number }> {
   const recipients = await recipientSettings(tx, args.membershipIds, args.key);
-  if (recipients.length === 0) return { inApp: 0, emails: 0 };
+  if (recipients.length === 0) return { inApp: 0, emails: 0, whatsapp: 0 };
 
   const defaults = LEARNER_NOTIFICATION_DEFAULTS[args.key];
   const systemEmail = await resolveSystemEmailForSend(tx, ctx.tenantId, args.key);
@@ -200,5 +206,12 @@ export async function notifyLearners(
       emails += 1;
     }
   }
-  return { inApp, emails };
+  // A learner who switched this kind of notice off gets no WhatsApp copy either.
+  const whatsapp = await queueWhatsappNotices(tx, ctx, {
+    key: args.key,
+    occurrence: args.occurrence,
+    membershipIds: recipients.map((recipient) => recipient.membershipId),
+    variables: args.variables,
+  });
+  return { inApp, emails, whatsapp };
 }

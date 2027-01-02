@@ -96,6 +96,7 @@ export function AssessmentBuilder({ initialAssessment }: AssessmentBuilderProps)
   const [title, setTitle] = useState(assessment.title);
   const [description, setDescription] = useState(assessment.description ?? "");
   const [attemptsAllowed, setAttemptsAllowed] = useState(assessment.config.attemptsAllowed);
+  const [retakeWaitHours, setRetakeWaitHours] = useState(assessment.config.retakeWaitHours);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(
     assessment.config.timeLimitSeconds
       ? String(Math.round(assessment.config.timeLimitSeconds / 60))
@@ -145,6 +146,7 @@ export function AssessmentBuilder({ initialAssessment }: AssessmentBuilderProps)
       description: description || null,
       config: {
         attemptsAllowed,
+        retakeWaitHours,
         ...(timeLimitMinutes.trim()
           ? { timeLimitSeconds: Number(timeLimitMinutes) * 60 }
           : { timeLimitSeconds: null }),
@@ -542,6 +544,27 @@ export function AssessmentBuilder({ initialAssessment }: AssessmentBuilderProps)
                   disabled={!editable}
                   onChange={(event) => {
                     setAttemptsAllowed(Number(event.target.value));
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="assessment-retake-wait"
+                  className="text-xs font-medium text-[var(--admin-on-surface-variant)]"
+                >
+                  Wait between attempts (hours)
+                </label>
+                <input
+                  id="assessment-retake-wait"
+                  className={`${inputClass} w-14 py-1.5 text-center text-xs`}
+                  type="number"
+                  min={0}
+                  max={720}
+                  step={1}
+                  value={retakeWaitHours}
+                  disabled={!editable || attemptsAllowed <= 1}
+                  onChange={(event) => {
+                    setRetakeWaitHours(Number(event.target.value));
                   }}
                 />
               </div>

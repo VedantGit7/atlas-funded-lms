@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { auditWriter } from "@atlas/audit";
+import { batchesRepository } from "@atlas/domain/batches/batches.repository";
+import { requestSeatFromApplication } from "../batch-seats/batch-seats.service";
 import { AtlasHttpError } from "@atlas/core/http/errors";
 import type { TenantTx } from "@atlas/db";
 import type { ServiceCtx } from "@atlas/domain/shared/domain.types";
@@ -10,6 +13,8 @@ import {
   FORM_CHOICE_FIELD_TYPES,
   formFieldSchema,
   marketingContactsListQuerySchema,
+  contactFollowUpResponseSchema,
+  updateContactFollowUpBodySchema,
   marketingContactsListResponseSchema,
   marketingFormResponseSchema,
   marketingFormSubmissionsResponseSchema,
@@ -30,6 +35,7 @@ import {
   type FormField,
   type MarketingFormRow,
 } from "./marketing-forms.repository";
+import { leadSignalsOf, mergeLeadMetadata, readLeadMetadata } from "./lead-signals";
 
 function notFound(message = "Form not found.") {
   return new AtlasHttpError({ code: "PERMISSION_DENIED", status: 404, message });
@@ -53,6 +59,7 @@ function toDto(row: MarketingFormRow) {
     shareToken: row.share_token,
     sharePath: sharePath(row.share_token),
     googleSignupEnabled: row.google_signup_enabled,
+    batchId: row.batch_id ?? null,
     buttonText: row.button_text,
     buttonColor: row.button_color,
     buttonTextColor: row.button_text_color,
@@ -166,6 +173,16 @@ export async function createMarketingForm(tx: TenantTx, ctx: ServiceCtx, rawBody
   return marketingFormResponseSchema.parse({ data: toDto(await requireForm(tx, id)) });
 }
 
+/** A batch a form can send applications to: it must exist and belong to a course. */
+async function linkableBatchId(tx: TenantTx, batchId: string | null): Promise<string | null> {
+  if (!batchId) return null;
+  const batch = await batchesRepository.findBatchById(tx, batchId);
+  if (!batch) throw validationError("Choose a batch that still exists.");
+  if (!batch.course_id)
+    throw validationError("Link the batch to a course before taking applications.");
+  return batch.id;
+}
+
 export async function updateMarketingFormBasics(
   tx: TenantTx,
   _ctx: ServiceCtx,
@@ -182,6 +199,8 @@ export async function updateMarketingFormBasics(
       existing.kind === "SIGNUP"
         ? (body.googleSignupEnabled ?? existing.google_signup_enabled)
         : false,
+    batchId:
+      body.batchId !== undefined ? await linkableBatchId(tx, body.batchId) : existing.batch_id,
   });
   return marketingFormResponseSchema.parse({ data: toDto(await requireForm(tx, id)) });
 }
@@ -283,14 +302,16 @@ export async function listMarketingFormSubmissions(tx: TenantTx, _ctx: ServiceCt
 
 export async function listMarketingContacts(tx: TenantTx, _ctx: ServiceCtx, rawQuery: unknown) {
   const query = marketingContactsListQuerySchema.parse(rawQuery ?? {});
-  const listArgs = {
+  const filters = {
     ...(query.q ? { q: query.q } : {}),
-    limit: query.limit,
+    ...(query.tag ? { tag: query.tag } : {}),
+    ...(query.followUp ? { followUp: query.followUp } : {}),
   };
-  const [rows, totalCount] = await Promise.all([
-    marketingFormsRepository.listContacts(tx, listArgs),
-    marketingFormsRepository.countContacts(tx, query.q ? { q: query.q } : {}),
-  ]);
+  // One transaction, so one query at a time.
+  const rows = await marketingFormsRepository.listContacts(tx, { ...filters, limit: query.limit });
+  const totalCount = await marketingFormsRepository.countContacts(tx, filters);
+  const followUpOpenCount = await marketingFormsRepository.countContacts(tx, { followUp: "open" });
+  const tags = await marketingFormsRepository.listContactTags(tx);
   return marketingContactsListResponseSchema.parse({
     data: {
       items: rows.map((row) => {
@@ -315,14 +336,52 @@ export async function listMarketingContacts(tx: TenantTx, _ctx: ServiceCtx, rawQ
           sourceFormId: row.source_form_id,
           source: row.source,
           submissionCount: Number(row.submission_count ?? 0),
+          ...readLeadMetadata(row.metadata_json),
           associatedForms,
           createdAt: row.created_at.toISOString(),
           updatedAt: row.updated_at.toISOString(),
         };
       }),
-      summary: { totalCount },
+      summary: { totalCount, followUpOpenCount, tags },
     },
   });
+}
+
+/** Mark a contact's call back as made, or open it again. */
+export async function updateContactFollowUp(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  contactId: string,
+  rawBody: unknown,
+) {
+  const body = updateContactFollowUpBodySchema.parse(rawBody ?? {});
+  const contact = await marketingFormsRepository.findContactById(tx, contactId);
+  if (!contact) throw notFound("Contact not found.");
+  const before = readLeadMetadata(contact.metadata_json);
+  const now = new Date().toISOString();
+  const followUp =
+    body.status === "done"
+      ? { status: "done" as const, requestedAt: before.followUp?.requestedAt ?? now, doneAt: now }
+      : { status: "open" as const, requestedAt: before.followUp?.requestedAt ?? now, doneAt: null };
+  await marketingFormsRepository.setContactFollowUp(tx, contactId, followUp);
+  await auditWriter.write(
+    tx,
+    {
+      tenantId: ctx.tenantId,
+      actorMembershipId: ctx.actorMembershipId,
+      platformPrincipalId: null,
+      requestId: ctx.requestId,
+    },
+    {
+      action:
+        body.status === "done" ? "marketing.contact.called" : "marketing.contact.call_reopened",
+      target: { type: "marketing_contact", id: contactId },
+      before: { followUp: before.followUp },
+      after: { followUp },
+      metadata: {},
+    },
+  );
+  return contactFollowUpResponseSchema.parse({ data: { id: contactId, followUp } });
 }
 
 export async function getPublicMarketingForm(tx: TenantTx, token: string) {
@@ -491,12 +550,14 @@ export async function submitPublicMarketingForm(
   }
   const phone = contactPhoneFrom(fields, answers);
 
+  const existingContact = await marketingFormsRepository.findContactByEmail(tx, email);
+  const signals = leadSignalsOf(fields, answers);
   const contactId = await marketingFormsRepository.upsertContact(tx, {
     email,
     displayName,
     phone,
     sourceFormId: form.id,
-    metadata: { lastAnswers: answers, kind },
+    metadata: mergeLeadMetadata(existingContact?.metadata_json, { answers, kind, ...signals }),
   });
 
   const submissionId = await marketingFormsRepository.insertSubmission(tx, {
@@ -507,6 +568,18 @@ export async function submitPublicMarketingForm(
   });
 
   const membershipId = await marketingFormsRepository.findMembershipIdByEmail(tx, email);
+
+  // An application form (competitor plan #19): the entry asks for a seat in
+  // the linked batch, and staff approve or decline it from the batch.
+  if (form.batch_id) {
+    await requestSeatFromApplication(tx, {
+      batchId: form.batch_id,
+      email,
+      name: displayName?.trim() || null,
+      membershipId,
+      submissionId,
+    });
+  }
 
   await outbox.publish(tx, {
     ctx: {

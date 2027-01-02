@@ -13,6 +13,8 @@ export type MarketingFormRow = {
   kind: string;
   share_token: string;
   google_signup_enabled: boolean;
+  /** An application form: entries become seat requests for this batch (plan #19). */
+  batch_id: string | null;
   button_text: string;
   button_color: string;
   button_text_color: string;
@@ -128,7 +130,7 @@ export const marketingFormsRepository = {
     return tx.$queryRaw<MarketingFormRow[]>`
       select
         f.id::text, f.title, f.description, f.status, f.kind, f.share_token,
-        f.google_signup_enabled, f.button_text, f.button_color, f.button_text_color,
+        f.google_signup_enabled, f.batch_id::text, f.button_text, f.button_color, f.button_text_color,
         f.thank_you_html, f.redirect_enabled, f.redirect_url, f.fields_json,
         f.created_by_membership_id::text, f.published_at, f.created_at, f.updated_at,
         (
@@ -168,7 +170,7 @@ export const marketingFormsRepository = {
     const rows = await tx.$queryRaw<MarketingFormRow[]>`
       select
         f.id::text, f.title, f.description, f.status, f.kind, f.share_token,
-        f.google_signup_enabled, f.button_text, f.button_color, f.button_text_color,
+        f.google_signup_enabled, f.batch_id::text, f.button_text, f.button_color, f.button_text_color,
         f.thank_you_html, f.redirect_enabled, f.redirect_url, f.fields_json,
         f.created_by_membership_id::text, f.published_at, f.created_at, f.updated_at,
         (
@@ -185,7 +187,7 @@ export const marketingFormsRepository = {
     const rows = await tx.$queryRaw<MarketingFormRow[]>`
       select
         f.id::text, f.title, f.description, f.status, f.kind, f.share_token,
-        f.google_signup_enabled, f.button_text, f.button_color, f.button_text_color,
+        f.google_signup_enabled, f.batch_id::text, f.button_text, f.button_color, f.button_text_color,
         f.thank_you_html, f.redirect_enabled, f.redirect_url, f.fields_json,
         f.created_by_membership_id::text, f.published_at, f.created_at, f.updated_at
       from marketing_forms f
@@ -235,6 +237,7 @@ export const marketingFormsRepository = {
       title: string;
       description: string | null;
       googleSignupEnabled: boolean;
+      batchId: string | null;
     },
   ) {
     await tx.$executeRaw`
@@ -242,6 +245,7 @@ export const marketingFormsRepository = {
       set title = ${args.title},
           description = ${args.description},
           google_signup_enabled = ${args.googleSignupEnabled},
+          batch_id = ${args.batchId}::uuid,
           updated_at = now()
       where id = ${args.id}::uuid
     `;
@@ -312,8 +316,13 @@ export const marketingFormsRepository = {
     `;
   },
 
-  async listContacts(tx: TenantTx, args: { q?: string; limit: number }) {
+  async listContacts(
+    tx: TenantTx,
+    args: { q?: string; tag?: string; followUp?: string; limit: number },
+  ) {
     const q = args.q?.trim() ?? "";
+    const tag = args.tag?.trim() ?? "";
+    const followUp = args.followUp ?? "";
     return tx.$queryRaw<MarketingContactRow[]>`
       select
         c.id::text,
@@ -347,19 +356,64 @@ export const marketingFormsRepository = {
         ) as associated_forms_json
       from marketing_contacts c
       where (${q} = '' or c.email ilike '%' || ${q} || '%' or coalesce(c.display_name, '') ilike '%' || ${q} || '%')
+        and (${tag} = '' or coalesce(c.metadata_json->'tags', '[]'::jsonb) @> jsonb_build_array(${tag}::text))
+        and (${followUp} = '' or c.metadata_json->'followUp'->>'status' = ${followUp})
       order by c.updated_at desc
       limit ${args.limit}
     `;
   },
 
-  async countContacts(tx: TenantTx, args: { q?: string } = {}) {
+  async countContacts(tx: TenantTx, args: { q?: string; tag?: string; followUp?: string } = {}) {
     const q = args.q?.trim() ?? "";
+    const tag = args.tag?.trim() ?? "";
+    const followUp = args.followUp ?? "";
     const rows = await tx.$queryRaw<Array<{ count: bigint }>>`
       select count(*)::bigint as count
       from marketing_contacts c
       where (${q} = '' or c.email ilike '%' || ${q} || '%' or coalesce(c.display_name, '') ilike '%' || ${q} || '%')
+        and (${tag} = '' or coalesce(c.metadata_json->'tags', '[]'::jsonb) @> jsonb_build_array(${tag}::text))
+        and (${followUp} = '' or c.metadata_json->'followUp'->>'status' = ${followUp})
     `;
     return Number(rows[0]?.count ?? 0);
+  },
+
+  /** Every tag on the academy's contacts, for the filter. */
+  async listContactTags(tx: TenantTx) {
+    const rows = await tx.$queryRaw<Array<{ tag: string }>>`
+      select distinct t.tag
+      from marketing_contacts c,
+        jsonb_array_elements_text(
+          case when jsonb_typeof(c.metadata_json->'tags') = 'array' then c.metadata_json->'tags' else '[]'::jsonb end
+        ) as t(tag)
+      order by t.tag
+      limit 200
+    `;
+    return rows.map((row) => row.tag);
+  },
+
+  async findContactById(tx: TenantTx, id: string) {
+    const rows = await tx.$queryRaw<MarketingContactRow[]>`
+      select
+        id::text, email, display_name, phone, source_form_id::text, source,
+        metadata_json, created_at, updated_at
+      from marketing_contacts
+      where id = ${id}::uuid
+      limit 1
+    `;
+    return rows[0] ?? null;
+  },
+
+  async setContactFollowUp(
+    tx: TenantTx,
+    id: string,
+    followUp: { status: string; requestedAt: string; doneAt: string | null },
+  ) {
+    await tx.$executeRaw`
+      update marketing_contacts
+      set metadata_json = jsonb_set(coalesce(metadata_json, '{}'::jsonb), '{followUp}', ${JSON.stringify(followUp)}::jsonb, true),
+          updated_at = now()
+      where id = ${id}::uuid
+    `;
   },
 
   async findContactByEmail(tx: TenantTx, email: string) {

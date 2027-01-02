@@ -7,6 +7,7 @@ export type PathStepType = "course" | "assessment" | "path";
 export type PathGateType =
   | "open"
   | "previous_step_completed"
+  | "all_previous_steps_completed"
   | "assessment_passed"
   | "competency_band"
   | "manual"

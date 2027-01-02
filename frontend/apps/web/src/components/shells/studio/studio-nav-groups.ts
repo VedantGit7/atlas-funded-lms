@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookA,
   BookOpen,
   CheckSquare,
   Circle,
@@ -30,6 +31,7 @@ const NAV_META: Record<string, { group: StudioNavGroupId; icon: LucideIcon }> = 
   "/studio/item-collections": { group: "authoring", icon: FolderOpen },
   "/studio/practice-games": { group: "authoring", icon: Gamepad2 },
   "/studio/learning-paths": { group: "authoring", icon: Route },
+  "/studio/glossary": { group: "authoring", icon: BookA },
   "/studio/assessments": { group: "assessment", icon: ClipboardCheck },
   "/studio/grading": { group: "assessment", icon: BookOpen },
   "/studio/analytics": { group: "operations", icon: BarChart3 },

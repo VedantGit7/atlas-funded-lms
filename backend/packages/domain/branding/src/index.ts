@@ -9,10 +9,18 @@ export {
 } from "./services/branding-read.service";
 export { publishTenantBrandingAndTheme } from "./services/branding-publish.service";
 export { getAboutSchoolData, updateAboutSchool } from "./services/about-school.service";
+export { getHomePageContent, updateHomePageContent } from "./services/home-page.service";
+export {
+  getLandingPages,
+  landingPagesOf,
+  listPublishedLandingSlugs,
+  updateLandingPages,
+} from "./services/landing-pages.service";
 export { readRuntimeBrandingProjection } from "./services/runtime-branding.service";
 export { getPublicLandingPage } from "./services/public-landing.service";
 export {
   buildPublicLandingPage,
+  resolveHomePageContent,
   resolvePublicLandingCopy,
 } from "./utils/public-landing-projection";
 export {

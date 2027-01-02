@@ -35,6 +35,9 @@ describe("learner notification settings (H32)", () => {
       "live_class.reminder",
       "learning.work_graded",
       "learning.announcement",
+      "learning.reward_coupon",
+      "learning.batch_seat",
+      "learning.result_reviewed",
     ]);
     for (const category of LEARNING_NOTIFICATION_CATEGORIES) {
       expect(NOTIFICATION_CATEGORY_LABELS[category]).toMatch(/^[A-Z]/);
@@ -53,6 +56,9 @@ describe("learner emails in System emails", () => {
       "learning.enrolled",
       "learning.lesson_added",
       "learning.work_graded",
+      "learning.reward_coupon",
+      "learning.batch_seat",
+      "learning.result_reviewed",
     ]);
     for (const entry of learning) {
       expect(notificationSourceEventKeySchema.safeParse(entry.key).success).toBe(true);

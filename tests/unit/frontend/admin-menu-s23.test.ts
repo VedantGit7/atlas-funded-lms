@@ -87,6 +87,8 @@ describe("admin menu (S2.3)", () => {
       "/admin/moderation/appeals",
       "/admin/review",
       "/admin/certificates",
+      "/admin/trading-competitions",
+      "/admin/results-wall",
       "/admin/marketing",
       "/admin/sales",
       "/admin/manage",

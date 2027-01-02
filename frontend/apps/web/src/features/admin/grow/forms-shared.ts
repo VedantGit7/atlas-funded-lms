@@ -22,6 +22,10 @@ export type FormField = {
   fieldType: FormFieldType;
   /** Choices for dropdown, multiple-choice and checkbox fields. */
   options?: string[];
+  /** Choice fields: the tag a contact gets for picking each option. */
+  optionTags?: Record<string, string>;
+  /** Choice fields: options that put the contact on the call-back list. */
+  followUpOptions?: string[];
   required: boolean;
   isSystem?: boolean;
   sortOrder: number;
@@ -36,6 +40,8 @@ export type FormDto = {
   shareToken: string;
   sharePath: string;
   googleSignupEnabled: boolean;
+  /** An application form: each entry asks for a seat in this batch (competitor plan #19). */
+  batchId: string | null;
   buttonText: string;
   buttonColor: string;
   buttonTextColor: string;
@@ -80,6 +86,11 @@ export type ContactDto = {
   sourceFormId: string | null;
   source: string;
   submissionCount: number;
+  /** Tags from the answers they gave. */
+  tags: string[];
+  /** Set once they asked to be called back. */
+  followUp: { status: "open" | "done"; requestedAt: string; doneAt: string | null } | null;
+  lastAnswers: Record<string, unknown>;
   associatedForms: ContactAssociatedForm[];
   createdAt: string;
   updatedAt: string;
@@ -87,6 +98,8 @@ export type ContactDto = {
 
 export type ContactsListSummary = {
   totalCount: number;
+  followUpOpenCount: number;
+  tags: string[];
 };
 
 export const FORM_FIELD_TYPE_OPTIONS = [
@@ -222,5 +235,27 @@ export function newField(sortOrder: number, fieldType: FormFieldType = "text"): 
     required: false,
     isSystem: false,
     sortOrder,
+  };
+}
+
+/**
+ * A choice field's tags and call-back options, kept only for options that
+ * still exist (an option renamed or removed takes its tag with it).
+ */
+export function cleanLeadRules(
+  field: FormField,
+): Pick<FormField, "optionTags" | "followUpOptions"> {
+  const options = (field.options ?? []).map((option) => option.trim()).filter(Boolean);
+  const optionTags = Object.fromEntries(
+    Object.entries(field.optionTags ?? {})
+      .map(([option, tag]) => [option, tag.trim()] as const)
+      .filter(([option, tag]) => tag !== "" && options.includes(option)),
+  );
+  const followUpOptions = (field.followUpOptions ?? []).filter((option) =>
+    options.includes(option),
+  );
+  return {
+    ...(Object.keys(optionTags).length > 0 ? { optionTags } : {}),
+    ...(followUpOptions.length > 0 ? { followUpOptions } : {}),
   };
 }

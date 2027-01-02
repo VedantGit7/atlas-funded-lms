@@ -121,6 +121,12 @@ async function applyCouponToPrice(
   if (!coupon || coupon.status !== "ACTIVE") {
     throw validationError("Invalid or inactive coupon code.");
   }
+  // A reward code (competitor plan #16) works only for the learner it was
+  // given to; to anyone else it looks like any wrong code.
+  const owner = await salesCouponsRepository.findPersonalOwner(tx, coupon.id);
+  if (owner && owner !== ctx.actorMembershipId) {
+    throw validationError("Invalid or inactive coupon code.");
+  }
 
   const now = new Date();
   if (coupon.starts_at && coupon.starts_at > now) {

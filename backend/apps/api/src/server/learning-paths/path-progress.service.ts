@@ -1,11 +1,20 @@
 import type { TenantTx } from "@atlas/db";
 import { outbox } from "@atlas/events";
+import { courseCertificateIssuanceRepository } from "../certificates/course-certificate-issuance.repository";
+import {
+  maybeIssueLearningPathCertificate,
+  type PathCertificateOutcome,
+} from "../certificates/learning-path-certificate-issuance.service";
 import {
   buildStepsWithGates,
   findCompositeReadinessBand,
   findCompetencyBandRank,
   findPassedAssessmentAttempt,
+  isPathEnrollmentCompleted,
+  listCompletedPathEnrollments,
+  listOpenPathEnrollments,
   listPathStepGates,
+  markPathEnrollmentCompleted,
   listPathStepProgress,
   listPathSteps,
   mapGateType,
@@ -43,6 +52,36 @@ type StepBundle = {
     config: Record<string, unknown>;
   }>;
 };
+
+/**
+ * Whether the learner has done what a step asks, from their own work: a
+ * course finished (every published lesson), a test passed, a path finished.
+ * Without this a path unlocked steps but never marked one done.
+ */
+async function stepDoneByLearner(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  step: { stepType: StepBundle["stepType"]; refId: string | null },
+): Promise<boolean> {
+  if (!step.refId) return false;
+  if (step.stepType === "course") {
+    const percent = await courseCertificateIssuanceRepository.getCourseCompletionPercent({
+      tx,
+      tenantId: ctx.tenantId,
+      courseId: step.refId,
+      membershipId: ctx.actorMembershipId,
+    });
+    return percent >= 100;
+  }
+  if (step.stepType === "assessment") {
+    return findPassedAssessmentAttempt({
+      tx,
+      membershipId: ctx.actorMembershipId,
+      assessmentId: step.refId,
+    });
+  }
+  return isPathEnrollmentCompleted({ tx, pathId: step.refId, membershipId: ctx.actorMembershipId });
+}
 
 export async function buildPathProgress(
   tx: TenantTx,
@@ -90,6 +129,9 @@ export async function buildPathProgress(
   for (const step of steps) {
     const previousStep = steps.find((candidate) => candidate.position === step.position - 1);
     const previousStepCompleted = previousStep ? completedStepIds.has(previousStep.id) : true;
+    const allPreviousStepsCompleted = steps
+      .filter((candidate) => candidate.position < step.position)
+      .every((candidate) => completedStepIds.has(candidate.id));
 
     const gateStates = await Promise.all(
       step.gates.map(async (gate) => {
@@ -155,6 +197,7 @@ export async function buildPathProgress(
           stepPosition: step.position,
           stepRefId: step.refId,
           previousStepCompleted,
+          allPreviousStepsCompleted,
           assessmentPassed,
           competencyBandSatisfied,
           manualApproved,
@@ -167,7 +210,11 @@ export async function buildPathProgress(
 
     const locked = !enrolled || stepLockedFromGates(gateStates.map((item) => item.state));
     const stored = progressByStep.get(step.id);
-    const completed = stored?.status === "completed" || completedStepIds.has(step.id);
+    const completed =
+      stored?.status === "completed" ||
+      completedStepIds.has(step.id) ||
+      (enrolled && !locked && (await stepDoneByLearner(tx, ctx, step)));
+    if (completed) completedStepIds.add(step.id);
     const inProgress = stored?.status === "in_progress";
 
     const progressStatus = deriveProgressStatus({ locked, completed, inProgress });
@@ -191,7 +238,7 @@ export async function buildPathProgress(
       }
     }
 
-    if (enrolled && completed && !stored) {
+    if (enrolled && completed && stored?.status !== "completed") {
       await upsertPathStepProgress({
         tx,
         tenantId: ctx.tenantId,
@@ -254,6 +301,18 @@ export async function buildPathProgress(
           }
         : { type: "wait_for_gate" as const, stepId: null, label: "Complete gate requirements" };
 
+  // The whole path done: record it once, then give the path's certificate
+  // (competitor plan #14) if it has one.
+  if (enrolled && enrollmentId && steps.length > 0 && completedStepCount === steps.length) {
+    const firstFinish = await markPathEnrollmentCompleted({ tx, enrollmentId });
+    if (firstFinish) {
+      await maybeIssueLearningPathCertificate(tx, ctx, {
+        pathId,
+        membershipId: ctx.actorMembershipId,
+      });
+    }
+  }
+
   return {
     pathId,
     enrolled,
@@ -265,4 +324,45 @@ export async function buildPathProgress(
     nextAction,
     steps: progressSteps,
   };
+}
+
+/**
+ * Brings a learner's open paths up to date after they finish a lesson or a
+ * test, so a step is marked done (and a finished path certified) without
+ * waiting for them to open the path.
+ */
+export async function syncLearnerPathProgress(
+  tx: TenantTx,
+  ctx: { tenantId: string; requestId: string },
+  membershipId: string,
+): Promise<number> {
+  const enrollments = await listOpenPathEnrollments({ tx, membershipId });
+  const learnerCtx = { ...ctx, actorMembershipId: membershipId };
+  for (const enrollment of enrollments) {
+    await buildPathProgress(
+      tx,
+      learnerCtx,
+      enrollment.path_id,
+      true,
+      enrollment.id,
+      enrollment.enrolled_at,
+    );
+  }
+  return enrollments.length;
+}
+
+/** Path certificates a learner earned before they had a name on their account. */
+export async function issueHeldPathCertificates(
+  tx: TenantTx,
+  ctx: { tenantId: string; requestId: string },
+  membershipId: string,
+): Promise<PathCertificateOutcome[]> {
+  const completed = await listCompletedPathEnrollments({ tx, membershipId });
+  const outcomes: PathCertificateOutcome[] = [];
+  for (const row of completed) {
+    outcomes.push(
+      await maybeIssueLearningPathCertificate(tx, ctx, { pathId: row.path_id, membershipId }),
+    );
+  }
+  return outcomes;
 }

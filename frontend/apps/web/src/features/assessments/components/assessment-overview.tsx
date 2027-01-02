@@ -3,6 +3,7 @@
 import type { z } from "zod";
 import type { learnerAssessmentOverviewSchema } from "../assessment-response-schemas";
 import { useStartAttempt } from "../lib/use-start-attempt";
+import { useRetakeWait } from "../lib/use-retake-wait";
 import { ProctoringConsentModal } from "./proctoring-consent-modal";
 
 type Overview = z.infer<typeof learnerAssessmentOverviewSchema>;
@@ -20,7 +21,8 @@ export function AssessmentOverviewPanel({ overview }: AssessmentOverviewProps) {
   });
   const { starting, error } = attempt;
 
-  const canStart = overview.attemptsRemaining == null || overview.attemptsRemaining > 0;
+  const wait = useRetakeWait(overview.nextAttemptAt);
+  const canStart = (overview.attemptsRemaining == null || overview.attemptsRemaining > 0) && !wait;
 
   return (
     <div className="space-y-6">
@@ -48,6 +50,12 @@ export function AssessmentOverviewPanel({ overview }: AssessmentOverviewProps) {
               : "No limit"}
           </li>
           <li>Items: {overview.itemCount}</li>
+          {overview.config.retakeWaitHours > 0 ? (
+            <li>
+              Wait between attempts: {overview.config.retakeWaitHours}{" "}
+              {overview.config.retakeWaitHours === 1 ? "hour" : "hours"}
+            </li>
+          ) : null}
         </ul>
       </section>
 
@@ -61,6 +69,12 @@ export function AssessmentOverviewPanel({ overview }: AssessmentOverviewProps) {
         <p className="rounded border border-primary/30 bg-primary/10 p-3 text-sm">
           L{String(level >= 1 ? level : 1)} proctoring signals may be recorded during this attempt.
           Monitoring is advisory only.
+        </p>
+      ) : null}
+
+      {wait ? (
+        <p role="status" className="text-sm text-muted-foreground" suppressHydrationWarning>
+          You can try again in {wait}.
         </p>
       ) : null}
 

@@ -135,6 +135,20 @@ export function buildAssessmentConfigJson(args: {
   };
 }
 
+/**
+ * When the learner may start their next attempt, given the quiz's wait and
+ * when they last finished one; null when they may start now.
+ */
+export function nextAttemptAllowedAt(
+  config: { retakeWaitHours: number },
+  lastFinishedAt: Date | null,
+  now: Date = new Date(),
+): Date | null {
+  if (config.retakeWaitHours <= 0 || !lastFinishedAt) return null;
+  const allowedAt = new Date(lastFinishedAt.getTime() + config.retakeWaitHours * 3_600_000);
+  return allowedAt.getTime() > now.getTime() ? allowedAt : null;
+}
+
 export function extractAssessmentConfig(configJson: unknown): AssessmentConfig {
   const base =
     configJson && typeof configJson === "object" && !Array.isArray(configJson)
@@ -143,6 +157,12 @@ export function extractAssessmentConfig(configJson: unknown): AssessmentConfig {
 
   return {
     attemptsAllowed: typeof base["attemptsAllowed"] === "number" ? base["attemptsAllowed"] : 1,
+    retakeWaitHours:
+      typeof base["retakeWaitHours"] === "number" &&
+      Number.isInteger(base["retakeWaitHours"]) &&
+      base["retakeWaitHours"] > 0
+        ? Math.min(base["retakeWaitHours"], 720)
+        : 0,
     timeLimitSeconds:
       typeof base["timeLimitSeconds"] === "number" ? base["timeLimitSeconds"] : undefined,
     passMarkPercent: typeof base["passMarkPercent"] === "number" ? base["passMarkPercent"] : 70,
@@ -190,6 +210,7 @@ const REBUILT_CONFIG_KEYS = new Set([
   "createdByMembershipId",
   "description",
   "attemptsAllowed",
+  "retakeWaitHours",
   "timeLimitSeconds",
   "passMarkPercent",
   "shuffleItems",

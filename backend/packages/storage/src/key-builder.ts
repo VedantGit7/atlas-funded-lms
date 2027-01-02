@@ -65,6 +65,9 @@ export function buildTenantStorageKey(input: BuildStorageKeyInput): string {
     case "attempt.answer":
       if (!input.resourceId) throw new Error("RESOURCE_ID_REQUIRED_FOR_ATTEMPT_ANSWER");
       return `tenants/${input.tenantId}/attempts/${input.resourceId}/${objectId}-${safeFileName}`;
+    case "results.proof":
+      if (!input.resourceId) throw new Error("RESOURCE_ID_REQUIRED_FOR_RESULTS_PROOF");
+      return `tenants/${input.tenantId}/results/${input.resourceId}/${objectId}-${safeFileName}`;
     case "temp.upload":
       return `tenants/${input.tenantId}/temp/uploads/${objectId}-${safeFileName}`;
     default:

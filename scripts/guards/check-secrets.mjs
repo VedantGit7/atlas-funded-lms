@@ -38,7 +38,10 @@ const secretPatterns = [
   },
   {
     name: "AWS-style access key",
-    pattern: /AKIA[0-9A-Z]{16}/,
+    // A whole key only. A real key is its own token (after "=", a quote or a
+    // space); the same 20 letters in the middle of a longer base64 run, like
+    // the schema blob Prisma writes into its generated client, are not a key.
+    pattern: /(?<![A-Za-z0-9+/])AKIA[0-9A-Z]{16}(?![A-Za-z0-9+/])/,
   },
   {
     name: "Long bearer token",

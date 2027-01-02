@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertTriangle, Check, Trash2, X } from "lucide-react";
 import { LearningPathBuilder } from "./LearningPathBuilder";
+import { PathCertificatePanel } from "./PathCertificatePanel";
 import { PathPublishButton } from "./PathPublishButton";
 import {
   deleteLearningPath,
@@ -177,6 +178,15 @@ export function StudioLearningPathDetailClient({ path }: StudioLearningPathDetai
               <PathPublishButton pathId={path.id} status={path.status} />
             </div>
           </div>
+
+          <PathCertificatePanel
+            pathId={path.id}
+            initial={path.certificate ?? { enabled: false, templateId: null, validityDays: null }}
+            editable={path.status === "DRAFT" || path.status === "REVIEW"}
+            onSaved={() => {
+              router.refresh();
+            }}
+          />
 
           <div className="rounded-xl border border-red-200 bg-red-50/30 p-4 dark:border-red-900/40 dark:bg-red-950/20">
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-red-500 dark:text-red-400">

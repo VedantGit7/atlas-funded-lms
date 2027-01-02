@@ -1,4 +1,16 @@
 import type { MyCourse, MyCoursesResponse } from "@atlas/contracts/enrollments/my-courses.schemas";
+import type {
+  MyRetakeWait,
+  MyRetakeWaitsResponse,
+} from "@atlas/contracts/attempts/retake-waits.schemas";
+import type {
+  MyRewardCoupon,
+  MyRewardCouponsResponse,
+} from "@atlas/contracts/sales-coupons/reward-coupons.schemas";
+import type {
+  MyScorecard,
+  MyScorecardsResponse,
+} from "@atlas/contracts/batch-scorecards/batch-scorecards.schemas";
 import type { z } from "zod";
 import type { courseListResponseSchema } from "@atlas/contracts/courses/schemas";
 import { serverApi } from "../../../../lib/server-api";
@@ -78,6 +90,12 @@ export type LearnerDashboardData = {
    * Empty when they're in every course or the catalogue couldn't be read.
    */
   exploreCourses: CourseCardData[];
+  /** Quizzes waiting before the next attempt opens (empty when none, or unreadable). */
+  retakeWaits: MyRetakeWait[];
+  /** The learner's own reward codes they can still use (competitor plan #16). */
+  rewardCoupons: MyRewardCoupon[];
+  /** The learner's class scorecards (competitor plan #20). */
+  scorecards: MyScorecard[];
 };
 
 function fulfilled<T>(result: PromiseSettledResult<T>): T | null {
@@ -117,6 +135,9 @@ export async function loadLearnerDashboardData(
     paths,
     policy,
     catalog,
+    retakeWaits,
+    rewardCoupons,
+    scorecards,
   ] = await Promise.allSettled([
     serverApi.get<MyCoursesResponse>("/api/v1/me/courses"),
     serverApi.get<AnnouncementsResp>("/api/v1/me/notifications?kind=announcement&limit=1"),
@@ -129,6 +150,9 @@ export async function loadLearnerDashboardData(
     // Enough of the catalogue to still find six to suggest after leaving out
     // the learner's own courses.
     serverApi.get<CatalogResp>("/api/v1/courses?limit=30"),
+    serverApi.get<MyRetakeWaitsResponse>("/api/v1/me/retake-waits"),
+    serverApi.get<MyRewardCouponsResponse>("/api/v1/me/reward-coupons"),
+    serverApi.get<MyScorecardsResponse>("/api/v1/me/scorecards"),
   ]);
 
   const game = fulfilled(gamification);
@@ -183,5 +207,8 @@ export async function loadLearnerDashboardData(
     })),
     readinessNote: fulfilled(policy)?.data.legalCopy?.disclaimer ?? null,
     exploreCourses: pickExploreCourses(fulfilled(catalog)?.data.items ?? [], myCourses),
+    retakeWaits: fulfilled(retakeWaits)?.data.items ?? [],
+    rewardCoupons: fulfilled(rewardCoupons)?.data.items ?? [],
+    scorecards: fulfilled(scorecards)?.data.items ?? [],
   };
 }

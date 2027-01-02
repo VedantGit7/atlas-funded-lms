@@ -56,6 +56,8 @@ export const SNIPPET_ALLOWED_ROOTS = [
   "achievements",
   "certificates",
   "community",
+  // Trading competitions: learner pages, like leaderboards.
+  "competitions",
   "hall-of-fame",
   "help",
   "leaderboards",
@@ -70,6 +72,12 @@ export const SNIPPET_ALLOWED_ROOTS = [
   // The free trading tools (S1.10) and Contact support (QA R2 H27): learner pages.
   "support",
   "tools",
+  // Competitor plan, 2-3 January 2027: the public glossary and results wall,
+  // and the learner's saved lessons and shared results.
+  "glossary",
+  "results",
+  "saved",
+  "my-results",
 ] as const;
 
 const blocked = new Set<string>(SNIPPET_BLOCKED_ROOTS);

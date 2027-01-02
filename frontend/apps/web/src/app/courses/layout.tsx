@@ -5,15 +5,19 @@ import { PublicMarketingFrame } from "../../features/public/components/landing/P
 import { redirectUnauthenticatedToLogin } from "../../lib/server/shell-auth-redirect";
 import { hasSignedInViewer } from "../../lib/server/viewer-session";
 
-/** Lessons and chapters are for members; the catalogue and course pages aren't. */
+/**
+ * Chapters are for members; the catalogue and course pages aren't. A lesson
+ * page decides for itself: a free preview lesson opens for visitors, and any
+ * other sends them to sign in.
+ */
 function isMembersOnlyPath(pathname: string): boolean {
-  return /^\/courses\/[^/]+\/(lessons|modules)(\/|$)/.test(pathname);
+  return /^\/courses\/[^/]+\/modules(\/|$)/.test(pathname);
 }
 
 /**
  * Visitors browse the catalogue and each course's page inside the public site
  * (QA review 1 M3, D7); members get the learner app as before. A visitor who
- * opens a lesson link signs in first and comes back to it.
+ * opens a chapter link signs in first and comes back to it.
  */
 export default async function CoursesLayout({ children }: { children: ReactNode }) {
   if (await hasSignedInViewer()) {

@@ -8,6 +8,7 @@ import { cn } from "@atlas/design-system";
 import {
   type CertificateDto,
   certificateIcon,
+  certificateTitle,
   formatIssueDate,
   statusMeta,
 } from "../certificates-view";
@@ -75,8 +76,11 @@ export function CertificateCard({
             <Icon className="h-6 w-6" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold leading-tight text-foreground">
-              {certificate.templateName}
+            <h3
+              className="truncate text-base font-semibold leading-tight text-foreground"
+              title={certificateTitle(certificate)}
+            >
+              {certificateTitle(certificate)}
             </h3>
             <div className="mt-1 flex items-center gap-1.5">
               <span className="truncate font-mono text-xs text-muted-foreground">

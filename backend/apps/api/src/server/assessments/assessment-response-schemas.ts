@@ -3,6 +3,8 @@ import { AssessmentTypeSchema, PublishStatusSchema, ShowAnswersPolicySchema } fr
 
 export const assessmentConfigResponseSchema = z.object({
   attemptsAllowed: z.number().int(),
+  /** Hours to wait after an attempt before the next; 0 is no wait. */
+  retakeWaitHours: z.number().int(),
   timeLimitSeconds: z.number().int().nullable(),
   passMarkPercent: z.number(),
   shuffleItems: z.boolean(),
@@ -101,6 +103,8 @@ export const learnerAssessmentOverviewSchema = z.object({
   itemCount: z.number().int(),
   attemptsUsed: z.number().int(),
   attemptsRemaining: z.number().int().nullable(),
+  /** When the learner may start their next attempt (ISO); null when they may start now. */
+  nextAttemptAt: z.string().nullable().optional(),
 });
 
 export const learnerAssessmentOverviewResponseSchema = z.object({

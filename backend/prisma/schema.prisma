@@ -3576,6 +3576,8 @@ model Batch {
   /// Cohort window (Learnyst-style batch start/end).
   starts_at     DateTime?    @db.Timestamptz(6)
   ends_at       DateTime?    @db.Timestamptz(6)
+  /// How many learners it takes; null means no limit (competitor plan #18).
+  seat_limit    Int?
   metadata_json Json?
   created_at    DateTime     @default(now()) @db.Timestamptz(6)
   updated_at    DateTime     @updatedAt @db.Timestamptz(6)
@@ -3599,6 +3601,8 @@ model BatchMembership {
   batch_id      String   @db.Uuid
   membership_id String   @db.Uuid
   joined_at     DateTime @default(now()) @db.Timestamptz(6)
+  /// When the scorecard average first reached the pass mark (competitor plan #20).
+  scorecard_passed_at DateTime? @db.Timestamptz(6)
   created_at    DateTime @default(now()) @db.Timestamptz(6)
   updated_at    DateTime @updatedAt @db.Timestamptz(6)
 
@@ -4623,6 +4627,8 @@ model WhatsappTemplate {
   status                   String   @default("DRAFT")
   meta_template_id         String?
   rejection_reason         String?
+  /// An example value for each fill-in field ({{1}}, {{2}} ...), for Meta's review.
+  body_examples            String[] @default([])
   created_by_membership_id String   @db.Uuid
   created_at               DateTime @default(now()) @db.Timestamptz(6)
   updated_at               DateTime @updatedAt @db.Timestamptz(6)
@@ -4782,6 +4788,8 @@ model MarketingForm {
   thank_you_html           String?
   redirect_enabled         Boolean   @default(false)
   redirect_url             String?
+  /// An application form: entries become seat requests for this batch (plan #19).
+  batch_id                 String?   @db.Uuid
   fields_json              Json      @default("[]")
   created_by_membership_id String    @db.Uuid
   published_at             DateTime? @db.Timestamptz(6)
@@ -5216,4 +5224,340 @@ model LearnerHabit {
 
   @@index([tenant_id, membership_id, position, created_at], map: "learner_habits_member_idx")
   @@map("learner_habits")
+}
+
+/// An educational trading competition on a simulated gold market (migration 139).
+/// market_seed fixes the price path and is never returned to learners while it runs.
+model TradingCompetition {
+  id                         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                  String    @db.Uuid
+  title                      String
+  summary                    String?
+  description                String?
+  cover_image_url            String?
+  status                     String    @default("draft")
+  instrument                 String    @default("XAUUSD")
+  entry_type                 String
+  price_cents                Int?
+  currency                   String?
+  included_course_ids        String[]  @default([]) @db.Uuid
+  included_plan_ids          String[]  @default([]) @db.Uuid
+  allowed_countries          String[]  @default([])
+  min_age                    Int       @default(18)
+  max_participants           Int?
+  registration_opens_at      DateTime? @db.Timestamptz(6)
+  registration_closes_at     DateTime? @db.Timestamptz(6)
+  starts_at                  DateTime  @db.Timestamptz(6)
+  ends_at                    DateTime  @db.Timestamptz(6)
+  late_joining               Boolean   @default(true)
+  market_hours               Json
+  market                     Json
+  market_seed                String
+  rules                      Json
+  qualification              Json
+  ranking_method             String    @default("risk_adjusted")
+  tie_break                  String    @default("smaller_drawdown")
+  leaderboard                Json
+  awards                     Json
+  learning                   Json
+  /// Team set-up (migration 140); null when the competition has no teams.
+  teams                      Json?
+  review_hours               Int       @default(48)
+  refund_policy              String?
+  results_computed_at        DateTime? @db.Timestamptz(6)
+  results_finalised_at       DateTime? @db.Timestamptz(6)
+  finalised_by_membership_id String?   @db.Uuid
+  created_by_membership_id   String?   @db.Uuid
+  created_at                 DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "trading_competitions_tenant_id_id_key")
+  @@index([tenant_id, status, starts_at(sort: Desc)], map: "trading_competitions_tenant_status_idx")
+  @@map("trading_competitions")
+}
+
+/// A learner's entry and virtual account in a trading competition (migration 139).
+/// Nicknames are unique per competition ignoring case (expression index in SQL only).
+model TradingCompetitionParticipant {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String    @db.Uuid
+  competition_id        String    @db.Uuid
+  membership_id         String    @db.Uuid
+  nickname              String
+  status                String    @default("registered")
+  entry_source          String
+  order_id              String?   @db.Uuid
+  rules_accepted_at     DateTime  @db.Timestamptz(6)
+  quiz_passed_at        DateTime? @db.Timestamptz(6)
+  account_state         Json
+  state_version         Int       @default(0)
+  metrics               Json?
+  qualified             Boolean?
+  qualification_reasons Json?
+  rank                  Int?
+  score                 Decimal?  @db.Decimal(14, 4)
+  behaviour_report      Json?
+  judged_score          Decimal?  @db.Decimal(5, 2)
+  judged_note           String?
+  reflection            String?
+  flagged_for_review    Boolean   @default(false)
+  review_note           String?
+  disqualified_reason   String?
+  /// The entry's team in a team competition (migration 140).
+  team_key              String?
+  joined_at             DateTime  @default(now()) @db.Timestamptz(6)
+  last_traded_at        DateTime? @db.Timestamptz(6)
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "trading_competition_participants_tenant_id_id_key")
+  @@unique([tenant_id, competition_id, membership_id], map: "trading_competition_participants_member_key")
+  @@index([tenant_id, competition_id, rank], map: "trading_competition_participants_rank_idx")
+  @@index([tenant_id, membership_id], map: "trading_competition_participants_member_idx")
+  @@index([tenant_id, competition_id, team_key], map: "trading_competition_participants_team_idx")
+  @@map("trading_competition_participants")
+}
+
+/// A closed trade in a trading competition (migration 139).
+model TradingCompetitionTrade {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String   @db.Uuid
+  competition_id String   @db.Uuid
+  participant_id String   @db.Uuid
+  position_ref   String
+  side           String
+  lots           Decimal  @db.Decimal(10, 2)
+  entry_price    Decimal  @db.Decimal(14, 2)
+  exit_price     Decimal  @db.Decimal(14, 2)
+  stop_loss      Decimal? @db.Decimal(14, 2)
+  take_profit    Decimal? @db.Decimal(14, 2)
+  opened_second  Int
+  closed_second  Int
+  opened_day     Int
+  closed_day     Int
+  opened_at      DateTime @db.Timestamptz(6)
+  closed_at      DateTime @db.Timestamptz(6)
+  profit         Decimal  @db.Decimal(14, 2)
+  close_reason   String
+  note           String?
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, participant_id, position_ref], map: "trading_competition_trades_position_key")
+  @@index([tenant_id, competition_id, closed_second], map: "trading_competition_trades_competition_idx")
+  @@map("trading_competition_trades")
+}
+
+/// A podium place or other award in a trading competition (migration 139).
+model TradingCompetitionAward {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String   @db.Uuid
+  competition_id String   @db.Uuid
+  participant_id String   @db.Uuid
+  award_key      String
+  place          Int?
+  certificate_id String?  @db.Uuid
+  badge_award_id String?  @db.Uuid
+  awarded_at     DateTime @default(now()) @db.Timestamptz(6)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, competition_id, participant_id, award_key], map: "trading_competition_awards_key")
+  @@index([tenant_id, competition_id, award_key, place], map: "trading_competition_awards_competition_idx")
+  @@map("trading_competition_awards")
+}
+
+/// A glossary term of one academy (migration 141, competitor plan #3).
+model GlossaryTerm {
+  id               String   @id @db.Uuid
+  tenant_id        String   @db.Uuid
+  slug             String
+  term             String
+  short_definition String
+  body             String?
+  category         String?
+  aliases          String[] @default([])
+  related_slugs    String[] @default([])
+  status           String   @default("DRAFT")
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "glossary_terms_tenant_id_id_key")
+  @@unique([tenant_id, slug], map: "glossary_terms_slug_key")
+  @@map("glossary_terms")
+}
+
+/// A request for a seat in a batch (competitor plan #18, #19).
+model BatchSeatRequest {
+  id                       String    @id @db.Uuid
+  tenant_id                String    @db.Uuid
+  batch_id                 String    @db.Uuid
+  membership_id            String?   @db.Uuid
+  contact_email            String?
+  contact_name             String?
+  /// learner | application | staff
+  source                   String    @default("learner")
+  marketing_submission_id  String?   @db.Uuid
+  message                  String?
+  /// PENDING | APPROVED | DECLINED | WITHDRAWN
+  status                   String    @default("PENDING")
+  decision_note            String?
+  decided_by_membership_id String?   @db.Uuid
+  decided_at               DateTime? @db.Timestamptz(6)
+  created_at               DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "batch_seat_requests_tenant_id_id_key")
+  @@index([tenant_id, batch_id, status, created_at], map: "batch_seat_requests_batch_idx")
+  @@index([tenant_id, membership_id, created_at(sort: Desc)], map: "batch_seat_requests_member_idx")
+  @@map("batch_seat_requests")
+}
+
+/// A lesson a learner saved to come back to (competitor plan #9).
+model LessonBookmark {
+  id            String   @id @db.Uuid
+  tenant_id     String   @db.Uuid
+  membership_id String   @db.Uuid
+  lesson_id     String   @db.Uuid
+  note          String?
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "lesson_bookmarks_tenant_id_id_key")
+  @@unique([tenant_id, membership_id, lesson_id], map: "lesson_bookmarks_member_lesson_key")
+  @@index([tenant_id, membership_id, created_at(sort: Desc)], map: "lesson_bookmarks_member_idx")
+  @@map("lesson_bookmarks")
+}
+
+/// A glossary term a learner saved (competitor plan #9).
+model GlossaryBookmark {
+  id            String   @id @db.Uuid
+  tenant_id     String   @db.Uuid
+  membership_id String   @db.Uuid
+  term_id       String   @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "glossary_bookmarks_tenant_id_id_key")
+  @@unique([tenant_id, membership_id, term_id], map: "glossary_bookmarks_member_term_key")
+  @@index([tenant_id, membership_id, created_at(sort: Desc)], map: "glossary_bookmarks_member_idx")
+  @@map("glossary_bookmarks")
+}
+
+/// A learner's agreement to get notices on WhatsApp (competitor plan #16, #18).
+model WhatsappOptIn {
+  id            String    @id @db.Uuid
+  tenant_id     String    @db.Uuid
+  membership_id String    @db.Uuid
+  phone         String
+  status        String
+  consent_text  String
+  opted_in_at   DateTime  @db.Timestamptz(6)
+  opted_out_at  DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "whatsapp_opt_ins_tenant_id_id_key")
+  @@unique([tenant_id, membership_id], map: "whatsapp_opt_ins_member_key")
+  @@index([tenant_id, status], map: "whatsapp_opt_ins_status_idx")
+  @@map("whatsapp_opt_ins")
+}
+
+/// Which learner notices go by WhatsApp, and with which template (competitor plan #16, #18).
+model WhatsappNoticeSetting {
+  id                       String   @id @db.Uuid
+  tenant_id                String   @db.Uuid
+  notice_key               String
+  is_enabled               Boolean  @default(false)
+  template_id              String?  @db.Uuid
+  field_keys               String[] @default([])
+  updated_by_membership_id String?  @db.Uuid
+  created_at               DateTime @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "whatsapp_notice_settings_tenant_id_id_key")
+  @@unique([tenant_id, notice_key], map: "whatsapp_notice_settings_key")
+  @@map("whatsapp_notice_settings")
+}
+
+/// A learner's mark out of 10 on one scorecard criterion (competitor plan #20).
+model BatchScorecardScore {
+  id                      String   @id @db.Uuid
+  tenant_id               String   @db.Uuid
+  batch_id                String   @db.Uuid
+  membership_id           String   @db.Uuid
+  criterion_key           String
+  score                   Decimal  @db.Decimal(3, 1)
+  note                    String?
+  scored_by_membership_id String?  @db.Uuid
+  created_at              DateTime @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "batch_scorecard_scores_tenant_id_id_key")
+  @@unique([tenant_id, batch_id, membership_id, criterion_key], map: "batch_scorecard_scores_one_key")
+  @@index([tenant_id, membership_id], map: "batch_scorecard_scores_member_idx")
+  @@map("batch_scorecard_scores")
+}
+
+/// A learner's result for the public results wall (competitor plan #17).
+model ResultsWallEntry {
+  id                        String    @id @db.Uuid
+  tenant_id                 String    @db.Uuid
+  membership_id             String    @db.Uuid
+  /// challenge_passed | funded | payout | milestone | other
+  kind                      String
+  headline                  String
+  story                     String?
+  achieved_on               DateTime? @db.Date
+  proof_asset_reference_id  String?   @db.Uuid
+  /// full | first_name | initials | anonymous
+  name_display              String    @default("first_name")
+  /// PENDING | APPROVED | DECLINED | WITHDRAWN
+  status                    String    @default("PENDING")
+  review_note               String?
+  reviewed_by_membership_id String?   @db.Uuid
+  reviewed_at               DateTime? @db.Timestamptz(6)
+  created_at                DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "results_wall_entries_tenant_id_id_key")
+  @@index([tenant_id, status, reviewed_at(sort: Desc), created_at(sort: Desc)], map: "results_wall_entries_status_idx")
+  @@index([tenant_id, membership_id, created_at(sort: Desc)], map: "results_wall_entries_member_idx")
+  @@map("results_wall_entries")
+}
+
+/// A trading task on a lesson, done in a short simulated market (competitor plan #13).
+model LessonDrill {
+  id            String   @id @db.Uuid
+  tenant_id     String   @db.Uuid
+  lesson_id     String   @db.Uuid
+  is_enabled    Boolean  @default(true)
+  settings_json Json
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "lesson_drills_tenant_id_id_key")
+  @@unique([tenant_id, lesson_id], map: "lesson_drills_lesson_key")
+  @@map("lesson_drills")
+}
+
+/// A learner's attempt at a lesson drill (competitor plan #13).
+model LessonDrillAttempt {
+  id                      String    @id @db.Uuid
+  tenant_id               String    @db.Uuid
+  drill_id                String    @db.Uuid
+  membership_id           String    @db.Uuid
+  seed                    String
+  market_second           Int       @default(0)
+  last_seen_at            DateTime  @default(now()) @db.Timestamptz(6)
+  account_json            Json
+  qualifying_position_ids String[]  @default([])
+  last_checks_json        Json?
+  status                  String    @default("IN_PROGRESS")
+  tries                   Int       @default(1)
+  passed_at               DateTime? @db.Timestamptz(6)
+  created_at              DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenant_id, id], map: "lesson_drill_attempts_tenant_id_id_key")
+  @@unique([tenant_id, drill_id, membership_id], map: "lesson_drill_attempts_member_key")
+  @@index([tenant_id, membership_id], map: "lesson_drill_attempts_member_idx")
+  @@map("lesson_drill_attempts")
 }

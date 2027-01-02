@@ -218,6 +218,23 @@ async function awardBadgeIfEligible(
   return true;
 }
 
+/**
+ * Gives a badge for an achievement recorded elsewhere (a trading competition
+ * award). Badges are held once: a learner who already has it keeps theirs.
+ * Returns the learner's award id, or null when the badge is not active.
+ */
+export async function awardBadgeForAchievement(
+  tx: TenantTx,
+  ctx: ServiceCtx,
+  args: { badgeId: string; membershipId: string },
+): Promise<{ badgeAwardId: string; created: boolean } | null> {
+  const badge = await gamificationRepository.findBadgeById(tx, args.badgeId);
+  if (badge?.status !== "ACTIVE") return null;
+  const created = await awardBadgeIfEligible(tx, ctx, args);
+  const awardId = await gamificationRepository.findBadgeAwardId(tx, args);
+  return awardId ? { badgeAwardId: awardId, created } : null;
+}
+
 async function updateStreakForActivity(
   tx: TenantTx,
   ctx: { tenantId: string; membershipId: string; requestId: string; actorMembershipId: string },

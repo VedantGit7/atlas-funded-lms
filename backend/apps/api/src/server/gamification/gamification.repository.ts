@@ -1213,6 +1213,18 @@ export const gamificationRepository = {
     `;
   },
 
+  async findBadgeAwardId(
+    tx: TenantTx,
+    args: { badgeId: string; membershipId: string },
+  ): Promise<string | null> {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      select id::text from badge_awards
+      where badge_id = ${args.badgeId}::uuid and membership_id = ${args.membershipId}::uuid
+      limit 1
+    `;
+    return rows[0]?.id ?? null;
+  },
+
   async findBadgeAwardForMembership(tx: TenantTx, args: { badgeId: string; membershipId: string }) {
     const rows = await tx.$queryRaw<BadgeAwardRow[]>`
       select badge_id::text, membership_id::text, awarded_at

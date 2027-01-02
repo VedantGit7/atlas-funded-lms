@@ -14,6 +14,8 @@ export const learnerOutlineLessonSchema = z.object({
   durationSeconds: z.number().int().nullable(),
   /** article, video, audio, pdf, slides, live, section_quiz, assignment…; null when unknown. */
   lessonType: z.string().nullable(),
+  /** The academy made this lesson a free preview: anyone can open it. */
+  isPreview: z.boolean(),
   status: learnerOutlineLessonStatusSchema,
 });
 

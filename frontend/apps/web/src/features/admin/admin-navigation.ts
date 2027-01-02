@@ -71,6 +71,13 @@ export const ADMIN_PRIMARY_NAV: readonly AdminNavItem[] = [
     entitlement: "gamification.enable",
     settingsOnly: true,
   },
+  {
+    href: "/admin/trading-competitions",
+    label: "Trading Competitions",
+    entitlement: "gamification.enable",
+  },
+  // Learners' results waiting for review before the public wall (competitor plan #17).
+  { href: "/admin/results-wall", label: "Results Wall" },
   { href: "/admin/notifications", label: "Notifications", settingsOnly: true },
   {
     href: "/admin/notifications/templates",

@@ -1255,3 +1255,75 @@ export type TradeJournalEntry = Prisma.TradeJournalEntryModel
  * A habit a learner tracks, with the days they ticked it (free tools, migration 137).
  */
 export type LearnerHabit = Prisma.LearnerHabitModel
+/**
+ * Model TradingCompetition
+ * An educational trading competition on a simulated gold market (migration 139).
+ * market_seed fixes the price path and is never returned to learners while it runs.
+ */
+export type TradingCompetition = Prisma.TradingCompetitionModel
+/**
+ * Model TradingCompetitionParticipant
+ * A learner's entry and virtual account in a trading competition (migration 139).
+ * Nicknames are unique per competition ignoring case (expression index in SQL only).
+ */
+export type TradingCompetitionParticipant = Prisma.TradingCompetitionParticipantModel
+/**
+ * Model TradingCompetitionTrade
+ * A closed trade in a trading competition (migration 139).
+ */
+export type TradingCompetitionTrade = Prisma.TradingCompetitionTradeModel
+/**
+ * Model TradingCompetitionAward
+ * A podium place or other award in a trading competition (migration 139).
+ */
+export type TradingCompetitionAward = Prisma.TradingCompetitionAwardModel
+/**
+ * Model GlossaryTerm
+ * A glossary term of one academy (migration 141, competitor plan #3).
+ */
+export type GlossaryTerm = Prisma.GlossaryTermModel
+/**
+ * Model BatchSeatRequest
+ * A request for a seat in a batch (competitor plan #18, #19).
+ */
+export type BatchSeatRequest = Prisma.BatchSeatRequestModel
+/**
+ * Model LessonBookmark
+ * A lesson a learner saved to come back to (competitor plan #9).
+ */
+export type LessonBookmark = Prisma.LessonBookmarkModel
+/**
+ * Model GlossaryBookmark
+ * A glossary term a learner saved (competitor plan #9).
+ */
+export type GlossaryBookmark = Prisma.GlossaryBookmarkModel
+/**
+ * Model WhatsappOptIn
+ * A learner's agreement to get notices on WhatsApp (competitor plan #16, #18).
+ */
+export type WhatsappOptIn = Prisma.WhatsappOptInModel
+/**
+ * Model WhatsappNoticeSetting
+ * Which learner notices go by WhatsApp, and with which template (competitor plan #16, #18).
+ */
+export type WhatsappNoticeSetting = Prisma.WhatsappNoticeSettingModel
+/**
+ * Model BatchScorecardScore
+ * A learner's mark out of 10 on one scorecard criterion (competitor plan #20).
+ */
+export type BatchScorecardScore = Prisma.BatchScorecardScoreModel
+/**
+ * Model ResultsWallEntry
+ * A learner's result for the public results wall (competitor plan #17).
+ */
+export type ResultsWallEntry = Prisma.ResultsWallEntryModel
+/**
+ * Model LessonDrill
+ * A trading task on a lesson, done in a short simulated market (competitor plan #13).
+ */
+export type LessonDrill = Prisma.LessonDrillModel
+/**
+ * Model LessonDrillAttempt
+ * A learner's attempt at a lesson drill (competitor plan #13).
+ */
+export type LessonDrillAttempt = Prisma.LessonDrillAttemptModel

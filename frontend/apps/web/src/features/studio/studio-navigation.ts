@@ -16,6 +16,7 @@ export const STUDIO_PRIMARY_NAV: readonly StudioNavItem[] = [
   { href: "/studio/practice-games", label: "Practice games" },
   { href: "/studio/assessments", label: "Assessments", mobilePrimary: true },
   { href: "/studio/learning-paths", label: "Learning Paths" },
+  { href: "/studio/glossary", label: "Glossary" },
   { href: "/studio/grading", label: "Grading", mobilePrimary: true },
   { href: "/studio/analytics", label: "Analytics", entitlement: "analytics.dashboard.view" },
   { href: "/studio/review", label: "Review & Approvals", requiresWorkflowAccess: true },

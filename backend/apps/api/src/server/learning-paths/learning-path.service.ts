@@ -1,4 +1,5 @@
 import type { TenantTx } from "@atlas/db";
+import { parseLearningPathCertificateSettings } from "../certificates/learning-path-certificates-settings";
 import { auditWriter } from "@atlas/audit";
 import { AtlasHttpError } from "@atlas/core/http/errors";
 import type {
@@ -82,6 +83,48 @@ function mapPathSummary(path: {
   };
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** The path certificate settings as Studio edits them (competitor plan #14). */
+function pathCertificateOf(metadata: Record<string, unknown> | null) {
+  const settings = parseLearningPathCertificateSettings(asRecord(metadata?.["tags"]));
+  return {
+    enabled: settings.enabled,
+    templateId: settings.templateId,
+    validityDays: settings.validityDays,
+  };
+}
+
+/** The metadata with the certificate settings written in, everything else kept. */
+function withPathCertificate(
+  metadata: Record<string, unknown> | null,
+  certificate: { enabled: boolean; templateId: string | null; validityDays: number | null },
+): Record<string, unknown> {
+  const base = metadata ?? {};
+  const tags = asRecord(base["tags"]) ?? {};
+  const features = asRecord(tags["studioFeatures"]) ?? {};
+  const config = asRecord(features["certificateConfiguration"]) ?? {};
+  const nextConfig: Record<string, unknown> = { ...config, requireAllSteps: true };
+  if (certificate.validityDays != null) nextConfig["validityDays"] = certificate.validityDays;
+  else delete nextConfig["validityDays"];
+  return {
+    ...base,
+    tags: {
+      ...tags,
+      studioFeatures: {
+        ...features,
+        certificate: certificate.enabled,
+        certificateTemplateId: certificate.templateId ?? "",
+        certificateConfiguration: nextConfig,
+      },
+    },
+  };
+}
+
 async function loadPathDetail(tx: TenantTx, pathId: string, membershipId?: string) {
   const path = await findPathAuthProjection({ tx, pathId });
   if (!path) throw learningPathNotFound();
@@ -123,6 +166,7 @@ async function loadPathDetail(tx: TenantTx, pathId: string, membershipId?: strin
       })),
     })),
     enrollmentStatus,
+    certificate: pathCertificateOf(path.metadata ?? null),
   };
 }
 
@@ -318,7 +362,13 @@ export async function updateLearningPath(
     ...(input.slug !== undefined ? { slug: input.slug } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
     ...(input.pathType !== undefined ? { pathType: input.pathType } : {}),
-    ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+    ...(input.certificate !== undefined
+      ? {
+          metadata: withPathCertificate(input.metadata ?? path.metadata ?? null, input.certificate),
+        }
+      : input.metadata !== undefined
+        ? { metadata: input.metadata }
+        : {}),
   });
 
   if (input.steps) {

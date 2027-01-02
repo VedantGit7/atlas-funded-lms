@@ -30,6 +30,9 @@ import { MyCourseRow } from "./my-course-row";
 import { CollapsibleSection, ShowMoreList } from "./home-sections";
 import { LearnerPromoSliderCarousel } from "./LearnerPromoSliderCarousel";
 import { LearnerEventsCountdown } from "./LearnerEventsCountdown";
+import { RetakeWaitsCard } from "./RetakeWaitsCard";
+import { RewardCodesCard } from "./RewardCodesCard";
+import { ScorecardsCard } from "./ScorecardsCard";
 import type { LearnerDashboardData } from "./dashboard-data.server";
 
 export type { LearnerDashboardData };
@@ -82,6 +85,24 @@ export function LearnerDashboard({ data }: { data: LearnerDashboardData }) {
           )}
         </div>
       </Reveal>
+
+      {data.retakeWaits.length > 0 ? (
+        <Reveal>
+          <RetakeWaitsCard items={data.retakeWaits} />
+        </Reveal>
+      ) : null}
+
+      {data.rewardCoupons.length > 0 ? (
+        <Reveal>
+          <RewardCodesCard items={data.rewardCoupons} />
+        </Reveal>
+      ) : null}
+
+      {data.scorecards.length > 0 ? (
+        <Reveal>
+          <ScorecardsCard items={data.scorecards} />
+        </Reveal>
+      ) : null}
 
       {/* Nothing to continue: what they could take next comes first. */}
       {!continueCourse && data.exploreCourses.length > 0 ? (

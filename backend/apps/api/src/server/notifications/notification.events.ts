@@ -20,6 +20,9 @@ export const LEARNER_EMAIL_NOTIFICATION_KEYS = [
   "learning.enrolled",
   "learning.lesson_added",
   "learning.work_graded",
+  "learning.reward_coupon",
+  "learning.batch_seat",
+  "learning.result_reviewed",
 ] as const;
 
 export type LearnerEmailNotificationKey = (typeof LEARNER_EMAIL_NOTIFICATION_KEYS)[number];

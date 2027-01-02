@@ -97,3 +97,32 @@ test("other secret patterns remain active in reviewed fixture files", (t) => {
   assert.match(rejected.stderr, /AWS-style access key/);
   assert.ok(!rejected.stderr.includes(syntheticKey));
 });
+
+// Built at run time so this file never holds a key-shaped literal itself.
+const awsShapedKey = `${"AKIA"}${"Q7WX2M4ZP9KD3LTE"}`;
+
+test("a standalone AWS-style key fails wherever it sits on its own", (t) => {
+  for (const line of [
+    `AWS_ACCESS_KEY_ID=${awsShapedKey}\n`,
+    `const key = "${awsShapedKey}";\n`,
+    `aws_access_key_id = ${awsShapedKey}\n`,
+    `${awsShapedKey}\n`,
+  ]) {
+    const { put, run } = fixture(t);
+    put("backend/src/config.ts", line);
+    const rejected = run();
+    assert.equal(rejected.status, 1, `${line}: ${rejected.stderr}`);
+    assert.match(rejected.stderr, /AWS-style access key/);
+    assert.ok(!rejected.stderr.includes(awsShapedKey));
+  }
+});
+
+test("the same letters inside a longer base64 run, as in Prisma's generated schema blob, pass", (t) => {
+  const { put, run } = fixture(t);
+  put(
+    "backend/src/generated-blob.ts",
+    `const blob = "BwiMCAAAAAYAmIAAAAAGA${awsShapedKey}cAADQUAAgn+/${awsShapedKey}/x";\n`,
+  );
+  const approved = run();
+  assert.equal(approved.status, 0, approved.stderr);
+});

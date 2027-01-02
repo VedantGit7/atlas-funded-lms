@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Search, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, PhoneCall, Search, Users } from "lucide-react";
 import { ClientApiError, clientApi, toast } from "../../../lib/client-api";
 import { memberInitials } from "../../studio/courses/admin-form-dropdown-shared";
 import {
@@ -16,6 +16,11 @@ import {
 
 const PAGE_SIZE = 10;
 
+const EMPTY_SUMMARY: ContactsListSummary = { totalCount: 0, followUpOpenCount: 0, tags: [] };
+
+const chipClass =
+  "rounded-full bg-[var(--admin-surface-high)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-on-surface-variant)]";
+
 type ListResponse = {
   data: {
     items: ContactDto[];
@@ -27,9 +32,12 @@ export function FormsContactsPanel() {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [items, setItems] = useState<ContactDto[]>([]);
-  const [summary, setSummary] = useState<ContactsListSummary>({ totalCount: 0 });
+  const [summary, setSummary] = useState<ContactsListSummary>(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<"all" | "callBack">("all");
+  const [tag, setTag] = useState("");
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -46,6 +54,8 @@ export function FormsContactsPanel() {
     try {
       const params = new URLSearchParams({ limit: "100" });
       if (debounced) params.set("q", debounced);
+      if (view === "callBack") params.set("followUp", "open");
+      if (tag) params.set("tag", tag);
       const response = await clientApi.get<ListResponse>(
         `/api/v1/marketing/contacts?${params.toString()}`,
         "contacts-list",
@@ -54,12 +64,31 @@ export function FormsContactsPanel() {
       setSummary(response.data.summary);
     } catch (caught) {
       setItems([]);
-      setSummary({ totalCount: 0 });
+      setSummary(EMPTY_SUMMARY);
       toast.error(caught instanceof ClientApiError ? caught.message : "Could not load contacts.");
     } finally {
       setLoading(false);
     }
-  }, [debounced]);
+  }, [debounced, view, tag]);
+
+  async function setFollowUp(contact: ContactDto, status: "open" | "done") {
+    setSavingId(contact.id);
+    try {
+      await clientApi.post(
+        `/api/v1/marketing/contacts/${contact.id}/follow-up`,
+        { status },
+        "contact-follow-up",
+        { successMessage: status === "done" ? "Marked as called." : "Back on the call list." },
+      );
+      await load();
+    } catch (caught) {
+      toast.error(
+        caught instanceof ClientApiError ? caught.message : "Could not update the contact.",
+      );
+    } finally {
+      setSavingId(null);
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -116,6 +145,62 @@ export function FormsContactsPanel() {
         </Link>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <div
+          role="tablist"
+          aria-label="Which contacts"
+          className="inline-flex rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-low)] p-1"
+        >
+          {(
+            [
+              ["all", "All contacts"],
+              ["callBack", `Call back (${formatFormCount(summary.followUpOpenCount)})`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => {
+                setView(key);
+                setPage(1);
+              }}
+              className={`rounded-md px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                view === key
+                  ? "bg-[var(--admin-surface)] text-[var(--admin-on-surface)] shadow-sm"
+                  : "text-[var(--admin-on-surface-variant)] hover:text-[var(--admin-on-surface)]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {summary.tags.length > 0 || tag ? (
+          <div>
+            <label htmlFor="contacts-tag" className="sr-only">
+              Filter by tag
+            </label>
+            <select
+              id="contacts-tag"
+              value={tag}
+              onChange={(event) => {
+                setTag(event.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface-low)] px-3 py-2 text-[13px] text-[var(--admin-on-surface)] outline-none focus:border-[var(--admin-primary)] focus:ring-2 focus:ring-[var(--admin-primary)]/20"
+            >
+              <option value="">Any tag</option>
+              {summary.tags.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+      </div>
+
       <div className="relative max-w-md">
         <label htmlFor="contacts-search" className="sr-only">
           Search contacts
@@ -148,18 +233,24 @@ export function FormsContactsPanel() {
         <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-[var(--admin-border)] bg-[var(--admin-surface)] px-6 py-20 text-center">
           <Users className="mb-6 h-16 w-16 text-[var(--admin-outline)]" aria-hidden="true" />
           <h2 className="mb-2 text-2xl font-semibold text-[var(--admin-on-surface)]">
-            {debounced ? "No contacts match your search" : "No contacts yet"}
+            {view === "callBack" && !debounced && !tag
+              ? "No one is waiting for a call"
+              : debounced || tag
+                ? "No contacts match"
+                : "No contacts yet"}
           </h2>
           <p className="max-w-md text-[var(--admin-on-surface-variant)]">
-            {debounced
-              ? "Try a different search term."
-              : "Contacts appear here when someone submits a marketing form."}
+            {view === "callBack" && !debounced && !tag
+              ? "People who pick a Call back answer on a form show up here."
+              : debounced || tag
+                ? "Try a different search or tag."
+                : "Contacts appear here when someone submits a marketing form."}
           </p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-[var(--admin-border)] bg-[var(--admin-surface)] shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[960px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-low)]">
                   <th className="px-6 py-4 text-[12px] font-semibold uppercase tracking-wider text-[var(--admin-on-surface-variant)]">
@@ -170,6 +261,9 @@ export function FormsContactsPanel() {
                   </th>
                   <th className="px-6 py-4 text-[12px] font-semibold uppercase tracking-wider text-[var(--admin-on-surface-variant)]">
                     Associated forms
+                  </th>
+                  <th className="px-6 py-4 text-[12px] font-semibold uppercase tracking-wider text-[var(--admin-on-surface-variant)]">
+                    Tags and call back
                   </th>
                   <th className="px-6 py-4 text-center text-[12px] font-semibold uppercase tracking-wider text-[var(--admin-on-surface-variant)]">
                     Submissions
@@ -229,6 +323,50 @@ export function FormsContactsPanel() {
                             </span>
                           ) : null}
                         </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {row.tags.slice(0, 4).map((value) => (
+                            <span key={value} className={chipClass}>
+                              {value}
+                            </span>
+                          ))}
+                          {row.tags.length > 4 ? (
+                            <span className={chipClass}>+{String(row.tags.length - 4)}</span>
+                          ) : null}
+                        </div>
+                        {row.followUp?.status === "open" ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--admin-warning)]">
+                              <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+                              Call back, asked {formatFormRelativeTime(row.followUp.requestedAt)}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={savingId === row.id}
+                              onClick={() => void setFollowUp(row, "done")}
+                              className="rounded-md border border-[var(--admin-border)] px-2 py-0.5 text-[12px] font-semibold text-[var(--admin-on-surface)] hover:bg-[var(--admin-surface-high)] disabled:opacity-50"
+                            >
+                              Mark called
+                            </button>
+                          </div>
+                        ) : row.followUp?.status === "done" ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-[var(--admin-on-surface-variant)]">
+                            <span>Called</span>
+                            <button
+                              type="button"
+                              disabled={savingId === row.id}
+                              onClick={() => void setFollowUp(row, "open")}
+                              className="font-semibold text-[var(--admin-primary)] hover:underline disabled:opacity-50"
+                            >
+                              Undo
+                            </button>
+                          </div>
+                        ) : row.tags.length === 0 ? (
+                          <span className="text-[13px] text-[var(--admin-on-surface-variant)]">
+                            None
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-6 py-4 text-center whitespace-nowrap">
                         <span className="inline-flex rounded-lg bg-[var(--admin-surface-high)] px-2.5 py-1 font-mono text-sm text-[var(--admin-on-surface)]">

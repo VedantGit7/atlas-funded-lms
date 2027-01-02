@@ -14,6 +14,8 @@ export const LESSON_QUIZ_MAX_QUESTIONS = 500;
 export const lessonQuizSettingsSchema = z
   .object({
     attemptsAllowed: z.number().int().min(1).max(100),
+    /** Hours to wait after an attempt before the next; 0 is no wait. */
+    retakeWaitHours: z.number().int().min(0).max(720).default(0),
     /** Null: no time limit. */
     timeLimitSeconds: z.number().int().min(60).max(86400).nullable(),
     passMarkPercent: z.number().min(0).max(100),

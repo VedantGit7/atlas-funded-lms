@@ -16,11 +16,16 @@ function statusOf(value: string | null): LearnerOutlineLessonStatus {
   return value === "completed" || value === "in_progress" ? value : "not_started";
 }
 
+function contentMetaOf(row: LearnerOutlineRow): Record<string, unknown> {
+  return row.content_meta &&
+    typeof row.content_meta === "object" &&
+    !Array.isArray(row.content_meta)
+    ? (row.content_meta as Record<string, unknown>)
+    : {};
+}
+
 function lessonTypeOf(row: LearnerOutlineRow): string | null {
-  const meta =
-    row.content_meta && typeof row.content_meta === "object" && !Array.isArray(row.content_meta)
-      ? (row.content_meta as Record<string, unknown>)
-      : {};
+  const meta = contentMetaOf(row);
   return resolveLessonType({
     contentJson: { ...meta, body: row.has_body ? "article" : "" },
     videoUrl: row.video_url,
@@ -81,6 +86,7 @@ export function buildLearnerCourseOutline(
       position: row.lesson_position,
       durationSeconds: row.duration_seconds,
       lessonType: lessonTypeOf(row),
+      isPreview: contentMetaOf(row)["isPreview"] === true,
       status,
     });
   }

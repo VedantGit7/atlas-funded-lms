@@ -10,6 +10,8 @@ import {
   ImageIcon,
   Loader2,
   Rocket,
+  Files,
+  LayoutTemplate,
   School,
   Trash2,
   Type,
@@ -68,14 +70,9 @@ export function BrandingEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialPublicName = branding.publicName ?? "";
   const initialIssuerName = branding.issuerName ?? "";
-  const initialHeadline =
-    typeof branding.publicLandingCopy?.["headline"] === "string"
-      ? branding.publicLandingCopy["headline"]
-      : "";
 
   const [publicName, setPublicName] = useState(initialPublicName);
   const [issuerName, setIssuerName] = useState(initialIssuerName);
-  const [headline, setHeadline] = useState(initialHeadline);
   const [tokens, setTokens] = useState<ThemeTokens>(theme.tokens);
   const [logoLightRef, setLogoLightRef] = useState(branding.logoLight?.storageRefId ?? null);
   const [logoDarkRef, setLogoDarkRef] = useState(branding.logoDark?.storageRefId ?? null);
@@ -103,9 +100,6 @@ export function BrandingEditor({
     if (issuerName.trim() !== initialIssuerName.trim()) {
       items.push("Issuer name updated");
     }
-    if (headline.trim() !== initialHeadline.trim()) {
-      items.push("Landing headline updated");
-    }
     if (logoLightRef !== (branding.logoLight?.storageRefId ?? null)) {
       items.push("Light mode logo asset changed");
     }
@@ -121,8 +115,6 @@ export function BrandingEditor({
     branding.logoDark?.storageRefId,
     branding.logoLight?.storageRefId,
     faviconRef,
-    headline,
-    initialHeadline,
     initialIssuerName,
     initialPublicName,
     issuerName,
@@ -139,7 +131,6 @@ export function BrandingEditor({
     ...branding,
     publicName: publicName.trim() || branding.publicName,
     issuerName: issuerName.trim() || branding.issuerName,
-    publicLandingCopy: headline.trim() ? { headline: headline.trim() } : branding.publicLandingCopy,
     logoLight: logoLightRef
       ? { storageRefId: logoLightRef, altText: publicName.trim() || null }
       : null,
@@ -157,7 +148,6 @@ export function BrandingEditor({
   function discardChanges() {
     setPublicName(initialPublicName);
     setIssuerName(initialIssuerName);
-    setHeadline(initialHeadline);
     setTokens(theme.tokens);
     setLogoLightRef(branding.logoLight?.storageRefId ?? null);
     setLogoDarkRef(branding.logoDark?.storageRefId ?? null);
@@ -189,7 +179,9 @@ export function BrandingEditor({
         {
           publicName: publicName.trim() || null,
           issuerName: issuerName.trim() || null,
-          publicLandingCopy: headline.trim() ? { headline: headline.trim() } : null,
+          // null keeps the stored landing copy: the home page's words and About
+          // School live there and are edited on their own pages.
+          publicLandingCopy: null,
           logoLight: lightRef ? { storageRefId: lightRef, altText: alt } : null,
           logoDark: darkRef ? { storageRefId: darkRef, altText: alt } : null,
           favicon: favRef ? { storageRefId: favRef, altText: alt } : null,
@@ -391,21 +383,6 @@ export function BrandingEditor({
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <label htmlFor="branding-headline" className={labelClassName}>
-                  Landing headline
-                </label>
-                <textarea
-                  id="branding-headline"
-                  rows={2}
-                  className={`${fieldClassName} resize-none`}
-                  value={headline}
-                  onChange={(event) => {
-                    setHeadline(event.target.value);
-                  }}
-                  placeholder="Master the markets with institutional-grade education."
-                />
-              </div>
             </div>
           </section>
 
@@ -491,6 +468,50 @@ export function BrandingEditor({
               </span>
               <span className="mt-0.5 block text-sm text-[var(--admin-on-surface-variant)]">
                 Add school details, image, and social links for your public page.
+              </span>
+            </span>
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--admin-on-surface-variant)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--admin-on-surface)]"
+              aria-hidden="true"
+            />
+          </Link>
+
+          <Link
+            href="/admin/branding/home-page"
+            prefetch={false}
+            className={`group flex items-center gap-4 p-6 ${cardClassName} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--admin-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--admin-bg)]`}
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--admin-primary)]/10 text-[var(--admin-primary)]">
+              <LayoutTemplate className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-semibold text-[var(--admin-on-surface)]">
+                Home Page
+              </span>
+              <span className="mt-0.5 block text-sm text-[var(--admin-on-surface-variant)]">
+                Change the words on your public home page and choose which sections show.
+              </span>
+            </span>
+            <ChevronRight
+              className="h-5 w-5 shrink-0 text-[var(--admin-on-surface-variant)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--admin-on-surface)]"
+              aria-hidden="true"
+            />
+          </Link>
+
+          <Link
+            href="/admin/branding/landing-pages"
+            prefetch={false}
+            className={`group flex items-center gap-4 p-6 ${cardClassName} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--admin-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--admin-bg)]`}
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--admin-primary)]/10 text-[var(--admin-primary)]">
+              <Files className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-semibold text-[var(--admin-on-surface)]">
+                Landing pages
+              </span>
+              <span className="mt-0.5 block text-sm text-[var(--admin-on-surface-variant)]">
+                Extra pages with their own address, such as one for each city you teach in.
               </span>
             </span>
             <ChevronRight

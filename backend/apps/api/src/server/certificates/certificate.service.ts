@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { TenantTx } from "@atlas/db";
 import { auditWriter } from "@atlas/audit";
 import { findRolePermissionGrant } from "@atlas/authorization";
@@ -730,10 +731,26 @@ async function runIssueWorkflowGate(
   return transition.id;
 }
 
+/**
+ * What issueCertificate accepts. Beyond the admin issue form's sources, the
+ * server itself issues certificates for a trading competition's awards, with
+ * the achievement printed where a course title would be.
+ */
+export type CertificateIssueInput = {
+  templateId: string;
+  recipientMembershipId: string;
+  source: { type: CertificateIssueBody["source"]["type"] | "trading_competition"; id: string };
+  expiresAt?: string | undefined;
+  validityDays?: number | undefined;
+  achievementTitle?: string | undefined;
+  /** The learner's score, a percent, when the certificate was earned with scored tests (plan #15). */
+  score?: number | undefined;
+};
+
 export async function issueCertificate(
   tx: TenantTx,
   ctx: ServiceCtx,
-  input: CertificateIssueBody,
+  input: CertificateIssueInput,
   idempotencyKey: string,
 ) {
   const prior = await certificateRepository.findCertificateByIssuanceIdempotencyKey(
@@ -770,7 +787,7 @@ export async function issueCertificate(
   const courseTitle =
     input.source.type === "course"
       ? await certificateRepository.courseTitle(tx, input.source.id)
-      : null;
+      : (input.achievementTitle ?? null);
 
   const sourcePublished = await certificateRepository.sourceIsPublished(tx, input.source);
   if (!sourcePublished) {
@@ -784,6 +801,9 @@ export async function issueCertificate(
 
   const metadataJson = {
     source: input.source,
+    ...(input.score != null && Number.isFinite(input.score)
+      ? { score: Math.max(0, Math.min(100, Math.round(input.score))) }
+      : {}),
     issuance: {
       issuedByMembershipId: ctx.actorMembershipId,
       idempotencyKey,
@@ -1081,6 +1101,11 @@ export async function expireCertificate(
   return getCertificate(tx, ctx, certificateId);
 }
 
+const reissuableSourceSchema = z.union([
+  certificateIssueSourceSchema,
+  z.object({ type: z.literal("trading_competition"), id: z.uuid() }).strict(),
+]);
+
 export async function reissueCertificate(
   tx: TenantTx,
   ctx: ServiceCtx,
@@ -1094,10 +1119,14 @@ export async function reissueCertificate(
     existing.metadata_json && typeof existing.metadata_json === "object"
       ? (existing.metadata_json as Record<string, unknown>)
       : {};
-  const source = certificateIssueSourceSchema.safeParse(metadata["source"]);
+  const source = reissuableSourceSchema.safeParse(metadata["source"]);
   if (!source.success) {
     throw certificateIssueConflict("Certificate source is unavailable for re-issue.");
   }
+  const achievementTitle =
+    source.data.type === "trading_competition" && existing.course_title
+      ? { achievementTitle: existing.course_title }
+      : {};
   return issueCertificate(
     tx,
     ctx,
@@ -1105,6 +1134,7 @@ export async function reissueCertificate(
       templateId: existing.template_id,
       recipientMembershipId: existing.membership_id,
       source: source.data,
+      ...achievementTitle,
       ...(existing.expires_at != null && existing.issued_at < existing.expires_at
         ? {
             validityDays: Math.max(

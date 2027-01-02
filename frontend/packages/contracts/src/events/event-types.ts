@@ -40,6 +40,8 @@ export const APPROVED_EVENT_TYPES = new Set<string>([
   "gamification.level_up",
   "quest.completed",
   "reward.redeemed",
+  // A learner's class scorecard average reached the batch's pass mark (competitor plan #20).
+  "batch.scorecard_passed",
   "community.post.created",
   "community.comment.created",
   "moderation.reported",
@@ -67,6 +69,10 @@ export const APPROVED_EVENT_TYPES = new Set<string>([
   "marketing.workflow_email_requested",
   "marketing.event_email_requested",
   "lessons.live_class_email_requested",
+  // Seat decision email for an applicant with no account (competitor plan #19).
+  "batches.seat_email_requested",
+  // A learner notice sent by WhatsApp to a learner who agreed to it (competitor plan #16, #18).
+  "whatsapp.notice_requested",
 ]);
 
 export function assertApprovedEventType(eventType: string): void {

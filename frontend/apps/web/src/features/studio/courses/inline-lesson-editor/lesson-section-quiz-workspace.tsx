@@ -530,6 +530,25 @@ export function LessonSectionQuizWorkspace({ lesson, editable }: LessonSectionQu
                 }}
                 className={numberFieldClassName}
               />
+              <label htmlFor="quiz-retake-wait" className="text-[var(--admin-on-surface)]">
+                Wait between attempts (hours)
+                <span className="block text-xs text-[var(--admin-on-surface-variant)]">
+                  0 for no wait
+                </span>
+              </label>
+              <input
+                id="quiz-retake-wait"
+                type="number"
+                min={0}
+                max={720}
+                step={1}
+                value={settings.retakeWaitHours}
+                disabled={!canEdit || settings.attemptsAllowed <= 1}
+                onChange={(event) => {
+                  update({ retakeWaitHours: Number(event.target.value) });
+                }}
+                className={numberFieldClassName}
+              />
               <label htmlFor="quiz-time-limit" className="text-[var(--admin-on-surface)]">
                 Time limit (minutes)
                 <span className="block text-xs text-[var(--admin-on-surface-variant)]">

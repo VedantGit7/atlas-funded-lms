@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookA,
   Bold,
   Heading2,
   Heading3,
@@ -8,6 +9,7 @@ import {
   Italic,
   Link as LinkIcon,
   List,
+  ListChecks,
   ListOrdered,
   Minus,
   Quote,
@@ -19,9 +21,11 @@ import { lessonToolbarButtonClassName } from "../../lessons/lesson-editor-shared
 import { ClientApiError } from "../../../../lib/client-api";
 import { uploadLessonAssetFile } from "../upload-lesson-asset";
 import {
+  KEY_POINTS_TEMPLATE,
   TABLE_TEMPLATE,
   imageMarkdown,
   insertBlock,
+  insertGlossaryLink,
   insertLink,
   prefixLines,
   wrapSelection,
@@ -130,6 +134,15 @@ export function MarkdownToolbar({
       },
     },
     {
+      label: "Glossary term",
+      icon: BookA,
+      group: 1,
+      articleOnly: true,
+      run: () => {
+        apply(insertGlossaryLink);
+      },
+    },
+    {
       label: "Bulleted list",
       icon: List,
       group: 2,
@@ -152,6 +165,15 @@ export function MarkdownToolbar({
       articleOnly: true,
       run: () => {
         apply((v, s, e) => prefixLines(v, s, e, "quote"));
+      },
+    },
+    {
+      label: "Key points",
+      icon: ListChecks,
+      group: 2,
+      articleOnly: true,
+      run: () => {
+        apply((v, s, e) => insertBlock(v, s, e, KEY_POINTS_TEMPLATE, "First point"));
       },
     },
     {

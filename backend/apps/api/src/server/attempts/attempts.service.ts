@@ -11,6 +11,7 @@ import type { SaveAnswerInput } from "../assessments/schemas";
 import {
   assessmentsRepository,
   extractAssessmentConfig,
+  nextAttemptAllowedAt,
   extraAttemptsGranted,
   readCreatedByMembershipId,
   readItemRequired,
@@ -25,6 +26,7 @@ import { assessmentNotFound } from "../assessments/assessments.errors";
 import {
   attemptKeyConflict,
   attemptLimitReached,
+  attemptRetakeTooSoon,
   attemptNotFound,
   attemptNotInProgress,
   attemptTimeExpired,
@@ -413,6 +415,20 @@ export async function startAttempt(
 
   if (attemptsUsed >= config.attemptsAllowed + extraGranted) {
     throw attemptLimitReached();
+  }
+
+  // The quiz may ask for a wait between attempts.
+  const allowedAt = nextAttemptAllowedAt(
+    config,
+    config.retakeWaitHours > 0
+      ? await attemptsRepository.findLastFinishedAt(tx, {
+          assessmentId,
+          membershipId: ctx.actorMembershipId,
+        })
+      : null,
+  );
+  if (allowedAt) {
+    throw attemptRetakeTooSoon(allowedAt);
   }
 
   const dueAt =

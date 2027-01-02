@@ -32,6 +32,7 @@ export type WhatsappTemplateRow = {
   status: string;
   meta_template_id: string | null;
   rejection_reason: string | null;
+  body_examples: string[];
   created_by_membership_id: string;
   created_at: Date;
   updated_at: Date;
@@ -182,7 +183,7 @@ export const whatsappRepository = {
     return tx.$queryRaw<WhatsappTemplateRow[]>`
       select
         id::text, name, category, language, header_type, header_text, header_image_url,
-        body, footer, buttons_json, status, meta_template_id, rejection_reason,
+        body, footer, buttons_json, status, meta_template_id, rejection_reason, body_examples,
         created_by_membership_id::text, created_at, updated_at
       from whatsapp_templates
       order by created_at desc
@@ -193,7 +194,7 @@ export const whatsappRepository = {
     const rows = await tx.$queryRaw<WhatsappTemplateRow[]>`
       select
         id::text, name, category, language, header_type, header_text, header_image_url,
-        body, footer, buttons_json, status, meta_template_id, rejection_reason,
+        body, footer, buttons_json, status, meta_template_id, rejection_reason, body_examples,
         created_by_membership_id::text, created_at, updated_at
       from whatsapp_templates
       where id = ${id}::uuid
@@ -217,6 +218,7 @@ export const whatsappRepository = {
       status: string;
       metaTemplateId: string | null;
       rejectionReason: string | null;
+      bodyExamples: string[];
       createdByMembershipId: string;
     },
   ): Promise<string> {
@@ -224,7 +226,7 @@ export const whatsappRepository = {
     await tx.$executeRaw`
       insert into whatsapp_templates (
         id, tenant_id, name, category, language, header_type, header_text, header_image_url,
-        body, footer, buttons_json, status, meta_template_id, rejection_reason,
+        body, footer, buttons_json, status, meta_template_id, rejection_reason, body_examples,
         created_by_membership_id, created_at, updated_at
       ) values (
         ${id}::uuid,
@@ -241,6 +243,7 @@ export const whatsappRepository = {
         ${args.status},
         ${args.metaTemplateId},
         ${args.rejectionReason},
+        ${args.bodyExamples}::text[],
         ${args.createdByMembershipId}::uuid,
         now(),
         now()

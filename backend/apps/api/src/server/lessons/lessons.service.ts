@@ -13,9 +13,11 @@ import { assertLessonEditable, validateLessonPositions } from "../courses/course
 import type {
   CreateLessonBody,
   LessonDetailQuery,
+  LessonPlayerContent,
   StudioLessonType,
   UpdateLessonBody,
 } from "./lesson-schemas";
+import type { LessonRow } from "./lessons.repository";
 import { studioLessonTypeSchema } from "./lesson-schemas";
 import { lessonEnrollmentRequired, lessonNotFound } from "./lessons.errors";
 import {
@@ -67,6 +69,9 @@ type ServiceCtx = {
 };
 
 type VideoProvider = "youtube" | "vimeo" | "bunny";
+
+/** Stands in for "no learner" when a visitor reads a free preview lesson. */
+const NO_VISITOR_MEMBERSHIP = "00000000-0000-0000-0000-000000000000";
 
 function asVideoProvider(value: string | null): VideoProvider | null {
   if (value === "youtube" || value === "vimeo" || value === "bunny") {
@@ -505,6 +510,32 @@ export async function getLessonForEditor(tx: TenantTx, ctx: ServiceCtx, lessonId
       playerContent: await playerContentFor(tx, ctx, lesson, "studio"),
     },
   };
+}
+
+/**
+ * A free preview lesson's content for a visitor: what the lesson shows, with
+ * nothing tied to a learner. Live classes (their meeting links) and
+ * assignments stay for enrolled learners, and a quiz shows only that there is
+ * one: taking it needs an account. Null when there is nothing to show.
+ */
+export async function buildPublicPreviewContent(
+  tx: TenantTx,
+  ctx: { tenantId: string; requestId: string },
+  lesson: Pick<LessonRow, "id" | "contentJson" | "videoUrl" | "videoProvider">,
+): Promise<LessonPlayerContent | null> {
+  const visitor: ServiceCtx = { ...ctx, actorMembershipId: NO_VISITOR_MEMBERSHIP };
+  const content = await playerContentFor(tx, visitor, lesson, "studio");
+  switch (content.kind) {
+    case "article":
+    case "video":
+      return content;
+    case "file":
+      return content.fileType === "scorm" ? null : content;
+    case "quiz":
+      return { kind: "quiz", assessmentId: null, body: content.body, quiz: null };
+    default:
+      return null;
+  }
 }
 
 export async function getLessonForPlayer(

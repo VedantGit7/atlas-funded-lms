@@ -60,6 +60,11 @@ vi.mock("../../../backend/apps/api/src/server/lessons/lesson-progress.repository
   upsertLessonProgress: mocks.save,
   markEnrollmentCompletedIfAllLessonsDone: mocks.completion,
 }));
+// The lesson has no trading drill (competitor plan #13).
+vi.mock("../../../backend/apps/api/src/server/drills/drill-completion", () => ({
+  findLessonDrillGate: vi.fn(() => Promise.resolve({ required: false, passed: false })),
+  drillLessonNeedsPass: vi.fn(),
+}));
 vi.mock("../../../backend/apps/api/src/server/tags/tags.service", () => ({
   listTagsForLesson: vi.fn(async () => []),
   mapTagSummary: vi.fn(),

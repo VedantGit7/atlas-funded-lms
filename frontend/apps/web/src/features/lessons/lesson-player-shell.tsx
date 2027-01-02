@@ -16,6 +16,8 @@ import { LessonProgressPanel } from "./lesson-progress-panel";
 import { LessonProgressProvider, useLessonProgress } from "./lesson-progress-context";
 import { LessonUpNext } from "./lesson-up-next";
 import { MarkCompleteButton } from "./mark-complete-button";
+import { SaveLessonButton } from "../bookmarks/SaveLessonButton";
+import { LessonDrillPanel } from "../drills/LessonDrillPanel";
 import {
   findOutlineLesson,
   findOutlineModuleOf,
@@ -124,19 +126,22 @@ function LessonPlayerLayout({
                   </>
                 ) : null}
               </p>
-              {liveOutline ? (
-                <button
-                  type="button"
-                  onClick={() => drawerRef.current?.showModal()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 xl:hidden"
-                >
-                  <ListTree className="h-4 w-4" aria-hidden="true" />
-                  Course content
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {liveOutline.progressPct}%
-                  </span>
-                </button>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <SaveLessonButton lessonId={lesson.id} />
+                {liveOutline ? (
+                  <button
+                    type="button"
+                    onClick={() => drawerRef.current?.showModal()}
+                    className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 xl:hidden"
+                  >
+                    <ListTree className="h-4 w-4" aria-hidden="true" />
+                    Course content
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {liveOutline.progressPct}%
+                    </span>
+                  </button>
+                ) : null}
+              </div>
             </div>
             <h1 className="text-2xl font-semibold leading-tight text-foreground md:text-3xl">
               {lesson.title}
@@ -176,6 +181,9 @@ function LessonPlayerLayout({
           </header>
 
           <LessonContentViewer lesson={lesson} />
+
+          {/* A trading drill, when the lesson has one (competitor plan #13). */}
+          <LessonDrillPanel lessonId={lesson.id} />
 
           {showUpNext ? (
             <LessonUpNext courseId={lesson.courseId} next={next} courseComplete={courseComplete} />

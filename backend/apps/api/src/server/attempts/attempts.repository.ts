@@ -267,6 +267,24 @@ export const attemptsRepository = {
     return count;
   },
 
+  /** When the learner last finished an attempt at this quiz, if ever. */
+  async findLastFinishedAt(
+    tx: TenantTx,
+    args: { assessmentId: string; membershipId: string },
+  ): Promise<Date | null> {
+    const last = await tx.attempt.findFirst({
+      where: {
+        assessment_id: args.assessmentId,
+        membership_id: args.membershipId,
+        status: { notIn: ["ABANDONED", "VOIDED", "STARTED"] },
+        submitted_at: { not: null },
+      },
+      orderBy: { submitted_at: "desc" },
+      select: { submitted_at: true },
+    });
+    return last?.submitted_at ?? null;
+  },
+
   async insertAttempt(
     tx: TenantTx,
     args: {

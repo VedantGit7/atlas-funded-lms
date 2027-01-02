@@ -25,6 +25,7 @@ import {
   whatsappConversationsListResponseSchema,
   whatsappRecipientsResponseSchema,
   whatsappTemplateResponseSchema,
+  whatsappTemplateFieldCount,
   whatsappTemplatesListResponseSchema,
 } from "./whatsapp.schemas";
 import {
@@ -148,6 +149,8 @@ function toTemplateDto(row: WhatsappTemplateRow) {
     status: row.status as "DRAFT" | "PENDING" | "APPROVED" | "REJECTED",
     metaTemplateId: row.meta_template_id,
     rejectionReason: row.rejection_reason,
+    bodyExamples: row.body_examples,
+    fieldCount: whatsappTemplateFieldCount(row.body) ?? 0,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -186,7 +189,10 @@ function mockPhoneForMembership(membershipId: string): string {
   return `+1555${digits}`;
 }
 
-function resolveCredentials(row: WhatsappConnectionRow | null): WhatsappProviderCredentials | null {
+/** The Meta credentials of a connected account; null for the mock sender. */
+export function resolveCredentials(
+  row: WhatsappConnectionRow | null,
+): WhatsappProviderCredentials | null {
   if (!row || row.status !== "CONNECTED") return null;
   if (row.provider_mode !== "meta") return null;
   if (!row.access_token_ciphertext || !row.phone_number_id || !row.waba_id) return null;
@@ -278,6 +284,7 @@ export async function createWhatsappTemplate(tx: TenantTx, ctx: ServiceCtx, rawB
     headerText: body.headerText ?? null,
     headerImageUrl: body.headerImageUrl ?? null,
     body: body.body,
+    bodyExamples: body.bodyExamples,
     footer: body.footer ?? null,
     buttons: body.buttons,
   });
@@ -295,6 +302,7 @@ export async function createWhatsappTemplate(tx: TenantTx, ctx: ServiceCtx, rawB
     status: submit.status,
     metaTemplateId: submit.metaTemplateId,
     rejectionReason: submit.rejectionReason,
+    bodyExamples: body.bodyExamples,
     createdByMembershipId: ctx.actorMembershipId,
   });
 
@@ -426,6 +434,12 @@ export async function selectWhatsappCampaignTemplate(
   if (!template) throw notFound("Template not found.");
   if (template.status !== "APPROVED") {
     throw validationError("Only Meta-approved templates can be selected.");
+  }
+  // A campaign sends the same words to everyone, so it has nothing to fill in.
+  if ((whatsappTemplateFieldCount(template.body) ?? 0) > 0) {
+    throw validationError(
+      "This template has fill-in fields, so it is for learner notices. Pick one without {{1}}.",
+    );
   }
   await whatsappRepository.updateCampaignTemplate(tx, id, body.templateId);
   const row = await requireCampaign(tx, id);

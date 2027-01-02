@@ -4,19 +4,53 @@ import Link from "next/link";
 import { useCallback, useState, type ComponentProps, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
-import { FAQ_DATA, SHOW_PRICING } from "./landing-data";
+import {
+  DEFAULT_SECTION_VISIBILITY,
+  type HomePageSectionVisibility,
+  type ResolvedHomePage,
+} from "./home-page-content";
 import { captureLandingCtaClick } from "./landing-analytics";
 import { FbaDarkModeButton } from "@/components/theme/FbaDarkModeButton";
 import "./fba-landing.css";
 import { useFbaTheme } from "@/components/theme/use-fba-theme";
 
+export type LandingNotice = { text: string; linkLabel: string; linkHref: string };
+
+/** The line above the header (Admin › Branding › Home Page › Notice bar). */
+function LandingNoticeBar({ notice }: { notice: LandingNotice }) {
+  const internal = notice.linkHref.startsWith("/") || notice.linkHref.startsWith("#");
+  const linkClassName =
+    "ml-1.5 font-semibold text-[var(--fba-ind-tx)] underline underline-offset-2 hover:no-underline";
+  return (
+    <div
+      role="note"
+      className="border-b border-[var(--fba-bdr)] bg-[var(--fba-bg2)] px-4 py-2 text-center text-[12.5px] leading-[1.5] text-[var(--fba-tx2)]"
+    >
+      {notice.text}
+      {notice.linkLabel && notice.linkHref ? (
+        internal ? (
+          <Link href={notice.linkHref} className={linkClassName}>
+            {notice.linkLabel}
+          </Link>
+        ) : (
+          <a href={notice.linkHref} className={linkClassName} rel="noopener noreferrer">
+            {notice.linkLabel}
+          </a>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 export function TenantLandingFrame({
   children,
+  notice = null,
   publicName,
   authCta,
   logoUrl,
   diagnosticAvailable = false,
   onHome = true,
+  sections = DEFAULT_SECTION_VISIBILITY,
 }: {
   publicName: string | null;
   authCta: { label: string; href: string } | null;
@@ -25,11 +59,16 @@ export function TenantLandingFrame({
   diagnosticAvailable?: boolean;
   /** False on the catalogue and tool pages: section links open the homepage. */
   onHome?: boolean;
+  /** Which home page sections are on, so the menu only links to ones that exist. */
+  sections?: HomePageSectionVisibility;
+  /** The notice bar's words, or null when it's off. */
+  notice?: LandingNotice | null;
   children: ReactNode;
 }) {
   const { darkMode, toggleDark } = useFbaTheme();
   return (
     <div className={`fba-scope fba-landing font-plus-jakarta-sans ${darkMode ? "fba-dark" : ""}`}>
+      {notice ? <LandingNoticeBar notice={notice} /> : null}
       <LandingNav
         darkMode={darkMode}
         onToggleDark={toggleDark}
@@ -38,6 +77,7 @@ export function TenantLandingFrame({
         logoUrl={logoUrl}
         diagnosticAvailable={diagnosticAvailable}
         onHome={onHome}
+        sections={sections}
       />
       {children}
     </div>
@@ -61,12 +101,9 @@ export function LandingCtaLink({
   );
 }
 
-export function LandingFaq({ diagnosticAvailable = false }: { diagnosticAvailable?: boolean }) {
+export function LandingFaq({ faq }: { faq: ResolvedHomePage["faq"] }) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const faqs = FAQ_DATA.filter((faq) => diagnosticAvailable || !faq.diagnosticOnly).map((faq) => ({
-    q: faq.q,
-    a: !diagnosticAvailable && faq.aWithoutDiagnostic ? faq.aWithoutDiagnostic : faq.a,
-  }));
+  const faqs = faq.items.map((item) => ({ q: item.question, a: item.answer }));
 
   const handleFaqClick = useCallback((index: number) => {
     setOpenFaq((current) => (current === index ? null : index));
@@ -77,17 +114,20 @@ export function LandingFaq({ diagnosticAvailable = false }: { diagnosticAvailabl
       <div className="mx-auto max-w-[720px]">
         <div className="mb-[52px] text-center">
           <div className="mb-3.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-[var(--fba-ind-tx)]">
-            FAQ
+            {faq.eyebrow}
           </div>
           <h2 className="m-0 text-[40px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[32px]">
-            Common Questions
+            {faq.heading}
           </h2>
         </div>
         <div className="overflow-hidden rounded-2xl border-[1.5px] border-[var(--fba-bdr)]">
-          {faqs.map((faq, index) => {
+          {faqs.map((entry, index) => {
             const isOpen = openFaq === index;
             return (
-              <div key={faq.q} className="border-b border-[var(--fba-bdr)] last:border-b-0">
+              <div
+                key={`${entry.q}-${index}`}
+                className="border-b border-[var(--fba-bdr)] last:border-b-0"
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -97,7 +137,7 @@ export function LandingFaq({ diagnosticAvailable = false }: { diagnosticAvailabl
                   aria-expanded={isOpen}
                 >
                   <div className="text-sm font-semibold leading-[1.45] text-[var(--fba-tx)]">
-                    {faq.q}
+                    {entry.q}
                   </div>
                   <div
                     className={`w-5 shrink-0 text-center text-[22px] font-light leading-none ${
@@ -118,7 +158,7 @@ export function LandingFaq({ diagnosticAvailable = false }: { diagnosticAvailabl
                     paddingBottom: isOpen ? "22px" : "0px",
                   }}
                 >
-                  <div className="text-sm leading-[1.8] text-[var(--fba-tx2)]">{faq.a}</div>
+                  <div className="text-sm leading-[1.8] text-[var(--fba-tx2)]">{entry.a}</div>
                 </div>
               </div>
             );
@@ -137,6 +177,7 @@ export function LandingNav({
   logoUrl = null,
   diagnosticAvailable = false,
   onHome = true,
+  sections = DEFAULT_SECTION_VISIBILITY,
 }: {
   darkMode: boolean;
   onToggleDark: () => void;
@@ -149,6 +190,8 @@ export function LandingNav({
   diagnosticAvailable?: boolean;
   /** On the homepage section links scroll; elsewhere they open the homepage. */
   onHome?: boolean;
+  /** Home page sections that are on; links to switched-off ones are left out. */
+  sections?: HomePageSectionVisibility;
 }) {
   // Neutral fallback: this nav renders every tenant's public landing, so a
   // "FundedBeyond" default put tenant #1's name on every academy's home page.
@@ -167,14 +210,14 @@ export function LandingNav({
 
   // Section links scroll on the homepage; Courses and Free Tools are pages.
   const navLinks: Array<{ label: string; href: string; sectionId?: string }> = [
-    { label: "How It Works", href: "/#how", sectionId: "how" },
-    ...(diagnosticAvailable
+    ...(sections.howItWorks ? [{ label: "How It Works", href: "/#how", sectionId: "how" }] : []),
+    ...(diagnosticAvailable && sections.diagnostic
       ? [{ label: "Diagnostic", href: "/#diagnostic", sectionId: "diagnostic" }]
       : []),
     { label: "Courses", href: "/courses" },
     { label: "Free Tools", href: "/tools" },
-    ...(SHOW_PRICING ? [{ label: "Pricing", href: "/#pricing", sectionId: "pricing" }] : []),
-    { label: "FAQ", href: "/#faq", sectionId: "faq" },
+    ...(sections.pricing ? [{ label: "Pricing", href: "/#pricing", sectionId: "pricing" }] : []),
+    ...(sections.faq ? [{ label: "FAQ", href: "/#faq", sectionId: "faq" }] : []),
   ];
 
   const handleNavClick = useCallback(

@@ -32,6 +32,13 @@ export const formFieldSchema = z
     fieldType: formFieldTypeSchema,
     /** Choices for dropdown, multiple-choice and checkbox fields. */
     options: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+    /**
+     * Choice fields: the tag a contact gets for picking each option, such as
+     * "beginner" for "I've never traded" (competitor plan #4).
+     */
+    optionTags: z.record(z.string().max(200), z.string().trim().min(1).max(40)).optional(),
+    /** Choice fields: options that put the contact on the call-back list. */
+    followUpOptions: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
     required: z.boolean(),
     isSystem: z.boolean().optional().default(false),
     sortOrder: z.number().int().min(0).max(500),
@@ -47,6 +54,8 @@ export const marketingFormDtoSchema = z.object({
   shareToken: z.string(),
   sharePath: z.string(),
   googleSignupEnabled: z.boolean(),
+  /** An application form: each entry asks for a seat in this batch (competitor plan #19). */
+  batchId: z.uuid().nullable(),
   buttonText: z.string(),
   buttonColor: z.string(),
   buttonTextColor: z.string(),
@@ -95,6 +104,8 @@ export const updateMarketingFormBasicsBodySchema = z
     title: z.string().trim().min(1).max(200),
     description: z.string().trim().max(2000).optional().nullable(),
     googleSignupEnabled: z.boolean().optional(),
+    /** Link the form to a batch (entries become seat requests), or null to unlink. */
+    batchId: z.uuid().nullable().optional(),
   })
   .strict();
 
@@ -136,6 +147,15 @@ export const marketingFormSubmissionsResponseSchema = z.object({
   data: z.object({ items: z.array(marketingFormSubmissionDtoSchema) }),
 });
 
+export const contactFollowUpStatusSchema = z.enum(["open", "done"]);
+
+/** A contact who asked to be called back, until the team marks it done. */
+export const contactFollowUpSchema = z.object({
+  status: contactFollowUpStatusSchema,
+  requestedAt: z.iso.datetime(),
+  doneAt: z.iso.datetime().nullable(),
+});
+
 export const marketingContactDtoSchema = z.object({
   id: z.uuid(),
   email: z.string(),
@@ -144,6 +164,11 @@ export const marketingContactDtoSchema = z.object({
   sourceFormId: z.uuid().nullable(),
   source: z.string(),
   submissionCount: z.number().int().nonnegative(),
+  /** Tags from the answers they gave, across every form they sent. */
+  tags: z.array(z.string()),
+  followUp: contactFollowUpSchema.nullable(),
+  /** Their latest answers, keyed by field key. */
+  lastAnswers: z.record(z.string(), z.unknown()),
   associatedForms: z.array(
     z.object({
       id: z.uuid(),
@@ -158,14 +183,29 @@ export const marketingContactsListQuerySchema = z
   .object({
     q: z.string().trim().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
+    tag: z.string().trim().min(1).max(40).optional(),
+    /** "open": only contacts waiting for a call back. */
+    followUp: z.enum(["open"]).optional(),
   })
   .strict();
+
+export const updateContactFollowUpBodySchema = z
+  .object({ status: contactFollowUpStatusSchema })
+  .strict();
+
+export const contactFollowUpResponseSchema = z.object({
+  data: z.object({ id: z.uuid(), followUp: contactFollowUpSchema.nullable() }),
+});
 
 export const marketingContactsListResponseSchema = z.object({
   data: z.object({
     items: z.array(marketingContactDtoSchema),
     summary: z.object({
       totalCount: z.number().int().nonnegative(),
+      /** Contacts waiting for a call back, whatever the filter. */
+      followUpOpenCount: z.number().int().nonnegative(),
+      /** Every tag in use, for the filter. */
+      tags: z.array(z.string()),
     }),
   }),
 });

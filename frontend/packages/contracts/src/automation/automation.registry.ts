@@ -23,6 +23,8 @@ export const AUTOMATION_TRIGGER_EVENT_TYPES = [
   "quest.completed",
   "reward.redeemed",
   "competency.score_changed",
+  // Passed a class scorecard (competitor plan #20): send an offer or a reward code (#21).
+  "batch.scorecard_passed",
 ] as const;
 
 export type AutomationTriggerEventType = (typeof AUTOMATION_TRIGGER_EVENT_TYPES)[number];
@@ -69,14 +71,50 @@ export const automationActionCertificateIssueSchema = z
   })
   .strict();
 
+/**
+ * A reward code of the learner's own (competitor plan #16): a one-use coupon
+ * only they can redeem, ending after a number of days, sent to them by email
+ * and in their inbox.
+ */
+export const automationActionRewardCouponSchema = z
+  .object({
+    type: z.literal("coupon.issue_personal"),
+    name: z.string().trim().min(1).max(120),
+    discountType: z.enum(["PERCENT", "FIXED"]),
+    /** Percent 1 to 100, or a fixed amount in cents. */
+    discountValue: z.number().int().min(1).max(100_000_000),
+    maxDiscountCents: z.number().int().positive().nullable().default(null),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .default("USD"),
+    validDays: z.number().int().min(1).max(365),
+    codePrefix: z
+      .string()
+      .regex(/^[A-Z0-9]{2,12}$/)
+      .default("REWARD"),
+    /** Empty: any course. */
+    courseIds: z.array(z.uuid()).max(50).default([]),
+    membershipIdField: z
+      .enum(["membershipId", "learnerMembershipId"])
+      .default("learnerMembershipId"),
+  })
+  .strict()
+  .refine((action) => action.discountType !== "PERCENT" || action.discountValue <= 100, {
+    message: "A percent discount is at most 100.",
+    path: ["discountValue"],
+  });
+
 export const automationActionSchema = z.discriminatedUnion("type", [
   automationActionNotificationRequestSchema,
   automationActionCertificateIssueSchema,
+  automationActionRewardCouponSchema,
 ]);
 
 export const REGISTERED_AUTOMATION_ACTION_TYPES = [
   "notification.request",
   "certificate.issue",
+  "coupon.issue_personal",
 ] as const;
 
 export function assertAutomationTriggerEventType(eventType: string): AutomationTriggerEventType {
@@ -137,6 +175,17 @@ export function evaluateAutomationCondition(args: {
 
 export function resolvePayloadField(payload: Record<string, unknown>, field: string): unknown {
   return payload[field];
+}
+
+/**
+ * The learner's score in the event, a whole percent, for a certificate to
+ * print (competitor plan #15): a test's `scorePercent`, or a class scorecard's.
+ */
+export function payloadScorePercent(payload: Record<string, unknown>): number | undefined {
+  const value = payload["scorePercent"];
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100
+    ? value
+    : undefined;
 }
 
 export function resolveMembershipIdFromPayload(

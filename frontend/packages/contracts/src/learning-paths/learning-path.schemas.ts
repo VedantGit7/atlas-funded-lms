@@ -8,6 +8,7 @@ export const pathStepTypeSchema = z.enum(["course", "assessment", "path"]);
 export const pathGateTypeSchema = z.enum([
   "open",
   "previous_step_completed",
+  "all_previous_steps_completed",
   "assessment_passed",
   "competency_band",
   "manual",
@@ -86,6 +87,15 @@ export const createLearningPathBodySchema = mutationBodySchema({
 
 export type CreateLearningPathBody = z.output<typeof createLearningPathBodySchema>;
 
+/** The path's own certificate, the "master certificate" (competitor plan #14). */
+export const pathCertificateSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    templateId: z.uuid().nullable(),
+    validityDays: z.number().int().min(1).max(3650).nullable(),
+  })
+  .strict();
+
 export const updateLearningPathBodySchema = mutationBodySchema({
   title: z.string().trim().min(1).max(200).optional(),
   slug: z
@@ -99,6 +109,7 @@ export const updateLearningPathBodySchema = mutationBodySchema({
   pathType: pathTypeSchema.optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   steps: z.array(pathStepInputSchema).max(200).optional(),
+  certificate: pathCertificateSettingsSchema.optional(),
   status: z.never().optional(),
   memberId: z.never().optional(),
   userId: z.never().optional(),
@@ -158,6 +169,7 @@ export const learningPathListResponseSchema = z.object({
 
 export const learningPathDetailSchema = learningPathListItemSchema.extend({
   steps: z.array(pathStepResponseSchema),
+  certificate: pathCertificateSettingsSchema.optional(),
   enrollmentStatus: z.enum(["enrolled", "not_enrolled"]).optional(),
 });
 

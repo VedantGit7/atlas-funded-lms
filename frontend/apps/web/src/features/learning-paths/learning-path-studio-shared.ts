@@ -56,6 +56,10 @@ export const GATE_TYPE_CONFIG: Record<string, { className: string; label: string
     className: "bg-[var(--admin-surface-high)] text-[var(--admin-on-surface-variant)]",
     label: "Previous step",
   },
+  all_previous_steps_completed: {
+    className: warningBadge,
+    label: "Final step",
+  },
   assessment_passed: {
     className: warningBadge,
     label: "Assessment passed",
@@ -79,6 +83,7 @@ export const GATE_TYPE_CONFIG: Record<string, { className: string; label: string
 export const GATE_TYPE_OPTIONS = [
   { value: "open", label: "Open" },
   { value: "previous_step_completed", label: "Previous step completed" },
+  { value: "all_previous_steps_completed", label: "All earlier steps done (final test)" },
   { value: "assessment_passed", label: "Assessment passed" },
   { value: "competency_band", label: "Competency band" },
   { value: "time_based", label: "Time-based unlock" },
@@ -158,6 +163,9 @@ export function formatGateLabel(gateType: string, config: Record<string, unknown
   }
   if (gateType === "previous_step_completed") {
     return "Previous step completed";
+  }
+  if (gateType === "all_previous_steps_completed") {
+    return "Opens when every earlier step is done";
   }
   if (gateType === "manual") {
     return "Manual approval";

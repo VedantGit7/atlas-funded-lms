@@ -63,6 +63,27 @@ function resolveMembershipId(eventType: string, payload: Record<string, unknown>
 }
 
 /**
+ * The score a course certificate prints (competitor plan #15): the average of
+ * the learner's best score on each certificate test, or null when the course
+ * has none or the learner has no score on one of them.
+ */
+export function certificateTestScore(
+  tests: ReadonlyArray<{ lessonId: string }>,
+  assessmentIdByLessonId: ReadonlyMap<string, string>,
+  attemptsByAssessmentId: ReadonlyMap<string, ReadonlyArray<{ scorePercent: number }>>,
+): number | null {
+  if (tests.length === 0) return null;
+  const bests: number[] = [];
+  for (const test of tests) {
+    const assessmentId = assessmentIdByLessonId.get(test.lessonId);
+    const attempts = assessmentId ? (attemptsByAssessmentId.get(assessmentId) ?? []) : [];
+    if (attempts.length === 0) return null;
+    bests.push(Math.max(...attempts.map((attempt) => attempt.scorePercent)));
+  }
+  return Math.round(bests.reduce((sum, value) => sum + value, 0) / bests.length);
+}
+
+/**
  * Evaluates studio certificate rules for a learner on a course and issues
  * when eligible. Idempotent per membership + course source.
  */
@@ -140,6 +161,12 @@ export async function maybeIssueCourseCertificate(
     return { status: "skipped", reason: "TEMPLATE_MISSING" };
   }
 
+  const score = certificateTestScore(
+    settings.certificateTests,
+    assessmentIdByLessonId,
+    attemptsByAssessmentId,
+  );
+
   try {
     const issued = await issueCertificate(
       tx,
@@ -153,6 +180,7 @@ export async function maybeIssueCourseCertificate(
         recipientMembershipId: args.membershipId,
         source: { type: "course", id: args.courseId },
         ...(settings.validityDays != null ? { validityDays: settings.validityDays } : {}),
+        ...(score != null ? { score } : {}),
       },
       `course-certificate:${args.courseId}:${args.membershipId}:${args.sourceEventId}`,
     );

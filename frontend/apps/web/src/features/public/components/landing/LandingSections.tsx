@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ResolvedFeatureSection } from "./home-page-content";
 
 export function DiagnosticMockCard() {
   return (
@@ -193,7 +194,18 @@ function FeatureBullet({ title, body }: { title: string; body: string }) {
   );
 }
 
-export function DiagnosticSection() {
+function FeatureBullets({ bullets }: { bullets: ResolvedFeatureSection["bullets"] }) {
+  if (bullets.length === 0) return null;
+  return (
+    <div className="mb-9 flex flex-col gap-4">
+      {bullets.map((bullet, index) => (
+        <FeatureBullet key={`${bullet.title}-${index}`} title={bullet.title} body={bullet.body} />
+      ))}
+    </div>
+  );
+}
+
+export function DiagnosticSection({ section }: { section: ResolvedFeatureSection }) {
   return (
     <div
       id="diagnostic"
@@ -201,42 +213,29 @@ export function DiagnosticSection() {
     >
       <div className="mx-auto flex max-w-[1100px] items-center gap-[72px] max-[900px]:flex-col max-[900px]:gap-10">
         <div className="min-w-0 flex-1">
-          <div className="mb-[22px] inline-flex items-center gap-2 rounded-[40px] border border-[var(--fba-gld-b)] bg-[var(--fba-gld-l)] px-3.5 py-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--fba-gld-tx)]">
-              Free · No Signup · 5 Minutes
-            </span>
-          </div>
+          {section.badge ? (
+            <div className="mb-[22px] inline-flex items-center gap-2 rounded-[40px] border border-[var(--fba-gld-b)] bg-[var(--fba-gld-l)] px-3.5 py-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--fba-gld-tx)]">
+                {section.badge}
+              </span>
+            </div>
+          ) : null}
           <h2 className="mb-[18px] text-[38px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[30px]">
-            Know Exactly Where You Stand Before You Risk a Dollar
+            {section.heading}
           </h2>
           <p className="mb-[30px] text-[15px] leading-[1.75] text-[var(--fba-tx2)]">
-            The Trader Readiness Diagnostic gives you a clear, scored breakdown of your evaluation
-            readiness across the four areas that actually determine whether you pass or fail a
-            funded challenge.
+            {section.body}
           </p>
-          <div className="mb-9 flex flex-col gap-4">
-            <FeatureBullet
-              title="Risk Management Score"
-              body="How well you manage position sizing, drawdown, and daily loss limits."
-            />
-            <FeatureBullet
-              title="Trading Psychology Score"
-              body="Your emotional discipline, revenge trading tendencies, and consistency habits."
-            />
-            <FeatureBullet
-              title="Evaluation Rules Awareness"
-              body="Knowledge of the specific rules that disqualify most traders from funded accounts."
-            />
-          </div>
+          <FeatureBullets bullets={section.bullets} />
           <Link
             href="/diagnostic"
             className="inline-flex items-center gap-2 rounded-[9px] bg-[var(--fba-ind)] px-[26px] py-[15px] text-sm font-bold text-white no-underline transition-colors hover:bg-[var(--fba-ind-d)]"
           >
-            Take the Free Diagnostic →
+            {section.buttonLabel}
           </Link>
-          <div className="mt-[11px] text-[11px] text-[var(--fba-tx3)]">
-            Takes 5 minutes · No account needed · Results are instant
-          </div>
+          {section.note ? (
+            <div className="mt-[11px] text-[11px] text-[var(--fba-tx3)]">{section.note}</div>
+          ) : null}
         </div>
         <DiagnosticMockCard />
       </div>
@@ -244,45 +243,35 @@ export function DiagnosticSection() {
   );
 }
 
-export function ToolsSection() {
+export function ToolsSection({ section }: { section: ResolvedFeatureSection }) {
   return (
     <div id="tools" className="px-7 py-24 max-[768px]:px-4 max-[768px]:py-16">
       <div className="mx-auto flex max-w-[1100px] items-center gap-[72px] max-[900px]:flex-col-reverse max-[900px]:gap-10">
         <ToolsMockCard />
         <div className="min-w-0 flex-1">
-          <div className="mb-[22px] inline-flex items-center gap-2 rounded-[40px] border border-[rgba(55,48,163,0.2)] bg-[var(--fba-ind-l)] px-3.5 py-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--fba-ind-tx)]">
-              Free Forever · No Card Needed
-            </span>
-          </div>
+          {section.badge ? (
+            <div className="mb-[22px] inline-flex items-center gap-2 rounded-[40px] border border-[rgba(55,48,163,0.2)] bg-[var(--fba-ind-l)] px-3.5 py-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--fba-ind-tx)]">
+                {section.badge}
+              </span>
+            </div>
+          ) : null}
           <h2 className="mb-[18px] text-[38px] font-extrabold leading-[1.1] text-[var(--fba-tx)] max-[768px]:text-[30px]">
-            Free Practice Tools That Build Real Habits
+            {section.heading}
           </h2>
           <p className="mb-[30px] text-[15px] leading-[1.75] text-[var(--fba-tx2)]">
-            The free practice suite gives you the infrastructure to practice like a professional
-            before any real evaluation money is at stake. The calculator needs no account; your
-            journal and habits save to a free account.
+            {section.body}
           </p>
-          <div className="mb-9 flex flex-col gap-4">
-            <FeatureBullet
-              title="Daily Habit Tracker"
-              body="Track your daily trading rules, build streaks, and develop the consistency evaluations test for."
-            />
-            <FeatureBullet
-              title="Risk Management Calculator"
-              body="Calculate safe position sizes, daily loss limits, and profit targets for any account size."
-            />
-            <FeatureBullet
-              title="Trade Journal"
-              body="Log every trade with notes. Over time, patterns emerge, both good habits and recurring mistakes."
-            />
-          </div>
+          <FeatureBullets bullets={section.bullets} />
           <Link
             href="/tools"
             className="inline-flex items-center gap-2 rounded-[9px] border-[1.5px] border-[var(--fba-ind)] bg-[var(--fba-surf)] px-[26px] py-[15px] text-sm font-bold text-[var(--fba-ind-tx)] no-underline transition-colors hover:bg-[var(--fba-ind-l)]"
           >
-            Open the Free Tools →
+            {section.buttonLabel}
           </Link>
+          {section.note ? (
+            <div className="mt-[11px] text-[11px] text-[var(--fba-tx3)]">{section.note}</div>
+          ) : null}
         </div>
       </div>
     </div>

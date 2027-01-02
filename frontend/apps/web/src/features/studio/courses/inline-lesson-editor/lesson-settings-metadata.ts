@@ -9,7 +9,7 @@ export const LESSON_TAG_DESCRIPTION_MAX_LENGTH = 255;
 
 export type LessonTagVisibility = "public" | "private" | "classification";
 
-export type LessonSettingsSection = "branding" | "lesson_tag" | "features";
+export type LessonSettingsSection = "branding" | "lesson_tag" | "features" | "drill";
 
 export type LessonSettingsFormState = {
   title: string;
@@ -78,7 +78,7 @@ export function buildLessonSettingsPayload(
   form: LessonSettingsFormState,
 ): {
   title: string;
-  description: string | null;
+  description: string;
   isPreview: boolean;
   content: Record<string, unknown>;
 } {
@@ -87,7 +87,9 @@ export function buildLessonSettingsPayload(
 
   return {
     title: form.title.trim(),
-    description: form.shortDescription.trim() || null,
+    // The API takes text here, not null: an empty short description saves as
+    // "" so the rest of the settings (free preview, thumbnail) still save.
+    description: form.shortDescription.trim(),
     isPreview: form.accessType === "trial",
     content: {
       ...contentWithoutLegacyTags,

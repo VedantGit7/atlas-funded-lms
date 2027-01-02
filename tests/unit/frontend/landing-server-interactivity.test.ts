@@ -9,6 +9,7 @@ import { createRoot } from "../../../frontend/apps/web/node_modules/react-dom/cl
 import { renderToString } from "../../../frontend/apps/web/node_modules/react-dom/server";
 import { AtlasPlatformLanding } from "../../../frontend/apps/web/src/features/public/components/atlas-landing/AtlasPlatformLanding";
 import { TenantPublicLanding } from "../../../frontend/apps/web/src/features/public/components/landing/TenantPublicLanding";
+import { HomePageContentSchema } from "@atlas/contracts/domain-branding/schemas/home-page";
 
 const analytics = vi.hoisted(() => ({ capture: vi.fn() }));
 vi.mock(
@@ -74,7 +75,9 @@ it("retains tenant content, authenticated navigation, CTA attribution, theme and
     await act(() => root.render(page));
     expect(container.querySelector('a[href="/admin"]')?.textContent).toBe("Dashboard");
     const cta = [...container.querySelectorAll("a")].find(
-      (item) => item.textContent === "Start diagnostic",
+      // The API's placeholder "Start diagnostic" is not the academy's own
+      // label, so the home page's built-in label shows.
+      (item) => item.textContent === "Take the Free Diagnostic →",
     );
     cta?.addEventListener("click", (event) => event.preventDefault());
     await act(() => cta?.click());
@@ -134,4 +137,25 @@ it("credits the academy itself, this year, in the footer", () => {
   expect(container.textContent).toContain(
     `© ${new Date().getFullYear()} Example Academy. All rights reserved.`,
   );
+});
+
+it("shows the words and sections chosen in Admin › Branding › Home Page", () => {
+  const html = renderToString(
+    createElement(TenantPublicLanding, {
+      landing: {
+        ...landing,
+        homePage: HomePageContentSchema.parse({
+          hero: { headline: "Pass with a plan", trustLine: "Over **900** members" },
+          faq: { visible: false },
+          testimonials: { items: [{ quote: "It worked.", name: "Ana R.", detail: "Funded" }] },
+        }),
+      },
+    }),
+  );
+  expect(html).toContain("Pass with a plan");
+  expect(html).not.toContain("Trader the Right Way.");
+  expect(html).toContain("900");
+  expect(html).toContain("Ana R.");
+  expect(html).not.toContain('id="faq"');
+  expect(html).not.toContain('href="#faq"');
 });
