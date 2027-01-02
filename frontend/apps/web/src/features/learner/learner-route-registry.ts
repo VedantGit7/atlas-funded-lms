@@ -33,7 +33,14 @@ export type LearnerScreenId =
   | "L32"
   | "L33"
   | "L34"
-  | "L35";
+  | "L35"
+  | "L36"
+  | "L37"
+  | "L38"
+  | "L39"
+  | "L40"
+  | "L41"
+  | "L42";
 
 export type LearnerRouteEntitlement =
   | "certification.enable"
@@ -85,6 +92,20 @@ export const LEARNER_ROUTE_REGISTRY: readonly LearnerRouteContract[] = [
   { screenId: "L33", pathPattern: "/tools/risk-calculator" },
   { screenId: "L34", pathPattern: "/tools/journal" },
   { screenId: "L35", pathPattern: "/tools/habits" },
+  // Trading competitions (client request, 1 Jan 2027): educational, virtual money only.
+  { screenId: "L36", pathPattern: "/competitions", entitlement: "gamification.enable" },
+  { screenId: "L37", pathPattern: "/competitions/:id", entitlement: "gamification.enable" },
+  { screenId: "L38", pathPattern: "/competitions/:id/trade", entitlement: "gamification.enable" },
+  {
+    screenId: "L39",
+    pathPattern: "/competitions/:id/leaderboard",
+    entitlement: "gamification.enable",
+  },
+  { screenId: "L40", pathPattern: "/competitions/:id/report", entitlement: "gamification.enable" },
+  // Saved lessons (competitor plan #9, 3 Jan 2027).
+  { screenId: "L41", pathPattern: "/saved" },
+  // The learner's results for the results wall (competitor plan #17).
+  { screenId: "L42", pathPattern: "/my-results" },
 ] as const;
 
 export function getLearnerRouteByScreenId(screenId: LearnerScreenId): LearnerRouteContract {

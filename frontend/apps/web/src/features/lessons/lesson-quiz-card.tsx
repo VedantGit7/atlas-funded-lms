@@ -6,6 +6,7 @@ import type { z } from "zod";
 import type { lessonQuizSummarySchema } from "@atlas/contracts/lessons/lesson-schemas";
 import { ProctoringConsentModal } from "../assessments/components/proctoring-consent-modal";
 import { useStartAttempt } from "../assessments/lib/use-start-attempt";
+import { useRetakeWait } from "../assessments/lib/use-retake-wait";
 
 type QuizSummary = z.infer<typeof lessonQuizSummarySchema>;
 
@@ -86,6 +87,7 @@ export function LessonQuizCard({
 }) {
   const attempt = useStartAttempt({ assessmentId, proctoringLevel: quiz.proctoringLevel });
   const retake = quiz.attemptsUsed > 0;
+  const wait = useRetakeWait(quiz.nextAttemptAt);
 
   let action;
   if (preview) {
@@ -114,6 +116,12 @@ export function LessonQuizCard({
     action = (
       <p className="text-sm text-muted-foreground">
         You&apos;ve used all your attempts. Ask your instructor if you need another one.
+      </p>
+    );
+  } else if (wait) {
+    action = (
+      <p role="status" className="text-sm text-muted-foreground" suppressHydrationWarning>
+        You can try again in {wait}. Use the time to go over the lesson.
       </p>
     );
   } else {

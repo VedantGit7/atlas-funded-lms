@@ -209,6 +209,11 @@ export const lessonQuizSummarySchema = z.object({
   attemptsAllowed: z.number().int(),
   attemptsUsed: z.number().int(),
   attemptsRemaining: z.number().int(),
+  /**
+   * When the learner may start their next attempt (ISO), if the quiz asks
+   * them to wait after the last one; null or absent when they may start now.
+   */
+  nextAttemptAt: z.string().nullable().optional(),
   /** 0 when not proctored; otherwise the level the learner must agree to. */
   proctoringLevel: z.number().int().min(0).max(3),
   inProgressAttemptId: z.string().nullable(),

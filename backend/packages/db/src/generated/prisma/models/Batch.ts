@@ -20,8 +20,18 @@ export type BatchModel = runtime.Types.Result.DefaultSelection<Prisma.$BatchPayl
 
 export type AggregateBatch = {
   _count: BatchCountAggregateOutputType | null
+  _avg: BatchAvgAggregateOutputType | null
+  _sum: BatchSumAggregateOutputType | null
   _min: BatchMinAggregateOutputType | null
   _max: BatchMaxAggregateOutputType | null
+}
+
+export type BatchAvgAggregateOutputType = {
+  seat_limit: number | null
+}
+
+export type BatchSumAggregateOutputType = {
+  seat_limit: number | null
 }
 
 export type BatchMinAggregateOutputType = {
@@ -34,6 +44,7 @@ export type BatchMinAggregateOutputType = {
   status: $Enums.EntityStatus | null
   starts_at: Date | null
   ends_at: Date | null
+  seat_limit: number | null
   created_at: Date | null
   updated_at: Date | null
 }
@@ -48,6 +59,7 @@ export type BatchMaxAggregateOutputType = {
   status: $Enums.EntityStatus | null
   starts_at: Date | null
   ends_at: Date | null
+  seat_limit: number | null
   created_at: Date | null
   updated_at: Date | null
 }
@@ -62,12 +74,21 @@ export type BatchCountAggregateOutputType = {
   status: number
   starts_at: number
   ends_at: number
+  seat_limit: number
   metadata_json: number
   created_at: number
   updated_at: number
   _all: number
 }
 
+
+export type BatchAvgAggregateInputType = {
+  seat_limit?: true
+}
+
+export type BatchSumAggregateInputType = {
+  seat_limit?: true
+}
 
 export type BatchMinAggregateInputType = {
   id?: true
@@ -79,6 +100,7 @@ export type BatchMinAggregateInputType = {
   status?: true
   starts_at?: true
   ends_at?: true
+  seat_limit?: true
   created_at?: true
   updated_at?: true
 }
@@ -93,6 +115,7 @@ export type BatchMaxAggregateInputType = {
   status?: true
   starts_at?: true
   ends_at?: true
+  seat_limit?: true
   created_at?: true
   updated_at?: true
 }
@@ -107,6 +130,7 @@ export type BatchCountAggregateInputType = {
   status?: true
   starts_at?: true
   ends_at?: true
+  seat_limit?: true
   metadata_json?: true
   created_at?: true
   updated_at?: true
@@ -151,6 +175,18 @@ export type BatchAggregateArgs<ExtArgs extends runtime.Types.Extensions.Internal
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: BatchAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: BatchSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: BatchMinAggregateInputType
@@ -181,6 +217,8 @@ export type BatchGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
   take?: number
   skip?: number
   _count?: BatchCountAggregateInputType | true
+  _avg?: BatchAvgAggregateInputType
+  _sum?: BatchSumAggregateInputType
   _min?: BatchMinAggregateInputType
   _max?: BatchMaxAggregateInputType
 }
@@ -195,10 +233,13 @@ export type BatchGroupByOutputType = {
   status: $Enums.EntityStatus
   starts_at: Date | null
   ends_at: Date | null
+  seat_limit: number | null
   metadata_json: runtime.JsonValue | null
   created_at: Date
   updated_at: Date
   _count: BatchCountAggregateOutputType | null
+  _avg: BatchAvgAggregateOutputType | null
+  _sum: BatchSumAggregateOutputType | null
   _min: BatchMinAggregateOutputType | null
   _max: BatchMaxAggregateOutputType | null
 }
@@ -231,6 +272,7 @@ export type BatchWhereInput = {
   status?: Prisma.EnumEntityStatusFilter<"Batch"> | $Enums.EntityStatus
   starts_at?: Prisma.DateTimeNullableFilter<"Batch"> | Date | string | null
   ends_at?: Prisma.DateTimeNullableFilter<"Batch"> | Date | string | null
+  seat_limit?: Prisma.IntNullableFilter<"Batch"> | number | null
   metadata_json?: Prisma.JsonNullableFilter<"Batch">
   created_at?: Prisma.DateTimeFilter<"Batch"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"Batch"> | Date | string
@@ -249,6 +291,7 @@ export type BatchOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   starts_at?: Prisma.SortOrderInput | Prisma.SortOrder
   ends_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  seat_limit?: Prisma.SortOrderInput | Prisma.SortOrder
   metadata_json?: Prisma.SortOrderInput | Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
@@ -272,6 +315,7 @@ export type BatchWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumEntityStatusFilter<"Batch"> | $Enums.EntityStatus
   starts_at?: Prisma.DateTimeNullableFilter<"Batch"> | Date | string | null
   ends_at?: Prisma.DateTimeNullableFilter<"Batch"> | Date | string | null
+  seat_limit?: Prisma.IntNullableFilter<"Batch"> | number | null
   metadata_json?: Prisma.JsonNullableFilter<"Batch">
   created_at?: Prisma.DateTimeFilter<"Batch"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"Batch"> | Date | string
@@ -290,12 +334,15 @@ export type BatchOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   starts_at?: Prisma.SortOrderInput | Prisma.SortOrder
   ends_at?: Prisma.SortOrderInput | Prisma.SortOrder
+  seat_limit?: Prisma.SortOrderInput | Prisma.SortOrder
   metadata_json?: Prisma.SortOrderInput | Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
   _count?: Prisma.BatchCountOrderByAggregateInput
+  _avg?: Prisma.BatchAvgOrderByAggregateInput
   _max?: Prisma.BatchMaxOrderByAggregateInput
   _min?: Prisma.BatchMinOrderByAggregateInput
+  _sum?: Prisma.BatchSumOrderByAggregateInput
 }
 
 export type BatchScalarWhereWithAggregatesInput = {
@@ -311,6 +358,7 @@ export type BatchScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumEntityStatusWithAggregatesFilter<"Batch"> | $Enums.EntityStatus
   starts_at?: Prisma.DateTimeNullableWithAggregatesFilter<"Batch"> | Date | string | null
   ends_at?: Prisma.DateTimeNullableWithAggregatesFilter<"Batch"> | Date | string | null
+  seat_limit?: Prisma.IntNullableWithAggregatesFilter<"Batch"> | number | null
   metadata_json?: Prisma.JsonNullableWithAggregatesFilter<"Batch">
   created_at?: Prisma.DateTimeWithAggregatesFilter<"Batch"> | Date | string
   updated_at?: Prisma.DateTimeWithAggregatesFilter<"Batch"> | Date | string
@@ -324,6 +372,7 @@ export type BatchCreateInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -342,6 +391,7 @@ export type BatchUncheckedCreateInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -357,6 +407,7 @@ export type BatchUpdateInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -375,6 +426,7 @@ export type BatchUncheckedUpdateInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -392,6 +444,7 @@ export type BatchCreateManyInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -405,6 +458,7 @@ export type BatchUpdateManyMutationInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -420,6 +474,7 @@ export type BatchUncheckedUpdateManyInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -455,9 +510,14 @@ export type BatchCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   starts_at?: Prisma.SortOrder
   ends_at?: Prisma.SortOrder
+  seat_limit?: Prisma.SortOrder
   metadata_json?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+}
+
+export type BatchAvgOrderByAggregateInput = {
+  seat_limit?: Prisma.SortOrder
 }
 
 export type BatchMaxOrderByAggregateInput = {
@@ -470,6 +530,7 @@ export type BatchMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   starts_at?: Prisma.SortOrder
   ends_at?: Prisma.SortOrder
+  seat_limit?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
@@ -484,8 +545,13 @@ export type BatchMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   starts_at?: Prisma.SortOrder
   ends_at?: Prisma.SortOrder
+  seat_limit?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
+}
+
+export type BatchSumOrderByAggregateInput = {
+  seat_limit?: Prisma.SortOrder
 }
 
 export type BatchScalarRelationFilter = {
@@ -578,6 +644,7 @@ export type BatchCreateWithoutCourseInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -593,6 +660,7 @@ export type BatchUncheckedCreateWithoutCourseInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -639,6 +707,7 @@ export type BatchScalarWhereInput = {
   status?: Prisma.EnumEntityStatusFilter<"Batch"> | $Enums.EntityStatus
   starts_at?: Prisma.DateTimeNullableFilter<"Batch"> | Date | string | null
   ends_at?: Prisma.DateTimeNullableFilter<"Batch"> | Date | string | null
+  seat_limit?: Prisma.IntNullableFilter<"Batch"> | number | null
   metadata_json?: Prisma.JsonNullableFilter<"Batch">
   created_at?: Prisma.DateTimeFilter<"Batch"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"Batch"> | Date | string
@@ -652,6 +721,7 @@ export type BatchCreateWithoutMembershipsInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -669,6 +739,7 @@ export type BatchUncheckedCreateWithoutMembershipsInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -699,6 +770,7 @@ export type BatchUpdateWithoutMembershipsInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -716,6 +788,7 @@ export type BatchUncheckedUpdateWithoutMembershipsInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -730,6 +803,7 @@ export type BatchCreateWithoutLive_sessionsInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -747,6 +821,7 @@ export type BatchUncheckedCreateWithoutLive_sessionsInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -777,6 +852,7 @@ export type BatchUpdateWithoutLive_sessionsInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -794,6 +870,7 @@ export type BatchUncheckedUpdateWithoutLive_sessionsInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -808,6 +885,7 @@ export type BatchCreateManyCourseInput = {
   status?: $Enums.EntityStatus
   starts_at?: Date | string | null
   ends_at?: Date | string | null
+  seat_limit?: number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Date | string
   updated_at?: Date | string
@@ -821,6 +899,7 @@ export type BatchUpdateWithoutCourseInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -836,6 +915,7 @@ export type BatchUncheckedUpdateWithoutCourseInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -851,6 +931,7 @@ export type BatchUncheckedUpdateManyWithoutCourseInput = {
   status?: Prisma.EnumEntityStatusFieldUpdateOperationsInput | $Enums.EntityStatus
   starts_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ends_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  seat_limit?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metadata_json?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -906,6 +987,7 @@ export type BatchSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   status?: boolean
   starts_at?: boolean
   ends_at?: boolean
+  seat_limit?: boolean
   metadata_json?: boolean
   created_at?: boolean
   updated_at?: boolean
@@ -925,6 +1007,7 @@ export type BatchSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   status?: boolean
   starts_at?: boolean
   ends_at?: boolean
+  seat_limit?: boolean
   metadata_json?: boolean
   created_at?: boolean
   updated_at?: boolean
@@ -941,6 +1024,7 @@ export type BatchSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   status?: boolean
   starts_at?: boolean
   ends_at?: boolean
+  seat_limit?: boolean
   metadata_json?: boolean
   created_at?: boolean
   updated_at?: boolean
@@ -957,12 +1041,13 @@ export type BatchSelectScalar = {
   status?: boolean
   starts_at?: boolean
   ends_at?: boolean
+  seat_limit?: boolean
   metadata_json?: boolean
   created_at?: boolean
   updated_at?: boolean
 }
 
-export type BatchOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "key" | "name" | "description" | "course_id" | "status" | "starts_at" | "ends_at" | "metadata_json" | "created_at" | "updated_at", ExtArgs["result"]["batch"]>
+export type BatchOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "key" | "name" | "description" | "course_id" | "status" | "starts_at" | "ends_at" | "seat_limit" | "metadata_json" | "created_at" | "updated_at", ExtArgs["result"]["batch"]>
 export type BatchInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   memberships?: boolean | Prisma.Batch$membershipsArgs<ExtArgs>
   course?: boolean | Prisma.Batch$courseArgs<ExtArgs>
@@ -996,6 +1081,10 @@ export type $BatchPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
      */
     starts_at: Date | null
     ends_at: Date | null
+    /**
+     * How many learners it takes; null means no limit (competitor plan #18).
+     */
+    seat_limit: number | null
     metadata_json: runtime.JsonValue | null
     created_at: Date
     updated_at: Date
@@ -1434,6 +1523,7 @@ export interface BatchFieldRefs {
   readonly status: Prisma.FieldRef<"Batch", 'EntityStatus'>
   readonly starts_at: Prisma.FieldRef<"Batch", 'DateTime'>
   readonly ends_at: Prisma.FieldRef<"Batch", 'DateTime'>
+  readonly seat_limit: Prisma.FieldRef<"Batch", 'Int'>
   readonly metadata_json: Prisma.FieldRef<"Batch", 'Json'>
   readonly created_at: Prisma.FieldRef<"Batch", 'DateTime'>
   readonly updated_at: Prisma.FieldRef<"Batch", 'DateTime'>

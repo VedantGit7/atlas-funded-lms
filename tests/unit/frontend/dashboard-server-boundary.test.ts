@@ -54,6 +54,9 @@ it("server-renders the course to continue, by its title, with its next lesson", 
     certificates: [],
     paths: [],
     readinessNote: null,
+    retakeWaits: [],
+    rewardCoupons: [],
+    scorecards: [],
     exploreCourses: [],
   };
   const html = renderToString(createElement(LearnerDashboard, { data }));
@@ -121,6 +124,9 @@ const emptyHome: Omit<LearnerDashboardData, "courses" | "exploreCourses"> = {
   certificates: [],
   paths: [],
   readinessNote: null,
+  retakeWaits: [],
+  rewardCoupons: [],
+  scorecards: [],
 };
 
 it("lists courses to explore with a link to each course page, and the first 3 of the learner's own", () => {

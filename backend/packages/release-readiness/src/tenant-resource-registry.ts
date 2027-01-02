@@ -47,6 +47,8 @@ const DOMAIN_ISOLATION_TEST_MAP: Record<string, string> = {
   "extension-catalog": "item-registry.test.ts",
   "extension-registration-manage": "item-registry.test.ts",
   certificates: "certificates.test.ts",
+  // Glossary terms (competitor plan #3).
+  glossary: "glossary.isolation.test.ts",
   diagnostic: "diagnostic.test.ts",
   diagnostics: "diagnostic.test.ts",
   "deletion-requests": "data-rights.test.ts",
@@ -71,6 +73,7 @@ const DOMAIN_ISOLATION_TEST_MAP: Record<string, string> = {
   modules: "course-manager-builder.test.ts",
   me: "learner-shell.test.ts",
   "trading-tools": "trading-tools.test.ts",
+  "trading-competitions": "trading-competitions.test.ts",
   competency: "competency-projection.test.ts",
   branding: "branding-domain.isolation.test.ts",
   tenancy: "branding-domain.isolation.test.ts",

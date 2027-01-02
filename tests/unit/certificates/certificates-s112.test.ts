@@ -75,6 +75,43 @@ const design = certificateDesignDocumentSchema.parse({
 });
 
 describe("what an issued certificate prints", () => {
+  it("prints the learner's score where the design has a Score field (plan #15)", () => {
+    const scored = certificateDesignDocumentSchema.parse({
+      ...design,
+      variables: [...design.variables, { key: "score", label: "Score", sampleValue: "95" }],
+      elements: [
+        ...design.elements,
+        {
+          id: "score",
+          type: "text",
+          x: 10,
+          y: 60,
+          width: 200,
+          height: 10,
+          zIndex: 3,
+          text: "Score: {{score}}",
+          fontFamily: "Arial",
+          fontSize: 14,
+          fontWeight: 400,
+          color: "#000",
+          align: "center",
+        },
+      ],
+    });
+    const withScore = issuedCertificateMergeData(
+      scored,
+      { recipient_name: "Priya Shah", credential_id: "CERT-3", metadata_json: { score: 85 } },
+      "https://academy.example.com/verify/CERT-3",
+    );
+    expect(designDocumentToHtml(scored, withScore)).toContain("Score: 85%");
+    const without = issuedCertificateMergeData(
+      scored,
+      { recipient_name: "Priya Shah", credential_id: "CERT-4", metadata_json: {} },
+      "https://academy.example.com/verify/CERT-4",
+    );
+    expect(designDocumentToHtml(scored, without)).not.toContain("Score: 95");
+  });
+
   it("fills in the learner, the course and the issue date", () => {
     const data = issuedCertificateMergeData(
       design,

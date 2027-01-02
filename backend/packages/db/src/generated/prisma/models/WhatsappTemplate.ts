@@ -77,6 +77,7 @@ export type WhatsappTemplateCountAggregateOutputType = {
   status: number
   meta_template_id: number
   rejection_reason: number
+  body_examples: number
   created_by_membership_id: number
   created_at: number
   updated_at: number
@@ -137,6 +138,7 @@ export type WhatsappTemplateCountAggregateInputType = {
   status?: true
   meta_template_id?: true
   rejection_reason?: true
+  body_examples?: true
   created_by_membership_id?: true
   created_at?: true
   updated_at?: true
@@ -230,6 +232,7 @@ export type WhatsappTemplateGroupByOutputType = {
   status: string
   meta_template_id: string | null
   rejection_reason: string | null
+  body_examples: string[]
   created_by_membership_id: string
   created_at: Date
   updated_at: Date
@@ -271,6 +274,7 @@ export type WhatsappTemplateWhereInput = {
   status?: Prisma.StringFilter<"WhatsappTemplate"> | string
   meta_template_id?: Prisma.StringNullableFilter<"WhatsappTemplate"> | string | null
   rejection_reason?: Prisma.StringNullableFilter<"WhatsappTemplate"> | string | null
+  body_examples?: Prisma.StringNullableListFilter<"WhatsappTemplate">
   created_by_membership_id?: Prisma.UuidFilter<"WhatsappTemplate"> | string
   created_at?: Prisma.DateTimeFilter<"WhatsappTemplate"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"WhatsappTemplate"> | Date | string
@@ -292,6 +296,7 @@ export type WhatsappTemplateOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   meta_template_id?: Prisma.SortOrderInput | Prisma.SortOrder
   rejection_reason?: Prisma.SortOrderInput | Prisma.SortOrder
+  body_examples?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
@@ -318,6 +323,7 @@ export type WhatsappTemplateWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.StringFilter<"WhatsappTemplate"> | string
   meta_template_id?: Prisma.StringNullableFilter<"WhatsappTemplate"> | string | null
   rejection_reason?: Prisma.StringNullableFilter<"WhatsappTemplate"> | string | null
+  body_examples?: Prisma.StringNullableListFilter<"WhatsappTemplate">
   created_by_membership_id?: Prisma.UuidFilter<"WhatsappTemplate"> | string
   created_at?: Prisma.DateTimeFilter<"WhatsappTemplate"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"WhatsappTemplate"> | Date | string
@@ -339,6 +345,7 @@ export type WhatsappTemplateOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   meta_template_id?: Prisma.SortOrderInput | Prisma.SortOrder
   rejection_reason?: Prisma.SortOrderInput | Prisma.SortOrder
+  body_examples?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
@@ -365,6 +372,7 @@ export type WhatsappTemplateScalarWhereWithAggregatesInput = {
   status?: Prisma.StringWithAggregatesFilter<"WhatsappTemplate"> | string
   meta_template_id?: Prisma.StringNullableWithAggregatesFilter<"WhatsappTemplate"> | string | null
   rejection_reason?: Prisma.StringNullableWithAggregatesFilter<"WhatsappTemplate"> | string | null
+  body_examples?: Prisma.StringNullableListFilter<"WhatsappTemplate">
   created_by_membership_id?: Prisma.UuidWithAggregatesFilter<"WhatsappTemplate"> | string
   created_at?: Prisma.DateTimeWithAggregatesFilter<"WhatsappTemplate"> | Date | string
   updated_at?: Prisma.DateTimeWithAggregatesFilter<"WhatsappTemplate"> | Date | string
@@ -385,6 +393,7 @@ export type WhatsappTemplateCreateInput = {
   status?: string
   meta_template_id?: string | null
   rejection_reason?: string | null
+  body_examples?: Prisma.WhatsappTemplateCreatebody_examplesInput | string[]
   created_by_membership_id: string
   created_at?: Date | string
   updated_at?: Date | string
@@ -406,6 +415,7 @@ export type WhatsappTemplateUncheckedCreateInput = {
   status?: string
   meta_template_id?: string | null
   rejection_reason?: string | null
+  body_examples?: Prisma.WhatsappTemplateCreatebody_examplesInput | string[]
   created_by_membership_id: string
   created_at?: Date | string
   updated_at?: Date | string
@@ -427,6 +437,7 @@ export type WhatsappTemplateUpdateInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   meta_template_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  body_examples?: Prisma.WhatsappTemplateUpdatebody_examplesInput | string[]
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -448,6 +459,7 @@ export type WhatsappTemplateUncheckedUpdateInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   meta_template_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  body_examples?: Prisma.WhatsappTemplateUpdatebody_examplesInput | string[]
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -469,6 +481,7 @@ export type WhatsappTemplateCreateManyInput = {
   status?: string
   meta_template_id?: string | null
   rejection_reason?: string | null
+  body_examples?: Prisma.WhatsappTemplateCreatebody_examplesInput | string[]
   created_by_membership_id: string
   created_at?: Date | string
   updated_at?: Date | string
@@ -489,6 +502,7 @@ export type WhatsappTemplateUpdateManyMutationInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   meta_template_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  body_examples?: Prisma.WhatsappTemplateUpdatebody_examplesInput | string[]
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -509,6 +523,7 @@ export type WhatsappTemplateUncheckedUpdateManyInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   meta_template_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  body_examples?: Prisma.WhatsappTemplateUpdatebody_examplesInput | string[]
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -539,6 +554,7 @@ export type WhatsappTemplateCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   meta_template_id?: Prisma.SortOrder
   rejection_reason?: Prisma.SortOrder
+  body_examples?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
@@ -587,6 +603,15 @@ export type WhatsappTemplateNullableScalarRelationFilter = {
   isNot?: Prisma.WhatsappTemplateWhereInput | null
 }
 
+export type WhatsappTemplateCreatebody_examplesInput = {
+  set: string[]
+}
+
+export type WhatsappTemplateUpdatebody_examplesInput = {
+  set?: string[]
+  push?: string | string[]
+}
+
 export type WhatsappTemplateCreateNestedOneWithoutWhatsapp_campaignsInput = {
   create?: Prisma.XOR<Prisma.WhatsappTemplateCreateWithoutWhatsapp_campaignsInput, Prisma.WhatsappTemplateUncheckedCreateWithoutWhatsapp_campaignsInput>
   connectOrCreate?: Prisma.WhatsappTemplateCreateOrConnectWithoutWhatsapp_campaignsInput
@@ -618,6 +643,7 @@ export type WhatsappTemplateCreateWithoutWhatsapp_campaignsInput = {
   status?: string
   meta_template_id?: string | null
   rejection_reason?: string | null
+  body_examples?: Prisma.WhatsappTemplateCreatebody_examplesInput | string[]
   created_by_membership_id: string
   created_at?: Date | string
   updated_at?: Date | string
@@ -638,6 +664,7 @@ export type WhatsappTemplateUncheckedCreateWithoutWhatsapp_campaignsInput = {
   status?: string
   meta_template_id?: string | null
   rejection_reason?: string | null
+  body_examples?: Prisma.WhatsappTemplateCreatebody_examplesInput | string[]
   created_by_membership_id: string
   created_at?: Date | string
   updated_at?: Date | string
@@ -674,6 +701,7 @@ export type WhatsappTemplateUpdateWithoutWhatsapp_campaignsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   meta_template_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  body_examples?: Prisma.WhatsappTemplateUpdatebody_examplesInput | string[]
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -694,6 +722,7 @@ export type WhatsappTemplateUncheckedUpdateWithoutWhatsapp_campaignsInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   meta_template_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rejection_reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  body_examples?: Prisma.WhatsappTemplateUpdatebody_examplesInput | string[]
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -745,6 +774,7 @@ export type WhatsappTemplateSelect<ExtArgs extends runtime.Types.Extensions.Inte
   status?: boolean
   meta_template_id?: boolean
   rejection_reason?: boolean
+  body_examples?: boolean
   created_by_membership_id?: boolean
   created_at?: boolean
   updated_at?: boolean
@@ -767,6 +797,7 @@ export type WhatsappTemplateSelectCreateManyAndReturn<ExtArgs extends runtime.Ty
   status?: boolean
   meta_template_id?: boolean
   rejection_reason?: boolean
+  body_examples?: boolean
   created_by_membership_id?: boolean
   created_at?: boolean
   updated_at?: boolean
@@ -787,6 +818,7 @@ export type WhatsappTemplateSelectUpdateManyAndReturn<ExtArgs extends runtime.Ty
   status?: boolean
   meta_template_id?: boolean
   rejection_reason?: boolean
+  body_examples?: boolean
   created_by_membership_id?: boolean
   created_at?: boolean
   updated_at?: boolean
@@ -807,12 +839,13 @@ export type WhatsappTemplateSelectScalar = {
   status?: boolean
   meta_template_id?: boolean
   rejection_reason?: boolean
+  body_examples?: boolean
   created_by_membership_id?: boolean
   created_at?: boolean
   updated_at?: boolean
 }
 
-export type WhatsappTemplateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "name" | "category" | "language" | "header_type" | "header_text" | "header_image_url" | "body" | "footer" | "buttons_json" | "status" | "meta_template_id" | "rejection_reason" | "created_by_membership_id" | "created_at" | "updated_at", ExtArgs["result"]["whatsappTemplate"]>
+export type WhatsappTemplateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "name" | "category" | "language" | "header_type" | "header_text" | "header_image_url" | "body" | "footer" | "buttons_json" | "status" | "meta_template_id" | "rejection_reason" | "body_examples" | "created_by_membership_id" | "created_at" | "updated_at", ExtArgs["result"]["whatsappTemplate"]>
 export type WhatsappTemplateInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   whatsapp_campaigns?: boolean | Prisma.WhatsappTemplate$whatsapp_campaignsArgs<ExtArgs>
   _count?: boolean | Prisma.WhatsappTemplateCountOutputTypeDefaultArgs<ExtArgs>
@@ -840,6 +873,10 @@ export type $WhatsappTemplatePayload<ExtArgs extends runtime.Types.Extensions.In
     status: string
     meta_template_id: string | null
     rejection_reason: string | null
+    /**
+     * An example value for each fill-in field ({{1}}, {{2}} ...), for Meta's review.
+     */
+    body_examples: string[]
     created_by_membership_id: string
     created_at: Date
     updated_at: Date
@@ -1281,6 +1318,7 @@ export interface WhatsappTemplateFieldRefs {
   readonly status: Prisma.FieldRef<"WhatsappTemplate", 'String'>
   readonly meta_template_id: Prisma.FieldRef<"WhatsappTemplate", 'String'>
   readonly rejection_reason: Prisma.FieldRef<"WhatsappTemplate", 'String'>
+  readonly body_examples: Prisma.FieldRef<"WhatsappTemplate", 'String[]'>
   readonly created_by_membership_id: Prisma.FieldRef<"WhatsappTemplate", 'String'>
   readonly created_at: Prisma.FieldRef<"WhatsappTemplate", 'DateTime'>
   readonly updated_at: Prisma.FieldRef<"WhatsappTemplate", 'DateTime'>

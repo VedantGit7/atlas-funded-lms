@@ -2,6 +2,7 @@ import type { TenantTx } from "@atlas/db";
 import { auditWriter } from "@atlas/audit";
 import { outbox } from "@atlas/events";
 import { findRolePermissionGrant } from "@atlas/authorization";
+import { attemptsRepository } from "../attempts/attempts.repository";
 import {
   AssessmentConfigSchema,
   type CreateAssessmentInput,
@@ -28,6 +29,7 @@ import {
   assessmentsRepository,
   buildAssessmentConfigJson,
   extractAssessmentConfig,
+  nextAttemptAllowedAt,
   extraAttemptsGranted,
   preservedAssessmentConfig,
   questionsAskedPerAttempt,
@@ -80,6 +82,7 @@ function mapAssessmentSummary(row: {
     status: row.status as AssessmentLifecycleStatus,
     config: {
       attemptsAllowed: config.attemptsAllowed,
+      retakeWaitHours: config.retakeWaitHours,
       timeLimitSeconds: config.timeLimitSeconds ?? null,
       passMarkPercent: config.passMarkPercent,
       shuffleItems: config.shuffleItems,
@@ -411,6 +414,16 @@ export async function getLearnerAssessmentOverview(
   const allowed =
     config.attemptsAllowed + extraAttemptsGranted(assessment.config_json, ctx.actorMembershipId);
   const attemptsRemaining = allowed > attemptsUsed ? allowed - attemptsUsed : 0;
+  const nextAttemptAt =
+    attemptsRemaining > 0 && config.retakeWaitHours > 0
+      ? nextAttemptAllowedAt(
+          config,
+          await attemptsRepository.findLastFinishedAt(tx, {
+            assessmentId,
+            membershipId: ctx.actorMembershipId,
+          }),
+        )
+      : null;
 
   return {
     data: {
@@ -421,6 +434,7 @@ export async function getLearnerAssessmentOverview(
       status: assessment.status as AssessmentLifecycleStatus,
       config: {
         attemptsAllowed: config.attemptsAllowed,
+        retakeWaitHours: config.retakeWaitHours,
         timeLimitSeconds: config.timeLimitSeconds ?? null,
         passMarkPercent: config.passMarkPercent,
         shuffleItems: config.shuffleItems,
@@ -435,6 +449,7 @@ export async function getLearnerAssessmentOverview(
       itemCount: questionsAskedPerAttempt(config, itemCount),
       attemptsUsed,
       attemptsRemaining,
+      nextAttemptAt: nextAttemptAt?.toISOString() ?? null,
     },
   };
 }

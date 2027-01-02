@@ -11,6 +11,7 @@ import {
   type CertificateDto,
 } from "./certificate-template-admin-shared";
 import { formatDate } from "../../../lib/format/academy-format";
+import { certificateTitle } from "../certificates-view";
 
 type CertificateDetailPanelProps = {
   certificate: CertificateDto | null;
@@ -75,7 +76,7 @@ export function CertificateDetailPanel({
             />
           </div>
           <p className="font-ceremonial text-sm font-semibold leading-tight">
-            {certificate.templateName}
+            {certificateTitle(certificate)}
           </p>
           <span className="rounded-full bg-[var(--admin-surface)] px-3 py-1 font-mono text-[11px] tracking-wide text-[var(--admin-primary)]">
             {certificate.credentialId}

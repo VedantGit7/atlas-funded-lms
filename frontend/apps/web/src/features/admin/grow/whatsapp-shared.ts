@@ -41,6 +41,10 @@ export type TemplateDto = {
   status: WhatsappTemplateStatus;
   metaTemplateId: string | null;
   rejectionReason: string | null;
+  /** An example for each fill-in field, {{1}} first. */
+  bodyExamples: string[];
+  /** How many fill-in fields the body has; 0 for a fixed message. */
+  fieldCount: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -95,6 +99,7 @@ export const WHATSAPP_LIST_HREF = "/admin/marketing/messenger/whatsapp";
 export const WHATSAPP_CREATE_HREF = "/admin/marketing/messenger/whatsapp/create";
 export const WHATSAPP_TEMPLATES_HREF = "/admin/marketing/messenger/whatsapp/templates";
 export const WHATSAPP_INBOX_HREF = "/admin/marketing/messenger/whatsapp/inbox";
+export const WHATSAPP_NOTICES_HREF = "/admin/marketing/messenger/whatsapp/notices";
 
 export function whatsappCampaignHref(id: string) {
   return `/admin/marketing/messenger/whatsapp/${id}`;

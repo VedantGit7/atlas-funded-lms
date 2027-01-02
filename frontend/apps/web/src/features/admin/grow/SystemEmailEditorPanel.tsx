@@ -59,6 +59,9 @@ const LEARNING_BUTTON_LABELS: Record<string, string> = {
   "learning.enrolled": "Start the course",
   "learning.lesson_added": "Open the lesson",
   "learning.work_graded": "See your result",
+  "learning.reward_coupon": "Browse courses",
+  "learning.batch_seat": "Open the course",
+  "learning.result_reviewed": "See your results",
 };
 
 function PreviewAccent({

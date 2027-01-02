@@ -640,7 +640,21 @@ export const ModelName = {
   ReportDeliveryEffect: 'ReportDeliveryEffect',
   ExportFileCleanupRequest: 'ExportFileCleanupRequest',
   TradeJournalEntry: 'TradeJournalEntry',
-  LearnerHabit: 'LearnerHabit'
+  LearnerHabit: 'LearnerHabit',
+  TradingCompetition: 'TradingCompetition',
+  TradingCompetitionParticipant: 'TradingCompetitionParticipant',
+  TradingCompetitionTrade: 'TradingCompetitionTrade',
+  TradingCompetitionAward: 'TradingCompetitionAward',
+  GlossaryTerm: 'GlossaryTerm',
+  BatchSeatRequest: 'BatchSeatRequest',
+  LessonBookmark: 'LessonBookmark',
+  GlossaryBookmark: 'GlossaryBookmark',
+  WhatsappOptIn: 'WhatsappOptIn',
+  WhatsappNoticeSetting: 'WhatsappNoticeSetting',
+  BatchScorecardScore: 'BatchScorecardScore',
+  ResultsWallEntry: 'ResultsWallEntry',
+  LessonDrill: 'LessonDrill',
+  LessonDrillAttempt: 'LessonDrillAttempt'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -656,7 +670,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "tenant" | "tenantUsageEvent" | "tenantLegalAcceptance" | "memberErasure" | "auditEntryRedaction" | "tenantDomain" | "authPrincipal" | "authSession" | "authAccount" | "authVerification" | "authTwoFactor" | "platformOperator" | "membership" | "memberProfile" | "memberNotificationPreference" | "permission" | "permissionBundle" | "role" | "rolePermission" | "userRole" | "permissionOverride" | "tenantConfig" | "tenantConfigVersion" | "featureFlag" | "featureFlagOverride" | "entitlement" | "entitlementGrantHistory" | "tenantSubscription" | "tenantActiveDay" | "learnerBillingConfig" | "learnerBillingLocation" | "fxRate" | "paymentGateway" | "auditEntry" | "secretRef" | "outboxEvent" | "eventDelivery" | "deadLetterEvent" | "provisioningJob" | "tenantBranding" | "tenantTheme" | "tenantBrandingVersion" | "tenantThemeVersion" | "lessonAsset" | "storageReference" | "course" | "courseModule" | "moduleScormProgress" | "lesson" | "tag" | "lessonTag" | "courseTag" | "enrollment" | "mockTest" | "mockTestEnrollment" | "testSeries" | "testSeriesItem" | "testSeriesEnrollment" | "testSeriesItemProgress" | "bundle" | "bundleItem" | "bundleEnrollment" | "learnerSubscriptionPlan" | "learnerSubscriptionPlanItem" | "learnerSubscriptionEnrollment" | "lessonProgress" | "courseReview" | "workflowDefinition" | "workflowTransition" | "learningPath" | "pathStep" | "pathStepGate" | "pathEnrollment" | "pathStepProgress" | "itemType" | "item" | "itemImportBatch" | "itemOption" | "itemDimensionWeight" | "itemCollection" | "itemCollectionItem" | "assessment" | "assessmentItem" | "attempt" | "attemptAnswer" | "gradingTask" | "examSecurityPolicy" | "proctoringSession" | "proctoringEvent" | "proctoringReport" | "identityVerification" | "proctoringMediaArtifact" | "practiceSession" | "practiceResponse" | "srsState" | "competencyDimension" | "scoringProfile" | "scoringConfigVersion" | "competencyBand" | "signalSource" | "competencySignal" | "competencyScore" | "compositeReadinessState" | "competencyScoreSnapshot" | "diagnosticSession" | "readinessPolicy" | "attributionToken" | "certificateTemplate" | "certificate" | "certificateBrandKit" | "certificateStatusList" | "certificateRenderJob" | "certificateWalletPass" | "credentialVerification" | "gamificationProfile" | "pointLedger" | "badge" | "badgeAward" | "streakState" | "streakFreeze" | "groupStreakState" | "leaderboardDefinition" | "leaderboardSnapshot" | "questDefinition" | "questProgress" | "gamificationCurrency" | "memberBalance" | "rewardItem" | "rewardRedemption" | "seasonalEvent" | "notificationTemplate" | "notificationDispatch" | "communitySpace" | "groupMembership" | "post" | "comment" | "reaction" | "mention" | "moderationCase" | "moderationDecision" | "appeal" | "searchIndexEntry" | "analyticsRollup" | "funnelDailyRollup" | "itemStatistic" | "materializedViewRegistry" | "automationRule" | "automationRun" | "localeResource" | "localeMetadata" | "localeCanonicalKey" | "localeQaCheckRun" | "localeQaIssue" | "extensionPoint" | "extensionRegistration" | "exportJob" | "deletionRequest" | "reportDefinition" | "reportSchedule" | "reportRun" | "reportDeliveryDestination" | "reportExportSettings" | "atRiskRule" | "atRiskAlert" | "deviceSecurityAlert" | "devicePolicyOverride" | "deviceBlockedFingerprint" | "deviceSession" | "paymentOrder" | "paymentInstalmentPlan" | "paymentInstalment" | "batch" | "batchMembership" | "poll" | "pollOption" | "pollResponse" | "salesAttributionEvent" | "salesAttributionRetentionSetting" | "salesCoupon" | "salesCouponCourse" | "salesCouponRedemption" | "salesWalletConfig" | "salesWallet" | "salesWalletTransaction" | "salesReferralConfig" | "salesReferralCode" | "salesReferralAttribution" | "salesReferralPurchaseCredit" | "salesReferralPending" | "salesAffiliateConfig" | "salesAffiliate" | "salesAffiliateProduct" | "salesAffiliateRequest" | "salesAffiliateCommission" | "salesAffiliatePayout" | "customFieldDefinition" | "customFieldValue" | "customFieldValueHistory" | "customFieldSegment" | "zoomConnection" | "zoomSyncRun" | "zoomWebhookEvent" | "zoomMeeting" | "zoomMeetingParticipant" | "liveSession" | "liveAttendance" | "messengerConversation" | "messengerMessage" | "biExportJob" | "subSchool" | "productCopyJob" | "courseBackupJob" | "pushMessage" | "marketingEmailCampaign" | "marketingCampaign" | "announcement" | "whatsappConnection" | "whatsappTemplate" | "whatsappCampaign" | "whatsappConversation" | "whatsappInboxMessage" | "marketingWorkflow" | "marketingWorkflowRun" | "marketingWorkflowRunLog" | "marketingForm" | "marketingContact" | "marketingFormSubmission" | "marketingCta" | "marketingPromoSlider" | "marketingPromoSlide" | "marketingEvent" | "marketingEventRegistration" | "marketingIntegrationSettings" | "marketingIntegrationWebhook" | "marketingIntegrationWebhookDelivery" | "marketingNewsfeedSettings" | "marketingNewsfeedPost" | "marketingNewsfeedSave" | "paymentRefundIntent" | "outboxDeliveryJob" | "reportDeliveryEffect" | "exportFileCleanupRequest" | "tradeJournalEntry" | "learnerHabit"
+    modelProps: "tenant" | "tenantUsageEvent" | "tenantLegalAcceptance" | "memberErasure" | "auditEntryRedaction" | "tenantDomain" | "authPrincipal" | "authSession" | "authAccount" | "authVerification" | "authTwoFactor" | "platformOperator" | "membership" | "memberProfile" | "memberNotificationPreference" | "permission" | "permissionBundle" | "role" | "rolePermission" | "userRole" | "permissionOverride" | "tenantConfig" | "tenantConfigVersion" | "featureFlag" | "featureFlagOverride" | "entitlement" | "entitlementGrantHistory" | "tenantSubscription" | "tenantActiveDay" | "learnerBillingConfig" | "learnerBillingLocation" | "fxRate" | "paymentGateway" | "auditEntry" | "secretRef" | "outboxEvent" | "eventDelivery" | "deadLetterEvent" | "provisioningJob" | "tenantBranding" | "tenantTheme" | "tenantBrandingVersion" | "tenantThemeVersion" | "lessonAsset" | "storageReference" | "course" | "courseModule" | "moduleScormProgress" | "lesson" | "tag" | "lessonTag" | "courseTag" | "enrollment" | "mockTest" | "mockTestEnrollment" | "testSeries" | "testSeriesItem" | "testSeriesEnrollment" | "testSeriesItemProgress" | "bundle" | "bundleItem" | "bundleEnrollment" | "learnerSubscriptionPlan" | "learnerSubscriptionPlanItem" | "learnerSubscriptionEnrollment" | "lessonProgress" | "courseReview" | "workflowDefinition" | "workflowTransition" | "learningPath" | "pathStep" | "pathStepGate" | "pathEnrollment" | "pathStepProgress" | "itemType" | "item" | "itemImportBatch" | "itemOption" | "itemDimensionWeight" | "itemCollection" | "itemCollectionItem" | "assessment" | "assessmentItem" | "attempt" | "attemptAnswer" | "gradingTask" | "examSecurityPolicy" | "proctoringSession" | "proctoringEvent" | "proctoringReport" | "identityVerification" | "proctoringMediaArtifact" | "practiceSession" | "practiceResponse" | "srsState" | "competencyDimension" | "scoringProfile" | "scoringConfigVersion" | "competencyBand" | "signalSource" | "competencySignal" | "competencyScore" | "compositeReadinessState" | "competencyScoreSnapshot" | "diagnosticSession" | "readinessPolicy" | "attributionToken" | "certificateTemplate" | "certificate" | "certificateBrandKit" | "certificateStatusList" | "certificateRenderJob" | "certificateWalletPass" | "credentialVerification" | "gamificationProfile" | "pointLedger" | "badge" | "badgeAward" | "streakState" | "streakFreeze" | "groupStreakState" | "leaderboardDefinition" | "leaderboardSnapshot" | "questDefinition" | "questProgress" | "gamificationCurrency" | "memberBalance" | "rewardItem" | "rewardRedemption" | "seasonalEvent" | "notificationTemplate" | "notificationDispatch" | "communitySpace" | "groupMembership" | "post" | "comment" | "reaction" | "mention" | "moderationCase" | "moderationDecision" | "appeal" | "searchIndexEntry" | "analyticsRollup" | "funnelDailyRollup" | "itemStatistic" | "materializedViewRegistry" | "automationRule" | "automationRun" | "localeResource" | "localeMetadata" | "localeCanonicalKey" | "localeQaCheckRun" | "localeQaIssue" | "extensionPoint" | "extensionRegistration" | "exportJob" | "deletionRequest" | "reportDefinition" | "reportSchedule" | "reportRun" | "reportDeliveryDestination" | "reportExportSettings" | "atRiskRule" | "atRiskAlert" | "deviceSecurityAlert" | "devicePolicyOverride" | "deviceBlockedFingerprint" | "deviceSession" | "paymentOrder" | "paymentInstalmentPlan" | "paymentInstalment" | "batch" | "batchMembership" | "poll" | "pollOption" | "pollResponse" | "salesAttributionEvent" | "salesAttributionRetentionSetting" | "salesCoupon" | "salesCouponCourse" | "salesCouponRedemption" | "salesWalletConfig" | "salesWallet" | "salesWalletTransaction" | "salesReferralConfig" | "salesReferralCode" | "salesReferralAttribution" | "salesReferralPurchaseCredit" | "salesReferralPending" | "salesAffiliateConfig" | "salesAffiliate" | "salesAffiliateProduct" | "salesAffiliateRequest" | "salesAffiliateCommission" | "salesAffiliatePayout" | "customFieldDefinition" | "customFieldValue" | "customFieldValueHistory" | "customFieldSegment" | "zoomConnection" | "zoomSyncRun" | "zoomWebhookEvent" | "zoomMeeting" | "zoomMeetingParticipant" | "liveSession" | "liveAttendance" | "messengerConversation" | "messengerMessage" | "biExportJob" | "subSchool" | "productCopyJob" | "courseBackupJob" | "pushMessage" | "marketingEmailCampaign" | "marketingCampaign" | "announcement" | "whatsappConnection" | "whatsappTemplate" | "whatsappCampaign" | "whatsappConversation" | "whatsappInboxMessage" | "marketingWorkflow" | "marketingWorkflowRun" | "marketingWorkflowRunLog" | "marketingForm" | "marketingContact" | "marketingFormSubmission" | "marketingCta" | "marketingPromoSlider" | "marketingPromoSlide" | "marketingEvent" | "marketingEventRegistration" | "marketingIntegrationSettings" | "marketingIntegrationWebhook" | "marketingIntegrationWebhookDelivery" | "marketingNewsfeedSettings" | "marketingNewsfeedPost" | "marketingNewsfeedSave" | "paymentRefundIntent" | "outboxDeliveryJob" | "reportDeliveryEffect" | "exportFileCleanupRequest" | "tradeJournalEntry" | "learnerHabit" | "tradingCompetition" | "tradingCompetitionParticipant" | "tradingCompetitionTrade" | "tradingCompetitionAward" | "glossaryTerm" | "batchSeatRequest" | "lessonBookmark" | "glossaryBookmark" | "whatsappOptIn" | "whatsappNoticeSetting" | "batchScorecardScore" | "resultsWallEntry" | "lessonDrill" | "lessonDrillAttempt"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -18716,6 +18730,1042 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TradingCompetition: {
+      payload: Prisma.$TradingCompetitionPayload<ExtArgs>
+      fields: Prisma.TradingCompetitionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TradingCompetitionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TradingCompetitionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>
+        }
+        findFirst: {
+          args: Prisma.TradingCompetitionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TradingCompetitionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>
+        }
+        findMany: {
+          args: Prisma.TradingCompetitionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>[]
+        }
+        create: {
+          args: Prisma.TradingCompetitionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>
+        }
+        createMany: {
+          args: Prisma.TradingCompetitionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TradingCompetitionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>[]
+        }
+        delete: {
+          args: Prisma.TradingCompetitionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>
+        }
+        update: {
+          args: Prisma.TradingCompetitionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>
+        }
+        deleteMany: {
+          args: Prisma.TradingCompetitionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TradingCompetitionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TradingCompetitionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>[]
+        }
+        upsert: {
+          args: Prisma.TradingCompetitionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionPayload>
+        }
+        aggregate: {
+          args: Prisma.TradingCompetitionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTradingCompetition>
+        }
+        groupBy: {
+          args: Prisma.TradingCompetitionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TradingCompetitionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionCountAggregateOutputType> | number
+        }
+      }
+    }
+    TradingCompetitionParticipant: {
+      payload: Prisma.$TradingCompetitionParticipantPayload<ExtArgs>
+      fields: Prisma.TradingCompetitionParticipantFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TradingCompetitionParticipantFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TradingCompetitionParticipantFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>
+        }
+        findFirst: {
+          args: Prisma.TradingCompetitionParticipantFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TradingCompetitionParticipantFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>
+        }
+        findMany: {
+          args: Prisma.TradingCompetitionParticipantFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>[]
+        }
+        create: {
+          args: Prisma.TradingCompetitionParticipantCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>
+        }
+        createMany: {
+          args: Prisma.TradingCompetitionParticipantCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TradingCompetitionParticipantCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>[]
+        }
+        delete: {
+          args: Prisma.TradingCompetitionParticipantDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>
+        }
+        update: {
+          args: Prisma.TradingCompetitionParticipantUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>
+        }
+        deleteMany: {
+          args: Prisma.TradingCompetitionParticipantDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TradingCompetitionParticipantUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TradingCompetitionParticipantUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>[]
+        }
+        upsert: {
+          args: Prisma.TradingCompetitionParticipantUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionParticipantPayload>
+        }
+        aggregate: {
+          args: Prisma.TradingCompetitionParticipantAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTradingCompetitionParticipant>
+        }
+        groupBy: {
+          args: Prisma.TradingCompetitionParticipantGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionParticipantGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TradingCompetitionParticipantCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionParticipantCountAggregateOutputType> | number
+        }
+      }
+    }
+    TradingCompetitionTrade: {
+      payload: Prisma.$TradingCompetitionTradePayload<ExtArgs>
+      fields: Prisma.TradingCompetitionTradeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TradingCompetitionTradeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TradingCompetitionTradeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>
+        }
+        findFirst: {
+          args: Prisma.TradingCompetitionTradeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TradingCompetitionTradeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>
+        }
+        findMany: {
+          args: Prisma.TradingCompetitionTradeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>[]
+        }
+        create: {
+          args: Prisma.TradingCompetitionTradeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>
+        }
+        createMany: {
+          args: Prisma.TradingCompetitionTradeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TradingCompetitionTradeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>[]
+        }
+        delete: {
+          args: Prisma.TradingCompetitionTradeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>
+        }
+        update: {
+          args: Prisma.TradingCompetitionTradeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>
+        }
+        deleteMany: {
+          args: Prisma.TradingCompetitionTradeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TradingCompetitionTradeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TradingCompetitionTradeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>[]
+        }
+        upsert: {
+          args: Prisma.TradingCompetitionTradeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionTradePayload>
+        }
+        aggregate: {
+          args: Prisma.TradingCompetitionTradeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTradingCompetitionTrade>
+        }
+        groupBy: {
+          args: Prisma.TradingCompetitionTradeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionTradeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TradingCompetitionTradeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionTradeCountAggregateOutputType> | number
+        }
+      }
+    }
+    TradingCompetitionAward: {
+      payload: Prisma.$TradingCompetitionAwardPayload<ExtArgs>
+      fields: Prisma.TradingCompetitionAwardFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TradingCompetitionAwardFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TradingCompetitionAwardFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>
+        }
+        findFirst: {
+          args: Prisma.TradingCompetitionAwardFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TradingCompetitionAwardFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>
+        }
+        findMany: {
+          args: Prisma.TradingCompetitionAwardFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>[]
+        }
+        create: {
+          args: Prisma.TradingCompetitionAwardCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>
+        }
+        createMany: {
+          args: Prisma.TradingCompetitionAwardCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TradingCompetitionAwardCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>[]
+        }
+        delete: {
+          args: Prisma.TradingCompetitionAwardDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>
+        }
+        update: {
+          args: Prisma.TradingCompetitionAwardUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>
+        }
+        deleteMany: {
+          args: Prisma.TradingCompetitionAwardDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TradingCompetitionAwardUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TradingCompetitionAwardUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>[]
+        }
+        upsert: {
+          args: Prisma.TradingCompetitionAwardUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TradingCompetitionAwardPayload>
+        }
+        aggregate: {
+          args: Prisma.TradingCompetitionAwardAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTradingCompetitionAward>
+        }
+        groupBy: {
+          args: Prisma.TradingCompetitionAwardGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionAwardGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TradingCompetitionAwardCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TradingCompetitionAwardCountAggregateOutputType> | number
+        }
+      }
+    }
+    GlossaryTerm: {
+      payload: Prisma.$GlossaryTermPayload<ExtArgs>
+      fields: Prisma.GlossaryTermFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.GlossaryTermFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.GlossaryTermFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>
+        }
+        findFirst: {
+          args: Prisma.GlossaryTermFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.GlossaryTermFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>
+        }
+        findMany: {
+          args: Prisma.GlossaryTermFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>[]
+        }
+        create: {
+          args: Prisma.GlossaryTermCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>
+        }
+        createMany: {
+          args: Prisma.GlossaryTermCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.GlossaryTermCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>[]
+        }
+        delete: {
+          args: Prisma.GlossaryTermDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>
+        }
+        update: {
+          args: Prisma.GlossaryTermUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>
+        }
+        deleteMany: {
+          args: Prisma.GlossaryTermDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.GlossaryTermUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.GlossaryTermUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>[]
+        }
+        upsert: {
+          args: Prisma.GlossaryTermUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryTermPayload>
+        }
+        aggregate: {
+          args: Prisma.GlossaryTermAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateGlossaryTerm>
+        }
+        groupBy: {
+          args: Prisma.GlossaryTermGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.GlossaryTermGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.GlossaryTermCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.GlossaryTermCountAggregateOutputType> | number
+        }
+      }
+    }
+    BatchSeatRequest: {
+      payload: Prisma.$BatchSeatRequestPayload<ExtArgs>
+      fields: Prisma.BatchSeatRequestFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BatchSeatRequestFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BatchSeatRequestFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>
+        }
+        findFirst: {
+          args: Prisma.BatchSeatRequestFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BatchSeatRequestFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>
+        }
+        findMany: {
+          args: Prisma.BatchSeatRequestFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>[]
+        }
+        create: {
+          args: Prisma.BatchSeatRequestCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>
+        }
+        createMany: {
+          args: Prisma.BatchSeatRequestCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BatchSeatRequestCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>[]
+        }
+        delete: {
+          args: Prisma.BatchSeatRequestDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>
+        }
+        update: {
+          args: Prisma.BatchSeatRequestUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>
+        }
+        deleteMany: {
+          args: Prisma.BatchSeatRequestDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BatchSeatRequestUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BatchSeatRequestUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>[]
+        }
+        upsert: {
+          args: Prisma.BatchSeatRequestUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchSeatRequestPayload>
+        }
+        aggregate: {
+          args: Prisma.BatchSeatRequestAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBatchSeatRequest>
+        }
+        groupBy: {
+          args: Prisma.BatchSeatRequestGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BatchSeatRequestGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BatchSeatRequestCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BatchSeatRequestCountAggregateOutputType> | number
+        }
+      }
+    }
+    LessonBookmark: {
+      payload: Prisma.$LessonBookmarkPayload<ExtArgs>
+      fields: Prisma.LessonBookmarkFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LessonBookmarkFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LessonBookmarkFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>
+        }
+        findFirst: {
+          args: Prisma.LessonBookmarkFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LessonBookmarkFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>
+        }
+        findMany: {
+          args: Prisma.LessonBookmarkFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>[]
+        }
+        create: {
+          args: Prisma.LessonBookmarkCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>
+        }
+        createMany: {
+          args: Prisma.LessonBookmarkCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LessonBookmarkCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>[]
+        }
+        delete: {
+          args: Prisma.LessonBookmarkDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>
+        }
+        update: {
+          args: Prisma.LessonBookmarkUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>
+        }
+        deleteMany: {
+          args: Prisma.LessonBookmarkDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LessonBookmarkUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LessonBookmarkUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>[]
+        }
+        upsert: {
+          args: Prisma.LessonBookmarkUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonBookmarkPayload>
+        }
+        aggregate: {
+          args: Prisma.LessonBookmarkAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLessonBookmark>
+        }
+        groupBy: {
+          args: Prisma.LessonBookmarkGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LessonBookmarkGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LessonBookmarkCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LessonBookmarkCountAggregateOutputType> | number
+        }
+      }
+    }
+    GlossaryBookmark: {
+      payload: Prisma.$GlossaryBookmarkPayload<ExtArgs>
+      fields: Prisma.GlossaryBookmarkFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.GlossaryBookmarkFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.GlossaryBookmarkFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>
+        }
+        findFirst: {
+          args: Prisma.GlossaryBookmarkFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.GlossaryBookmarkFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>
+        }
+        findMany: {
+          args: Prisma.GlossaryBookmarkFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>[]
+        }
+        create: {
+          args: Prisma.GlossaryBookmarkCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>
+        }
+        createMany: {
+          args: Prisma.GlossaryBookmarkCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.GlossaryBookmarkCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>[]
+        }
+        delete: {
+          args: Prisma.GlossaryBookmarkDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>
+        }
+        update: {
+          args: Prisma.GlossaryBookmarkUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>
+        }
+        deleteMany: {
+          args: Prisma.GlossaryBookmarkDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.GlossaryBookmarkUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.GlossaryBookmarkUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>[]
+        }
+        upsert: {
+          args: Prisma.GlossaryBookmarkUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$GlossaryBookmarkPayload>
+        }
+        aggregate: {
+          args: Prisma.GlossaryBookmarkAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateGlossaryBookmark>
+        }
+        groupBy: {
+          args: Prisma.GlossaryBookmarkGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.GlossaryBookmarkGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.GlossaryBookmarkCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.GlossaryBookmarkCountAggregateOutputType> | number
+        }
+      }
+    }
+    WhatsappOptIn: {
+      payload: Prisma.$WhatsappOptInPayload<ExtArgs>
+      fields: Prisma.WhatsappOptInFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WhatsappOptInFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WhatsappOptInFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>
+        }
+        findFirst: {
+          args: Prisma.WhatsappOptInFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WhatsappOptInFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>
+        }
+        findMany: {
+          args: Prisma.WhatsappOptInFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>[]
+        }
+        create: {
+          args: Prisma.WhatsappOptInCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>
+        }
+        createMany: {
+          args: Prisma.WhatsappOptInCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WhatsappOptInCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>[]
+        }
+        delete: {
+          args: Prisma.WhatsappOptInDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>
+        }
+        update: {
+          args: Prisma.WhatsappOptInUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>
+        }
+        deleteMany: {
+          args: Prisma.WhatsappOptInDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WhatsappOptInUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WhatsappOptInUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>[]
+        }
+        upsert: {
+          args: Prisma.WhatsappOptInUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappOptInPayload>
+        }
+        aggregate: {
+          args: Prisma.WhatsappOptInAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWhatsappOptIn>
+        }
+        groupBy: {
+          args: Prisma.WhatsappOptInGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WhatsappOptInGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WhatsappOptInCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WhatsappOptInCountAggregateOutputType> | number
+        }
+      }
+    }
+    WhatsappNoticeSetting: {
+      payload: Prisma.$WhatsappNoticeSettingPayload<ExtArgs>
+      fields: Prisma.WhatsappNoticeSettingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WhatsappNoticeSettingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WhatsappNoticeSettingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>
+        }
+        findFirst: {
+          args: Prisma.WhatsappNoticeSettingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WhatsappNoticeSettingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>
+        }
+        findMany: {
+          args: Prisma.WhatsappNoticeSettingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>[]
+        }
+        create: {
+          args: Prisma.WhatsappNoticeSettingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>
+        }
+        createMany: {
+          args: Prisma.WhatsappNoticeSettingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WhatsappNoticeSettingCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>[]
+        }
+        delete: {
+          args: Prisma.WhatsappNoticeSettingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>
+        }
+        update: {
+          args: Prisma.WhatsappNoticeSettingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>
+        }
+        deleteMany: {
+          args: Prisma.WhatsappNoticeSettingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WhatsappNoticeSettingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WhatsappNoticeSettingUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>[]
+        }
+        upsert: {
+          args: Prisma.WhatsappNoticeSettingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WhatsappNoticeSettingPayload>
+        }
+        aggregate: {
+          args: Prisma.WhatsappNoticeSettingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWhatsappNoticeSetting>
+        }
+        groupBy: {
+          args: Prisma.WhatsappNoticeSettingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WhatsappNoticeSettingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WhatsappNoticeSettingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WhatsappNoticeSettingCountAggregateOutputType> | number
+        }
+      }
+    }
+    BatchScorecardScore: {
+      payload: Prisma.$BatchScorecardScorePayload<ExtArgs>
+      fields: Prisma.BatchScorecardScoreFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BatchScorecardScoreFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BatchScorecardScoreFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>
+        }
+        findFirst: {
+          args: Prisma.BatchScorecardScoreFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BatchScorecardScoreFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>
+        }
+        findMany: {
+          args: Prisma.BatchScorecardScoreFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>[]
+        }
+        create: {
+          args: Prisma.BatchScorecardScoreCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>
+        }
+        createMany: {
+          args: Prisma.BatchScorecardScoreCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BatchScorecardScoreCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>[]
+        }
+        delete: {
+          args: Prisma.BatchScorecardScoreDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>
+        }
+        update: {
+          args: Prisma.BatchScorecardScoreUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>
+        }
+        deleteMany: {
+          args: Prisma.BatchScorecardScoreDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BatchScorecardScoreUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BatchScorecardScoreUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>[]
+        }
+        upsert: {
+          args: Prisma.BatchScorecardScoreUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BatchScorecardScorePayload>
+        }
+        aggregate: {
+          args: Prisma.BatchScorecardScoreAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBatchScorecardScore>
+        }
+        groupBy: {
+          args: Prisma.BatchScorecardScoreGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BatchScorecardScoreGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BatchScorecardScoreCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BatchScorecardScoreCountAggregateOutputType> | number
+        }
+      }
+    }
+    ResultsWallEntry: {
+      payload: Prisma.$ResultsWallEntryPayload<ExtArgs>
+      fields: Prisma.ResultsWallEntryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ResultsWallEntryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ResultsWallEntryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>
+        }
+        findFirst: {
+          args: Prisma.ResultsWallEntryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ResultsWallEntryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>
+        }
+        findMany: {
+          args: Prisma.ResultsWallEntryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>[]
+        }
+        create: {
+          args: Prisma.ResultsWallEntryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>
+        }
+        createMany: {
+          args: Prisma.ResultsWallEntryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ResultsWallEntryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>[]
+        }
+        delete: {
+          args: Prisma.ResultsWallEntryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>
+        }
+        update: {
+          args: Prisma.ResultsWallEntryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>
+        }
+        deleteMany: {
+          args: Prisma.ResultsWallEntryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ResultsWallEntryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ResultsWallEntryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>[]
+        }
+        upsert: {
+          args: Prisma.ResultsWallEntryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ResultsWallEntryPayload>
+        }
+        aggregate: {
+          args: Prisma.ResultsWallEntryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateResultsWallEntry>
+        }
+        groupBy: {
+          args: Prisma.ResultsWallEntryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResultsWallEntryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ResultsWallEntryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ResultsWallEntryCountAggregateOutputType> | number
+        }
+      }
+    }
+    LessonDrill: {
+      payload: Prisma.$LessonDrillPayload<ExtArgs>
+      fields: Prisma.LessonDrillFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LessonDrillFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LessonDrillFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>
+        }
+        findFirst: {
+          args: Prisma.LessonDrillFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LessonDrillFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>
+        }
+        findMany: {
+          args: Prisma.LessonDrillFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>[]
+        }
+        create: {
+          args: Prisma.LessonDrillCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>
+        }
+        createMany: {
+          args: Prisma.LessonDrillCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LessonDrillCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>[]
+        }
+        delete: {
+          args: Prisma.LessonDrillDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>
+        }
+        update: {
+          args: Prisma.LessonDrillUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>
+        }
+        deleteMany: {
+          args: Prisma.LessonDrillDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LessonDrillUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LessonDrillUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>[]
+        }
+        upsert: {
+          args: Prisma.LessonDrillUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillPayload>
+        }
+        aggregate: {
+          args: Prisma.LessonDrillAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLessonDrill>
+        }
+        groupBy: {
+          args: Prisma.LessonDrillGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LessonDrillGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LessonDrillCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LessonDrillCountAggregateOutputType> | number
+        }
+      }
+    }
+    LessonDrillAttempt: {
+      payload: Prisma.$LessonDrillAttemptPayload<ExtArgs>
+      fields: Prisma.LessonDrillAttemptFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LessonDrillAttemptFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LessonDrillAttemptFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>
+        }
+        findFirst: {
+          args: Prisma.LessonDrillAttemptFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LessonDrillAttemptFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>
+        }
+        findMany: {
+          args: Prisma.LessonDrillAttemptFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>[]
+        }
+        create: {
+          args: Prisma.LessonDrillAttemptCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>
+        }
+        createMany: {
+          args: Prisma.LessonDrillAttemptCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LessonDrillAttemptCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>[]
+        }
+        delete: {
+          args: Prisma.LessonDrillAttemptDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>
+        }
+        update: {
+          args: Prisma.LessonDrillAttemptUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>
+        }
+        deleteMany: {
+          args: Prisma.LessonDrillAttemptDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LessonDrillAttemptUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LessonDrillAttemptUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>[]
+        }
+        upsert: {
+          args: Prisma.LessonDrillAttemptUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LessonDrillAttemptPayload>
+        }
+        aggregate: {
+          args: Prisma.LessonDrillAttemptAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLessonDrillAttempt>
+        }
+        groupBy: {
+          args: Prisma.LessonDrillAttemptGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LessonDrillAttemptGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LessonDrillAttemptCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LessonDrillAttemptCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -21410,6 +22460,7 @@ export const BatchScalarFieldEnum = {
   status: 'status',
   starts_at: 'starts_at',
   ends_at: 'ends_at',
+  seat_limit: 'seat_limit',
   metadata_json: 'metadata_json',
   created_at: 'created_at',
   updated_at: 'updated_at'
@@ -21424,6 +22475,7 @@ export const BatchMembershipScalarFieldEnum = {
   batch_id: 'batch_id',
   membership_id: 'membership_id',
   joined_at: 'joined_at',
+  scorecard_passed_at: 'scorecard_passed_at',
   created_at: 'created_at',
   updated_at: 'updated_at'
 } as const
@@ -22224,6 +23276,7 @@ export const WhatsappTemplateScalarFieldEnum = {
   status: 'status',
   meta_template_id: 'meta_template_id',
   rejection_reason: 'rejection_reason',
+  body_examples: 'body_examples',
   created_by_membership_id: 'created_by_membership_id',
   created_at: 'created_at',
   updated_at: 'updated_at'
@@ -22349,6 +23402,7 @@ export const MarketingFormScalarFieldEnum = {
   thank_you_html: 'thank_you_html',
   redirect_enabled: 'redirect_enabled',
   redirect_url: 'redirect_url',
+  batch_id: 'batch_id',
   fields_json: 'fields_json',
   created_by_membership_id: 'created_by_membership_id',
   published_at: 'published_at',
@@ -22707,6 +23761,295 @@ export const LearnerHabitScalarFieldEnum = {
 } as const
 
 export type LearnerHabitScalarFieldEnum = (typeof LearnerHabitScalarFieldEnum)[keyof typeof LearnerHabitScalarFieldEnum]
+
+
+export const TradingCompetitionScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  title: 'title',
+  summary: 'summary',
+  description: 'description',
+  cover_image_url: 'cover_image_url',
+  status: 'status',
+  instrument: 'instrument',
+  entry_type: 'entry_type',
+  price_cents: 'price_cents',
+  currency: 'currency',
+  included_course_ids: 'included_course_ids',
+  included_plan_ids: 'included_plan_ids',
+  allowed_countries: 'allowed_countries',
+  min_age: 'min_age',
+  max_participants: 'max_participants',
+  registration_opens_at: 'registration_opens_at',
+  registration_closes_at: 'registration_closes_at',
+  starts_at: 'starts_at',
+  ends_at: 'ends_at',
+  late_joining: 'late_joining',
+  market_hours: 'market_hours',
+  market: 'market',
+  market_seed: 'market_seed',
+  rules: 'rules',
+  qualification: 'qualification',
+  ranking_method: 'ranking_method',
+  tie_break: 'tie_break',
+  leaderboard: 'leaderboard',
+  awards: 'awards',
+  learning: 'learning',
+  teams: 'teams',
+  review_hours: 'review_hours',
+  refund_policy: 'refund_policy',
+  results_computed_at: 'results_computed_at',
+  results_finalised_at: 'results_finalised_at',
+  finalised_by_membership_id: 'finalised_by_membership_id',
+  created_by_membership_id: 'created_by_membership_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type TradingCompetitionScalarFieldEnum = (typeof TradingCompetitionScalarFieldEnum)[keyof typeof TradingCompetitionScalarFieldEnum]
+
+
+export const TradingCompetitionParticipantScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  competition_id: 'competition_id',
+  membership_id: 'membership_id',
+  nickname: 'nickname',
+  status: 'status',
+  entry_source: 'entry_source',
+  order_id: 'order_id',
+  rules_accepted_at: 'rules_accepted_at',
+  quiz_passed_at: 'quiz_passed_at',
+  account_state: 'account_state',
+  state_version: 'state_version',
+  metrics: 'metrics',
+  qualified: 'qualified',
+  qualification_reasons: 'qualification_reasons',
+  rank: 'rank',
+  score: 'score',
+  behaviour_report: 'behaviour_report',
+  judged_score: 'judged_score',
+  judged_note: 'judged_note',
+  reflection: 'reflection',
+  flagged_for_review: 'flagged_for_review',
+  review_note: 'review_note',
+  disqualified_reason: 'disqualified_reason',
+  team_key: 'team_key',
+  joined_at: 'joined_at',
+  last_traded_at: 'last_traded_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type TradingCompetitionParticipantScalarFieldEnum = (typeof TradingCompetitionParticipantScalarFieldEnum)[keyof typeof TradingCompetitionParticipantScalarFieldEnum]
+
+
+export const TradingCompetitionTradeScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  competition_id: 'competition_id',
+  participant_id: 'participant_id',
+  position_ref: 'position_ref',
+  side: 'side',
+  lots: 'lots',
+  entry_price: 'entry_price',
+  exit_price: 'exit_price',
+  stop_loss: 'stop_loss',
+  take_profit: 'take_profit',
+  opened_second: 'opened_second',
+  closed_second: 'closed_second',
+  opened_day: 'opened_day',
+  closed_day: 'closed_day',
+  opened_at: 'opened_at',
+  closed_at: 'closed_at',
+  profit: 'profit',
+  close_reason: 'close_reason',
+  note: 'note',
+  created_at: 'created_at'
+} as const
+
+export type TradingCompetitionTradeScalarFieldEnum = (typeof TradingCompetitionTradeScalarFieldEnum)[keyof typeof TradingCompetitionTradeScalarFieldEnum]
+
+
+export const TradingCompetitionAwardScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  competition_id: 'competition_id',
+  participant_id: 'participant_id',
+  award_key: 'award_key',
+  place: 'place',
+  certificate_id: 'certificate_id',
+  badge_award_id: 'badge_award_id',
+  awarded_at: 'awarded_at',
+  created_at: 'created_at'
+} as const
+
+export type TradingCompetitionAwardScalarFieldEnum = (typeof TradingCompetitionAwardScalarFieldEnum)[keyof typeof TradingCompetitionAwardScalarFieldEnum]
+
+
+export const GlossaryTermScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  slug: 'slug',
+  term: 'term',
+  short_definition: 'short_definition',
+  body: 'body',
+  category: 'category',
+  aliases: 'aliases',
+  related_slugs: 'related_slugs',
+  status: 'status',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type GlossaryTermScalarFieldEnum = (typeof GlossaryTermScalarFieldEnum)[keyof typeof GlossaryTermScalarFieldEnum]
+
+
+export const BatchSeatRequestScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  batch_id: 'batch_id',
+  membership_id: 'membership_id',
+  contact_email: 'contact_email',
+  contact_name: 'contact_name',
+  source: 'source',
+  marketing_submission_id: 'marketing_submission_id',
+  message: 'message',
+  status: 'status',
+  decision_note: 'decision_note',
+  decided_by_membership_id: 'decided_by_membership_id',
+  decided_at: 'decided_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type BatchSeatRequestScalarFieldEnum = (typeof BatchSeatRequestScalarFieldEnum)[keyof typeof BatchSeatRequestScalarFieldEnum]
+
+
+export const LessonBookmarkScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  lesson_id: 'lesson_id',
+  note: 'note',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LessonBookmarkScalarFieldEnum = (typeof LessonBookmarkScalarFieldEnum)[keyof typeof LessonBookmarkScalarFieldEnum]
+
+
+export const GlossaryBookmarkScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  term_id: 'term_id',
+  created_at: 'created_at'
+} as const
+
+export type GlossaryBookmarkScalarFieldEnum = (typeof GlossaryBookmarkScalarFieldEnum)[keyof typeof GlossaryBookmarkScalarFieldEnum]
+
+
+export const WhatsappOptInScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  phone: 'phone',
+  status: 'status',
+  consent_text: 'consent_text',
+  opted_in_at: 'opted_in_at',
+  opted_out_at: 'opted_out_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WhatsappOptInScalarFieldEnum = (typeof WhatsappOptInScalarFieldEnum)[keyof typeof WhatsappOptInScalarFieldEnum]
+
+
+export const WhatsappNoticeSettingScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  notice_key: 'notice_key',
+  is_enabled: 'is_enabled',
+  template_id: 'template_id',
+  field_keys: 'field_keys',
+  updated_by_membership_id: 'updated_by_membership_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WhatsappNoticeSettingScalarFieldEnum = (typeof WhatsappNoticeSettingScalarFieldEnum)[keyof typeof WhatsappNoticeSettingScalarFieldEnum]
+
+
+export const BatchScorecardScoreScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  batch_id: 'batch_id',
+  membership_id: 'membership_id',
+  criterion_key: 'criterion_key',
+  score: 'score',
+  note: 'note',
+  scored_by_membership_id: 'scored_by_membership_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type BatchScorecardScoreScalarFieldEnum = (typeof BatchScorecardScoreScalarFieldEnum)[keyof typeof BatchScorecardScoreScalarFieldEnum]
+
+
+export const ResultsWallEntryScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  kind: 'kind',
+  headline: 'headline',
+  story: 'story',
+  achieved_on: 'achieved_on',
+  proof_asset_reference_id: 'proof_asset_reference_id',
+  name_display: 'name_display',
+  status: 'status',
+  review_note: 'review_note',
+  reviewed_by_membership_id: 'reviewed_by_membership_id',
+  reviewed_at: 'reviewed_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type ResultsWallEntryScalarFieldEnum = (typeof ResultsWallEntryScalarFieldEnum)[keyof typeof ResultsWallEntryScalarFieldEnum]
+
+
+export const LessonDrillScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  lesson_id: 'lesson_id',
+  is_enabled: 'is_enabled',
+  settings_json: 'settings_json',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LessonDrillScalarFieldEnum = (typeof LessonDrillScalarFieldEnum)[keyof typeof LessonDrillScalarFieldEnum]
+
+
+export const LessonDrillAttemptScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  drill_id: 'drill_id',
+  membership_id: 'membership_id',
+  seed: 'seed',
+  market_second: 'market_second',
+  last_seen_at: 'last_seen_at',
+  account_json: 'account_json',
+  qualifying_position_ids: 'qualifying_position_ids',
+  last_checks_json: 'last_checks_json',
+  status: 'status',
+  tries: 'tries',
+  passed_at: 'passed_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LessonDrillAttemptScalarFieldEnum = (typeof LessonDrillAttemptScalarFieldEnum)[keyof typeof LessonDrillAttemptScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -23458,6 +24801,20 @@ export type GlobalOmitConfig = {
   exportFileCleanupRequest?: Prisma.ExportFileCleanupRequestOmit
   tradeJournalEntry?: Prisma.TradeJournalEntryOmit
   learnerHabit?: Prisma.LearnerHabitOmit
+  tradingCompetition?: Prisma.TradingCompetitionOmit
+  tradingCompetitionParticipant?: Prisma.TradingCompetitionParticipantOmit
+  tradingCompetitionTrade?: Prisma.TradingCompetitionTradeOmit
+  tradingCompetitionAward?: Prisma.TradingCompetitionAwardOmit
+  glossaryTerm?: Prisma.GlossaryTermOmit
+  batchSeatRequest?: Prisma.BatchSeatRequestOmit
+  lessonBookmark?: Prisma.LessonBookmarkOmit
+  glossaryBookmark?: Prisma.GlossaryBookmarkOmit
+  whatsappOptIn?: Prisma.WhatsappOptInOmit
+  whatsappNoticeSetting?: Prisma.WhatsappNoticeSettingOmit
+  batchScorecardScore?: Prisma.BatchScorecardScoreOmit
+  resultsWallEntry?: Prisma.ResultsWallEntryOmit
+  lessonDrill?: Prisma.LessonDrillOmit
+  lessonDrillAttempt?: Prisma.LessonDrillAttemptOmit
 }
 
 /* Types for Logging */

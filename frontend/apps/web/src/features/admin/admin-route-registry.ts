@@ -99,7 +99,12 @@ export type AdminScreenId =
   | "T98"
   | "T99"
   | "T100"
-  | "T101";
+  | "T101"
+  | "T102"
+  | "T103"
+  | "T104"
+  | "T105"
+  | "T106";
 
 export type AdminRouteEntitlement =
   | "branding.custom_domain.enable"
@@ -240,6 +245,29 @@ export const ADMIN_ROUTE_REGISTRY: readonly AdminRouteContract[] = [
   { screenId: "T99", pathPattern: "/admin/sales/coupons/create" },
   { screenId: "T100", pathPattern: "/admin/sales/coupons/:id" },
   { screenId: "T101", pathPattern: "/admin/admin-menu" },
+  // Trading competitions: educational, virtual money only.
+  {
+    screenId: "T102",
+    pathPattern: "/admin/trading-competitions",
+    entitlement: "gamification.enable",
+  },
+  {
+    screenId: "T103",
+    pathPattern: "/admin/trading-competitions/new",
+    entitlement: "gamification.enable",
+  },
+  {
+    screenId: "T104",
+    pathPattern: "/admin/trading-competitions/:id",
+    entitlement: "gamification.enable",
+  },
+  {
+    screenId: "T105",
+    pathPattern: "/admin/trading-competitions/:id/edit",
+    entitlement: "gamification.enable",
+  },
+  // Results wall review (competitor plan #17, 3 Jan 2027).
+  { screenId: "T106", pathPattern: "/admin/results-wall" },
 ] as const;
 
 /** Approved reuse paths — not duplicate admin routes. */

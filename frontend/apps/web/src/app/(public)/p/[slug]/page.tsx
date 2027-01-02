@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublicLandingView } from "../../../../features/public/components/PublicLandingView";
 import { publicLandingServerApi } from "../../../../modules/public/public-landing.server-api";
@@ -22,6 +23,24 @@ async function resolveLandingAuthCta(): Promise<{ label: string; href: string } 
   } catch (error) {
     if (error instanceof ServerApiError && error.status === 401) return null;
     return null;
+  }
+}
+
+/** Each landing page's own title and description for search results (competitor plan #5). */
+export async function generateMetadata({ params }: PublicLandingSlugPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const { data } = await publicLandingServerApi.getLanding(slug);
+    const title = data.metaTitle ?? data.headline;
+    const description = data.metaDescription ?? data.subheadline ?? undefined;
+    return {
+      title,
+      ...(description ? { description } : {}),
+      alternates: { canonical: `/p/${encodeURIComponent(slug)}` },
+      openGraph: { title, ...(description ? { description } : {}), type: "website" },
+    };
+  } catch {
+    return {};
   }
 }
 

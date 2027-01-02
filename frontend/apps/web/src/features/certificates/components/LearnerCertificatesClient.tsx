@@ -13,6 +13,7 @@ import {
   type CertificateDto,
   type StatusFilter,
   buildListQuery,
+  certificateTitle,
   statusMeta,
   STATUS_FILTERS,
 } from "../certificates-view";
@@ -53,6 +54,7 @@ export function LearnerCertificatesClient({
     if (!term) return items;
     return items.filter((certificate) => {
       const haystack = [
+        certificateTitle(certificate),
         certificate.templateName,
         certificate.credentialId,
         certificate.recipientLabel ?? "",
@@ -218,7 +220,7 @@ export function LearnerCertificatesClient({
                 onShare={() => {
                   setShare({
                     url: verifyUrlFor(certificate),
-                    title: certificate.templateName,
+                    title: certificateTitle(certificate),
                     recipient: certificate.recipientLabel ?? null,
                     issuerName,
                   });

@@ -75,7 +75,7 @@ async function auditCheckoutOrder(
 
 type CheckoutPurchaseResponse = z.output<typeof checkoutPurchaseResponseSchema>;
 
-type CheckoutSession = {
+export type CheckoutSession = {
   checkoutUrl: string | null;
   clientCheckout: CheckoutPurchaseResponse["data"]["clientCheckout"] | null;
 };
@@ -403,20 +403,31 @@ function gatewayResponse(
   });
 }
 
+export type GatewaySessionRequest = {
+  paymentOrderId: string;
+  gatewayKey: string;
+  amountCents: number;
+  currency: string;
+  /** What the gateway shows the buyer. */
+  title: string;
+  successUrl: string;
+  cancelUrl: string;
+  metadata: Record<string, string>;
+};
+
 /**
  * After the purchase transaction commits: create (or find) the order's gateway
  * session with no pooled connection held, then record it in a short
  * transaction. Runs again on an idempotent replay and for a reused order, so it
  * is idempotent itself: a session already recorded on the order is returned,
  * Stripe receives an idempotency key per order, and a concurrent second
- * session never replaces the first recorded one.
+ * session never replaces the first recorded one. Shared by every product sold
+ * through checkout.
  */
-export async function completeCheckoutPurchase(
-  plan: CheckoutPurchasePlan,
+export async function openGatewaySession(
+  request: GatewaySessionRequest,
   ctx: ServiceCtx,
-): Promise<CheckoutPurchaseResponse> {
-  if (plan.kind === "done") return plan.response;
-
+): Promise<CheckoutSession> {
   const txCtx = {
     tenantId: ctx.tenantId,
     requestId: ctx.requestId,
@@ -428,7 +439,7 @@ export async function completeCheckoutPurchase(
       Array<{ status: string; gateway_key: string | null; metadata_json: unknown }>
     >(
       `select status, gateway_key, metadata_json from payment_orders where id = $1::uuid limit 1`,
-      plan.paymentOrderId,
+      request.paymentOrderId,
     );
     const order = rows[0];
     if (!order) throw validationError("Payment order not found.");
@@ -438,33 +449,30 @@ export async function completeCheckoutPurchase(
       throw validationError("This order is no longer awaiting payment.");
     }
     const { provider } = await resolvePaymentProvider(tx, {
-      gatewayKey: order.gateway_key ?? plan.gatewayKey,
+      gatewayKey: order.gateway_key ?? request.gatewayKey,
     });
     return { provider };
   });
 
-  if ("stored" in prepared) return gatewayResponse(plan, prepared.stored);
+  if ("stored" in prepared) return prepared.stored;
 
   const checkout = await prepared.provider.createCheckout({
     tenantId: ctx.tenantId,
-    paymentOrderId: plan.paymentOrderId,
-    amountCents: plan.amountCents,
-    currency: plan.currency,
-    courseTitle: plan.courseTitle,
-    successUrl: plan.successUrl,
-    cancelUrl: plan.cancelUrl,
-    metadata: {
-      courseId: plan.courseId,
-      membershipId: ctx.actorMembershipId,
-    },
-    idempotencyKey: `atlas-checkout-${plan.paymentOrderId}`,
+    paymentOrderId: request.paymentOrderId,
+    amountCents: request.amountCents,
+    currency: request.currency,
+    courseTitle: request.title,
+    successUrl: request.successUrl,
+    cancelUrl: request.cancelUrl,
+    metadata: request.metadata,
+    idempotencyKey: `atlas-checkout-${request.paymentOrderId}`,
   });
   const session: CheckoutSession = {
     checkoutUrl: checkout.checkoutUrl ?? null,
     clientCheckout: checkout.clientCheckout ?? null,
   };
 
-  const recorded = await withTenantTx(txCtx, async (tx) => {
+  return withTenantTx(txCtx, async (tx) => {
     // Only the first session is recorded; webhooks match on this external id.
     const updated = await tx.$queryRawUnsafe<Array<{ id: string }>>(
       `
@@ -477,19 +485,39 @@ export async function completeCheckoutPurchase(
         and external_id = 'pending_' || id::text
       returning id::text
       `,
-      plan.paymentOrderId,
+      request.paymentOrderId,
       checkout.externalId,
       JSON.stringify(session),
     );
     if (updated[0]) return session;
     const rows = await tx.$queryRawUnsafe<Array<{ metadata_json: unknown }>>(
       `select metadata_json from payment_orders where id = $1::uuid limit 1`,
-      plan.paymentOrderId,
+      request.paymentOrderId,
     );
     return readStoredSession(rows[0]?.metadata_json) ?? session;
   });
+}
 
-  return gatewayResponse(plan, recorded);
+/** The course purchase's second half: the gateway session for its order. */
+export async function completeCheckoutPurchase(
+  plan: CheckoutPurchasePlan,
+  ctx: ServiceCtx,
+): Promise<CheckoutPurchaseResponse> {
+  if (plan.kind === "done") return plan.response;
+  const session = await openGatewaySession(
+    {
+      paymentOrderId: plan.paymentOrderId,
+      gatewayKey: plan.gatewayKey,
+      amountCents: plan.amountCents,
+      currency: plan.currency,
+      title: plan.courseTitle,
+      successUrl: plan.successUrl,
+      cancelUrl: plan.cancelUrl,
+      metadata: { courseId: plan.courseId, membershipId: ctx.actorMembershipId },
+    },
+    ctx,
+  );
+  return gatewayResponse(plan, session);
 }
 
 /** Both halves in sequence, for callers outside a route (the route runs them around its commit). */

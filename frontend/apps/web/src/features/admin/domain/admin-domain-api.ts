@@ -1,6 +1,12 @@
 "use client";
 
+import type {
+  BatchScorecard,
+  ScorecardSettings,
+} from "@atlas/contracts/batch-scorecards/batch-scorecards.schemas";
 import { clientApi } from "../../../lib/client-api";
+
+export type { BatchScorecard, ScorecardSettings };
 
 export type Batch = {
   id: string;
@@ -8,7 +14,35 @@ export type Batch = {
   name: string;
   courseId: string | null;
   status: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  /** Null means no limit (competitor plan #18). */
+  seatLimit: number | null;
+  memberCount: number;
+  /** Seat requests waiting for a decision. */
+  pendingRequestCount: number;
   createdAt: string;
+};
+
+export type BatchSettings = {
+  courseId?: string | null;
+  seatLimit?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+};
+
+export type SeatRequest = {
+  id: string;
+  batchId: string;
+  status: "PENDING" | "APPROVED" | "DECLINED" | "WITHDRAWN";
+  source: "learner" | "application" | "staff";
+  membershipId: string | null;
+  name: string | null;
+  email: string | null;
+  message: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  decidedAt: string | null;
 };
 
 export type Poll = {
@@ -106,7 +140,7 @@ export async function fetchBatches() {
   return clientApi.get<{ data: { items: Batch[] } }>("/api/v1/batches");
 }
 
-export async function createBatch(body: { key: string; name: string }) {
+export async function createBatch(body: { key: string; name: string } & BatchSettings) {
   return clientApi.post<{ data: Batch }>("/api/v1/batches", body, `batch-${body.key}`, {
     successMessage: "Batch created",
   });
@@ -119,7 +153,7 @@ export async function fetchBatch(batchId: string) {
 /** Partial update: send only the fields that changed. */
 export async function updateBatch(
   batchId: string,
-  body: { name?: string; status?: string; metadataJson?: Record<string, unknown> },
+  body: { name?: string; status?: string; metadataJson?: Record<string, unknown> } & BatchSettings,
 ) {
   return clientApi.patch<{ data: Batch }>(
     `/api/v1/batches/${encodeURIComponent(batchId)}`,
@@ -144,6 +178,59 @@ export async function assignBatchMember(batchId: string, membershipId: string) {
     { membershipId },
     `batch-member-${batchId}`,
     { successMessage: "Learner added to the batch" },
+  );
+}
+
+export async function fetchBatchSeatRequests(batchId: string, status: "PENDING" | "DECIDED") {
+  return clientApi.get<{ data: { items: SeatRequest[] } }>(
+    `/api/v1/batches/${encodeURIComponent(batchId)}/seat-requests?status=${status}`,
+  );
+}
+
+export async function decideBatchSeatRequest(
+  requestId: string,
+  body: { decision: "approve" | "decline"; note?: string },
+) {
+  return clientApi.post<{ data: SeatRequest }>(
+    `/api/v1/batch-seat-requests/${encodeURIComponent(requestId)}/decision`,
+    body,
+    `seat-decision-${requestId}`,
+    {
+      successMessage:
+        body.decision === "approve"
+          ? "Seat given. The learner is told."
+          : "Request declined. The learner is told.",
+    },
+  );
+}
+
+export async function fetchBatchScorecard(batchId: string) {
+  return clientApi.get<{ data: BatchScorecard }>(
+    `/api/v1/batches/${encodeURIComponent(batchId)}/scorecard`,
+  );
+}
+
+export async function saveBatchScorecardSettings(batchId: string, settings: ScorecardSettings) {
+  return clientApi.put<{ data: BatchScorecard }>(
+    `/api/v1/batches/${encodeURIComponent(batchId)}/scorecard`,
+    settings,
+    `scorecard-settings-${batchId}`,
+    { successMessage: "Scorecard saved" },
+  );
+}
+
+export async function saveBatchScorecardMarks(
+  batchId: string,
+  body: {
+    membershipId: string;
+    marks: Array<{ criterionKey: string; score: number | null; note?: string | null }>;
+  },
+) {
+  return clientApi.put<{ data: BatchScorecard }>(
+    `/api/v1/batches/${encodeURIComponent(batchId)}/scorecard/marks`,
+    body,
+    `scorecard-marks-${batchId}-${body.membershipId}`,
+    { successMessage: "Marks saved" },
   );
 }
 

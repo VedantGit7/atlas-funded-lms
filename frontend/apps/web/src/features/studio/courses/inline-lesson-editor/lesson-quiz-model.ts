@@ -20,6 +20,7 @@ export type DraftQuestion = Pick<
 
 export const DEFAULT_QUIZ_SETTINGS: LessonQuizSettings = {
   attemptsAllowed: 3,
+  retakeWaitHours: 0,
   timeLimitSeconds: null,
   passMarkPercent: 70,
   shuffleItems: false,
@@ -156,6 +157,15 @@ export function quizDraftProblem(
   }
   if (!(settings.attemptsAllowed >= 1 && settings.attemptsAllowed <= 100)) {
     return "Attempts must be from 1 to 100.";
+  }
+  if (
+    !(
+      Number.isInteger(settings.retakeWaitHours) &&
+      settings.retakeWaitHours >= 0 &&
+      settings.retakeWaitHours <= 720
+    )
+  ) {
+    return "The wait between attempts is whole hours from 0 to 720 (30 days).";
   }
   if (
     settings.timeLimitSeconds != null &&

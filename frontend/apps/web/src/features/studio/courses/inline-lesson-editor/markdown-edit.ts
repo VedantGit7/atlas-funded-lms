@@ -103,12 +103,34 @@ export function insertLink(value: string, start: number, end: number): MarkdownE
   return { value: next, start: urlStart, end: urlStart + "https://".length };
 }
 
+/**
+ * Links the selected word to a glossary term (competitor plan #3): the term's
+ * address is guessed from the word and left selected to correct.
+ */
+export function insertGlossaryLink(value: string, start: number, end: number): MarkdownEdit {
+  const label = value.slice(start, end).trim() || "term";
+  const slug =
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "term";
+  const markdown = `[${label}](glossary:${slug})`;
+  const next = value.slice(0, start) + markdown + value.slice(end);
+  const slugStart = start + label.length + "](glossary:".length + 1;
+  return { value: next, start: slugStart, end: slugStart + slug.length };
+}
+
 export const TABLE_TEMPLATE = [
   "| Column 1 | Column 2 | Column 3 |",
   "| --- | --- | --- |",
   "| Cell | Cell | Cell |",
   "| Cell | Cell | Cell |",
 ].join("\n");
+
+/** A lesson's summary box: a quote that starts with "Key points". */
+export const KEY_POINTS_TEMPLATE = ["> **Key points**", "> - First point", "> - Second point"].join(
+  "\n",
+);
 
 /** `![alt](source)` with brackets in the alt text removed, so the link stays valid. */
 export function imageMarkdown(alt: string, source: string): string {

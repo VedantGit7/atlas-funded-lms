@@ -1,3 +1,5 @@
+import { WHATSAPP_NOTICE_REQUESTED_EVENT } from "../server/whatsapp/whatsapp-notices.events";
+import { whatsappNoticeOutboxHandlers } from "../server/whatsapp/whatsapp-notices.worker";
 import type { OutboxHandler } from "@atlas/events/services/outbox-worker.service";
 import { MARKETING_WORKFLOW_EMAIL_REQUESTED_EVENT } from "../server/marketing-workflows/marketing-workflow-email.events";
 import { marketingWorkflowEmailOutboxHandlers } from "../server/marketing-workflows/marketing-workflow-email.worker";
@@ -9,6 +11,10 @@ import {
   LIVE_CLASS_EMAIL_REQUESTED_EVENT,
   liveClassEmailOutboxHandlers,
 } from "../server/lessons/live-class-reminders";
+import {
+  BATCH_SEAT_EMAIL_REQUESTED_EVENT,
+  batchSeatEmailOutboxHandlers,
+} from "../server/batch-seats/batch-seat-email";
 import { withPostHogProductHandlers } from "@atlas/observability/posthog/outbox-mapper";
 import {
   LEARNER_NOTIFICATION_SOURCE_EVENTS,
@@ -324,6 +330,10 @@ export function createMarketingWorkflowOutboxConsumers(): Record<string, OutboxH
   appendHandlers(map, MARKETING_EVENT_EMAIL_REQUESTED_EVENT, marketingEventEmailOutboxHandlers);
   // Live class reminder emails (S3.6).
   appendHandlers(map, LIVE_CLASS_EMAIL_REQUESTED_EVENT, liveClassEmailOutboxHandlers);
+  // Seat decisions for applicants who have no account (competitor plan #19).
+  appendHandlers(map, BATCH_SEAT_EMAIL_REQUESTED_EVENT, batchSeatEmailOutboxHandlers);
+  // Learner notices by WhatsApp, for learners who agreed (competitor plan #16, #18).
+  appendHandlers(map, WHATSAPP_NOTICE_REQUESTED_EVENT, whatsappNoticeOutboxHandlers);
 
   return map;
 }

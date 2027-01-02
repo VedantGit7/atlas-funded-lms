@@ -100,6 +100,8 @@ export default async function HomePage({
           logoUrl={branding.logoLightUrl ?? branding.logoDarkUrl ?? null}
           affiliateEnabled={extras.affiliateEnabled}
           supportEmail={extras.supportEmail}
+          glossaryAvailable={extras.glossaryAvailable}
+          resultsAvailable={extras.resultsAvailable}
         />
       </PublicSiteShell>
     );

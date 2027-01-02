@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { whatsappTemplateFieldCount } from "@atlas/contracts/whatsapp/whatsapp.schemas";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { ClientApiError, clientApi, toast } from "../../../lib/client-api";
@@ -12,7 +13,14 @@ import {
   manageSecondaryButtonClassName,
   manageStatusChipClassName,
 } from "../manage/manage-ui-shared";
-import { WHATSAPP_LIST_HREF, type TemplateDto, type WhatsappHeaderType } from "./whatsapp-shared";
+import {
+  WHATSAPP_LIST_HREF,
+  WHATSAPP_NOTICES_HREF,
+  type TemplateDto,
+  type WhatsappHeaderType,
+} from "./whatsapp-shared";
+
+type TemplateCategory = "MARKETING" | "UTILITY";
 
 type TemplatesResponse = { data: { items: TemplateDto[] } };
 type TemplateResponse = { data: TemplateDto };
@@ -36,6 +44,8 @@ export function WhatsappTemplatesPanel() {
   const [busy, setBusy] = useState(false);
 
   const [name, setName] = useState("");
+  const [category, setCategory] = useState<TemplateCategory>("MARKETING");
+  const [examples, setExamples] = useState<string[]>([]);
   const [headerType, setHeaderType] = useState<WhatsappHeaderType>("NONE");
   const [headerText, setHeaderText] = useState("");
   const [headerImageUrl, setHeaderImageUrl] = useState("");
@@ -43,6 +53,9 @@ export function WhatsappTemplatesPanel() {
   const [footer, setFooter] = useState("");
   const [buttonText, setButtonText] = useState("");
   const [buttonUrl, setButtonUrl] = useState("");
+
+  // null when the fields skip a number ({{1}} then {{3}}).
+  const fieldCount = useMemo(() => whatsappTemplateFieldCount(body), [body]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,6 +78,8 @@ export function WhatsappTemplatesPanel() {
 
   function resetForm() {
     setName("");
+    setCategory("MARKETING");
+    setExamples([]);
     setHeaderType("NONE");
     setHeaderText("");
     setHeaderImageUrl("");
@@ -82,6 +97,17 @@ export function WhatsappTemplatesPanel() {
     }
     if (!body.trim()) {
       toast.error("Body is required.");
+      return;
+    }
+    if (fieldCount === null) {
+      toast.error("Number the fill-in fields {{1}}, {{2}}, {{3}} and so on, with none missed.");
+      return;
+    }
+    const bodyExamples = Array.from({ length: fieldCount }, (_, index) =>
+      (examples[index] ?? "").trim(),
+    );
+    if (bodyExamples.some((example) => !example)) {
+      toast.error("Give an example for each fill-in field. Meta needs them to review it.");
       return;
     }
     if (headerType === "TEXT" && !headerText.trim()) {
@@ -108,13 +134,14 @@ export function WhatsappTemplatesPanel() {
         "/api/v1/marketing/whatsapp/templates",
         {
           name: trimmedName,
-          category: "MARKETING",
+          category,
           headerType,
           headerText: headerType === "TEXT" ? headerText.trim() : null,
           headerImageUrl: headerType === "IMAGE" ? headerImageUrl.trim() : null,
           body: body.trim(),
           footer: footer.trim() || null,
           buttons,
+          bodyExamples,
         },
         "whatsapp-template-create",
       );
@@ -141,6 +168,15 @@ export function WhatsappTemplatesPanel() {
           <h1 className={managePageTitleClassName}>WhatsApp Templates</h1>
           <p className={`${managePageDescClassName} max-w-2xl`}>
             Create and manage message templates. Mock mode auto-approves templates for testing.
+            Templates with fill-in fields are for{" "}
+            <Link
+              href={WHATSAPP_NOTICES_HREF}
+              prefetch={false}
+              className="font-medium text-[var(--admin-primary)] underline underline-offset-2"
+            >
+              learner notices
+            </Link>
+            .
           </p>
         </div>
         {!showCreate ? (
@@ -184,6 +220,23 @@ export function WhatsappTemplatesPanel() {
             />
             <span className="mt-1 block text-xs text-[var(--admin-on-surface-variant)]">
               Lowercase letters, numbers, and underscores only.
+            </span>
+          </label>
+          <label className="block">
+            <span className={LABEL_CLASS}>Category</span>
+            <select
+              value={category}
+              disabled={busy}
+              onChange={(event) => {
+                setCategory(event.target.value as TemplateCategory);
+              }}
+              className={FIELD_CLASS}
+            >
+              <option value="MARKETING">Marketing: offers and news</option>
+              <option value="UTILITY">Utility: notices about the learner&apos;s own account</option>
+            </select>
+            <span className="mt-1 block text-xs text-[var(--admin-on-surface-variant)]">
+              Meta checks the category. Seat decisions and reward codes are Utility.
             </span>
           </label>
           <label className="block">
@@ -243,8 +296,44 @@ export function WhatsappTemplatesPanel() {
               }}
               className={FIELD_CLASS}
               placeholder="Hello {{1}}, check out our latest offer!"
+              aria-describedby="whatsapp-template-body-help"
             />
+            <span
+              id="whatsapp-template-body-help"
+              className={`mt-1 block text-xs ${fieldCount === null ? "text-[var(--admin-danger)]" : "text-[var(--admin-on-surface-variant)]"}`}
+            >
+              {fieldCount === null
+                ? "Number the fill-in fields {{1}}, {{2}}, {{3}} and so on, with none missed."
+                : "Write {{1}}, {{2}} and so on where a notice fills in its own words, such as a reward code."}
+            </span>
           </label>
+          {fieldCount !== null && fieldCount > 0 ? (
+            <fieldset className="space-y-3 rounded-lg border border-[var(--admin-border)] p-4">
+              <legend className="px-1 text-sm font-medium text-[var(--admin-on-surface)]">
+                Examples for Meta&apos;s review
+              </legend>
+              {Array.from({ length: fieldCount }, (_, index) => (
+                <label key={index} className="block">
+                  <span className={LABEL_CLASS}>{`Example for {{${String(index + 1)}}}`}</span>
+                  <input
+                    type="text"
+                    value={examples[index] ?? ""}
+                    maxLength={200}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setExamples((current) => {
+                        const next = [...current];
+                        next[index] = value;
+                        return next;
+                      });
+                    }}
+                    className={FIELD_CLASS}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <label className="block">
             <span className={LABEL_CLASS}>Footer (optional)</span>
             <input

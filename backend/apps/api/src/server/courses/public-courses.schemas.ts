@@ -54,6 +54,8 @@ export const publicCourseOutlineLessonSchema = z.object({
   position: z.number().int(),
   durationSeconds: z.number().int().nullable(),
   lessonType: z.string().nullable(),
+  /** A free preview lesson: visitors can read it at /courses/{id}/lessons/{lessonId}. */
+  isPreview: z.boolean(),
 });
 
 export const publicCourseOutlineModuleSchema = learnerOutlineModuleSchema

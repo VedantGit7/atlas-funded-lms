@@ -93,6 +93,7 @@ export function MarkCompleteButton({
     mediaDurationSeconds,
     medium,
     livePhase,
+    drillGate,
   } = useLessonProgress();
 
   if (progress.status === "completed") {
@@ -115,6 +116,10 @@ export function MarkCompleteButton({
           : "Pass the quiz to complete this lesson."}
       </p>
     );
+  }
+
+  if (drillGate) {
+    return <p className="text-sm text-muted-foreground">Pass the drill to complete this lesson.</p>;
   }
 
   const media = progress.media ?? null;

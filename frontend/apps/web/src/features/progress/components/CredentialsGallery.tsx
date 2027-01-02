@@ -6,6 +6,7 @@ import { Award, Check, Medal, ShieldCheck, Share2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { z } from "zod";
 import type { certificateDtoSchema } from "@atlas/contracts/certificates/certificate.dto";
+import { certificateTitle } from "../../certificates/certificates-view";
 import { formatFullDate } from "../progress-view";
 
 type CertificateDto = z.infer<typeof certificateDtoSchema>;
@@ -26,7 +27,7 @@ function CredentialCard({ certificate, index }: { certificate: CertificateDto; i
     const url = certificate.verificationUrl;
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: certificate.templateName, url });
+        await navigator.share({ title: certificateTitle(certificate), url });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -62,7 +63,9 @@ function CredentialCard({ certificate, index }: { certificate: CertificateDto; i
       <div className="p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-foreground">{certificate.templateName}</h3>
+            <h3 className="text-base font-semibold text-foreground">
+              {certificateTitle(certificate)}
+            </h3>
             <p className="mt-1 text-[11px] text-muted-foreground">ID: {certificate.credentialId}</p>
           </div>
           {certificate.status !== "issued" ? (

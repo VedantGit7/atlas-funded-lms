@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
-import { SHOW_PRICING } from "./landing-data";
+import { DEFAULT_SECTION_VISIBILITY, type HomePageSectionVisibility } from "./home-page-sections";
 
 type FooterLink = { label: string; href: string };
 
@@ -11,6 +11,12 @@ type LandingFooterProps = {
   diagnosticAvailable: boolean;
   affiliateEnabled: boolean;
   supportEmail: string | null;
+  /** Published glossary terms exist; the Glossary link shows only then. */
+  glossaryAvailable?: boolean;
+  /** Approved learner results exist; the Results link shows only then. */
+  resultsAvailable?: boolean;
+  /** Home page sections that are on; links to switched-off ones are left out. */
+  sections?: HomePageSectionVisibility;
 };
 
 /**
@@ -26,6 +32,9 @@ export function LandingFooter({
   diagnosticAvailable,
   affiliateEnabled,
   supportEmail,
+  glossaryAvailable = false,
+  resultsAvailable = false,
+  sections = DEFAULT_SECTION_VISIBILITY,
 }: LandingFooterProps) {
   const columns: Array<{ title: string; links: FooterLink[] }> = [
     {
@@ -34,15 +43,17 @@ export function LandingFooter({
         ...(diagnosticAvailable ? [{ label: "Free Diagnostic", href: "/diagnostic" }] : []),
         { label: "Free Tools", href: "/tools" },
         { label: "Courses", href: "/courses" },
-        ...(SHOW_PRICING ? [{ label: "Pricing", href: "/#pricing" }] : []),
+        ...(glossaryAvailable ? [{ label: "Glossary", href: "/glossary" }] : []),
+        ...(resultsAvailable ? [{ label: "Results", href: "/results" }] : []),
+        ...(sections.pricing ? [{ label: "Pricing", href: "/#pricing" }] : []),
       ],
     },
     {
       title: "Academy",
       links: [
-        { label: "About", href: "/#about" },
+        ...(sections.whoItsFor ? [{ label: "About", href: "/#about" }] : []),
         ...(affiliateEnabled ? [{ label: "Affiliate Program", href: "/affiliate" }] : []),
-        { label: "FAQ", href: "/#faq" },
+        ...(sections.faq ? [{ label: "FAQ", href: "/#faq" }] : []),
         ...(supportEmail ? [{ label: "Contact", href: `mailto:${supportEmail}` }] : []),
       ],
     },

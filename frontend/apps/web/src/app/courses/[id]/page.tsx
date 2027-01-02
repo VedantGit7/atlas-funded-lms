@@ -7,6 +7,8 @@ import {
 } from "../../../features/courses/course-being-updated";
 import { CourseDetail } from "../../../features/courses/course-detail";
 import { CourseCouponChecker } from "../../../features/courses/CourseCouponChecker";
+import { CourseBatchesCard } from "../../../features/courses/CourseBatchesCard";
+import type { CourseBatchesResponse } from "@atlas/contracts/batch-seats/batch-seats.schemas";
 import { CourseStorePricing } from "../../../features/courses/CourseStorePricing";
 import { ServerApiError, serverApi } from "../../../lib/server-api";
 import { hasSignedInViewer } from "../../../lib/server/viewer-session";
@@ -78,6 +80,12 @@ export default async function CourseDetailPage({ params, searchParams }: CourseD
             )
             .catch(() => 0)
         : 0;
+    // The course's batches and seats (competitor plan #18); the page loads
+    // without them if they can't be read.
+    const batches = await serverApi
+      .get<CourseBatchesResponse>(`/api/v1/courses/${id}/batches`)
+      .then((response) => response.data.items)
+      .catch(() => []);
 
     return (
       <PageGate state="ready" title={course.data.title}>
@@ -92,6 +100,7 @@ export default async function CourseDetailPage({ params, searchParams }: CourseD
         {course.data.accessTier === "PAID" && course.data.enrollmentStatus !== "enrolled" ? (
           <CourseCouponChecker courseId={id} />
         ) : null}
+        {batches.length > 0 ? <CourseBatchesCard courseId={id} initialBatches={batches} /> : null}
         <CourseStorePricing courseId={id} />
       </PageGate>
     );

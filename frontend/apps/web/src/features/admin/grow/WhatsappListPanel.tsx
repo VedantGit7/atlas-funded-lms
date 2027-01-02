@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   Unplug,
+  BellRing,
 } from "lucide-react";
 import { ClientApiError, clientApi, toast } from "../../../lib/client-api";
 import { generalSettingsBackLinkClassName } from "../general-settings/general-settings-shared";
@@ -31,6 +32,7 @@ import {
   formatWhatsappDateTime,
   WHATSAPP_CREATE_HREF,
   WHATSAPP_INBOX_HREF,
+  WHATSAPP_NOTICES_HREF,
   WHATSAPP_TEMPLATES_HREF,
   whatsappCampaignHref,
   type CampaignDto,
@@ -589,6 +591,18 @@ export function WhatsappListPanel() {
                 >
                   <Inbox className="h-4 w-4" aria-hidden="true" />
                   Team Inbox
+                </Link>
+                <Link
+                  href={WHATSAPP_NOTICES_HREF}
+                  prefetch={false}
+                  role="menuitem"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-[var(--admin-surface-high)]"
+                  onClick={() => {
+                    setMoreOpen(false);
+                  }}
+                >
+                  <BellRing className="h-4 w-4" aria-hidden="true" />
+                  Learner notices
                 </Link>
                 <button
                   type="button"

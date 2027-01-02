@@ -30,6 +30,7 @@ export type BatchMembershipMinAggregateOutputType = {
   batch_id: string | null
   membership_id: string | null
   joined_at: Date | null
+  scorecard_passed_at: Date | null
   created_at: Date | null
   updated_at: Date | null
 }
@@ -40,6 +41,7 @@ export type BatchMembershipMaxAggregateOutputType = {
   batch_id: string | null
   membership_id: string | null
   joined_at: Date | null
+  scorecard_passed_at: Date | null
   created_at: Date | null
   updated_at: Date | null
 }
@@ -50,6 +52,7 @@ export type BatchMembershipCountAggregateOutputType = {
   batch_id: number
   membership_id: number
   joined_at: number
+  scorecard_passed_at: number
   created_at: number
   updated_at: number
   _all: number
@@ -62,6 +65,7 @@ export type BatchMembershipMinAggregateInputType = {
   batch_id?: true
   membership_id?: true
   joined_at?: true
+  scorecard_passed_at?: true
   created_at?: true
   updated_at?: true
 }
@@ -72,6 +76,7 @@ export type BatchMembershipMaxAggregateInputType = {
   batch_id?: true
   membership_id?: true
   joined_at?: true
+  scorecard_passed_at?: true
   created_at?: true
   updated_at?: true
 }
@@ -82,6 +87,7 @@ export type BatchMembershipCountAggregateInputType = {
   batch_id?: true
   membership_id?: true
   joined_at?: true
+  scorecard_passed_at?: true
   created_at?: true
   updated_at?: true
   _all?: true
@@ -165,6 +171,7 @@ export type BatchMembershipGroupByOutputType = {
   batch_id: string
   membership_id: string
   joined_at: Date
+  scorecard_passed_at: Date | null
   created_at: Date
   updated_at: Date
   _count: BatchMembershipCountAggregateOutputType | null
@@ -196,6 +203,7 @@ export type BatchMembershipWhereInput = {
   batch_id?: Prisma.UuidFilter<"BatchMembership"> | string
   membership_id?: Prisma.UuidFilter<"BatchMembership"> | string
   joined_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
+  scorecard_passed_at?: Prisma.DateTimeNullableFilter<"BatchMembership"> | Date | string | null
   created_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
   batch?: Prisma.XOR<Prisma.BatchScalarRelationFilter, Prisma.BatchWhereInput>
@@ -208,6 +216,7 @@ export type BatchMembershipOrderByWithRelationInput = {
   batch_id?: Prisma.SortOrder
   membership_id?: Prisma.SortOrder
   joined_at?: Prisma.SortOrder
+  scorecard_passed_at?: Prisma.SortOrderInput | Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
   batch?: Prisma.BatchOrderByWithRelationInput
@@ -224,6 +233,7 @@ export type BatchMembershipWhereUniqueInput = Prisma.AtLeast<{
   batch_id?: Prisma.UuidFilter<"BatchMembership"> | string
   membership_id?: Prisma.UuidFilter<"BatchMembership"> | string
   joined_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
+  scorecard_passed_at?: Prisma.DateTimeNullableFilter<"BatchMembership"> | Date | string | null
   created_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
   batch?: Prisma.XOR<Prisma.BatchScalarRelationFilter, Prisma.BatchWhereInput>
@@ -236,6 +246,7 @@ export type BatchMembershipOrderByWithAggregationInput = {
   batch_id?: Prisma.SortOrder
   membership_id?: Prisma.SortOrder
   joined_at?: Prisma.SortOrder
+  scorecard_passed_at?: Prisma.SortOrderInput | Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
   _count?: Prisma.BatchMembershipCountOrderByAggregateInput
@@ -252,6 +263,7 @@ export type BatchMembershipScalarWhereWithAggregatesInput = {
   batch_id?: Prisma.UuidWithAggregatesFilter<"BatchMembership"> | string
   membership_id?: Prisma.UuidWithAggregatesFilter<"BatchMembership"> | string
   joined_at?: Prisma.DateTimeWithAggregatesFilter<"BatchMembership"> | Date | string
+  scorecard_passed_at?: Prisma.DateTimeNullableWithAggregatesFilter<"BatchMembership"> | Date | string | null
   created_at?: Prisma.DateTimeWithAggregatesFilter<"BatchMembership"> | Date | string
   updated_at?: Prisma.DateTimeWithAggregatesFilter<"BatchMembership"> | Date | string
 }
@@ -259,6 +271,7 @@ export type BatchMembershipScalarWhereWithAggregatesInput = {
 export type BatchMembershipCreateInput = {
   id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
   batch: Prisma.BatchCreateNestedOneWithoutMembershipsInput
@@ -271,6 +284,7 @@ export type BatchMembershipUncheckedCreateInput = {
   batch_id: string
   membership_id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
 }
@@ -278,6 +292,7 @@ export type BatchMembershipUncheckedCreateInput = {
 export type BatchMembershipUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   batch?: Prisma.BatchUpdateOneRequiredWithoutMembershipsNestedInput
@@ -290,6 +305,7 @@ export type BatchMembershipUncheckedUpdateInput = {
   batch_id?: Prisma.StringFieldUpdateOperationsInput | string
   membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -300,6 +316,7 @@ export type BatchMembershipCreateManyInput = {
   batch_id: string
   membership_id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
 }
@@ -307,6 +324,7 @@ export type BatchMembershipCreateManyInput = {
 export type BatchMembershipUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -317,6 +335,7 @@ export type BatchMembershipUncheckedUpdateManyInput = {
   batch_id?: Prisma.StringFieldUpdateOperationsInput | string
   membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -343,6 +362,7 @@ export type BatchMembershipCountOrderByAggregateInput = {
   batch_id?: Prisma.SortOrder
   membership_id?: Prisma.SortOrder
   joined_at?: Prisma.SortOrder
+  scorecard_passed_at?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
@@ -353,6 +373,7 @@ export type BatchMembershipMaxOrderByAggregateInput = {
   batch_id?: Prisma.SortOrder
   membership_id?: Prisma.SortOrder
   joined_at?: Prisma.SortOrder
+  scorecard_passed_at?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
@@ -363,6 +384,7 @@ export type BatchMembershipMinOrderByAggregateInput = {
   batch_id?: Prisma.SortOrder
   membership_id?: Prisma.SortOrder
   joined_at?: Prisma.SortOrder
+  scorecard_passed_at?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
   updated_at?: Prisma.SortOrder
 }
@@ -454,6 +476,7 @@ export type BatchMembershipUncheckedUpdateManyWithoutBatchNestedInput = {
 export type BatchMembershipCreateWithoutMembershipInput = {
   id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
   batch: Prisma.BatchCreateNestedOneWithoutMembershipsInput
@@ -463,6 +486,7 @@ export type BatchMembershipUncheckedCreateWithoutMembershipInput = {
   id: string
   batch_id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
 }
@@ -502,6 +526,7 @@ export type BatchMembershipScalarWhereInput = {
   batch_id?: Prisma.UuidFilter<"BatchMembership"> | string
   membership_id?: Prisma.UuidFilter<"BatchMembership"> | string
   joined_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
+  scorecard_passed_at?: Prisma.DateTimeNullableFilter<"BatchMembership"> | Date | string | null
   created_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
   updated_at?: Prisma.DateTimeFilter<"BatchMembership"> | Date | string
 }
@@ -509,6 +534,7 @@ export type BatchMembershipScalarWhereInput = {
 export type BatchMembershipCreateWithoutBatchInput = {
   id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
   membership: Prisma.MembershipCreateNestedOneWithoutBatch_membershipsInput
@@ -519,6 +545,7 @@ export type BatchMembershipUncheckedCreateWithoutBatchInput = {
   tenant_id: string
   membership_id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
 }
@@ -553,6 +580,7 @@ export type BatchMembershipCreateManyMembershipInput = {
   id: string
   batch_id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
 }
@@ -560,6 +588,7 @@ export type BatchMembershipCreateManyMembershipInput = {
 export type BatchMembershipUpdateWithoutMembershipInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   batch?: Prisma.BatchUpdateOneRequiredWithoutMembershipsNestedInput
@@ -569,6 +598,7 @@ export type BatchMembershipUncheckedUpdateWithoutMembershipInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   batch_id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -577,6 +607,7 @@ export type BatchMembershipUncheckedUpdateManyWithoutMembershipInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   batch_id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -586,6 +617,7 @@ export type BatchMembershipCreateManyBatchInput = {
   tenant_id: string
   membership_id: string
   joined_at?: Date | string
+  scorecard_passed_at?: Date | string | null
   created_at?: Date | string
   updated_at?: Date | string
 }
@@ -593,6 +625,7 @@ export type BatchMembershipCreateManyBatchInput = {
 export type BatchMembershipUpdateWithoutBatchInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   membership?: Prisma.MembershipUpdateOneRequiredWithoutBatch_membershipsNestedInput
@@ -603,6 +636,7 @@ export type BatchMembershipUncheckedUpdateWithoutBatchInput = {
   tenant_id?: Prisma.StringFieldUpdateOperationsInput | string
   membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -612,6 +646,7 @@ export type BatchMembershipUncheckedUpdateManyWithoutBatchInput = {
   tenant_id?: Prisma.StringFieldUpdateOperationsInput | string
   membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   joined_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  scorecard_passed_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -624,6 +659,7 @@ export type BatchMembershipSelect<ExtArgs extends runtime.Types.Extensions.Inter
   batch_id?: boolean
   membership_id?: boolean
   joined_at?: boolean
+  scorecard_passed_at?: boolean
   created_at?: boolean
   updated_at?: boolean
   batch?: boolean | Prisma.BatchDefaultArgs<ExtArgs>
@@ -636,6 +672,7 @@ export type BatchMembershipSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   batch_id?: boolean
   membership_id?: boolean
   joined_at?: boolean
+  scorecard_passed_at?: boolean
   created_at?: boolean
   updated_at?: boolean
   batch?: boolean | Prisma.BatchDefaultArgs<ExtArgs>
@@ -648,6 +685,7 @@ export type BatchMembershipSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   batch_id?: boolean
   membership_id?: boolean
   joined_at?: boolean
+  scorecard_passed_at?: boolean
   created_at?: boolean
   updated_at?: boolean
   batch?: boolean | Prisma.BatchDefaultArgs<ExtArgs>
@@ -660,11 +698,12 @@ export type BatchMembershipSelectScalar = {
   batch_id?: boolean
   membership_id?: boolean
   joined_at?: boolean
+  scorecard_passed_at?: boolean
   created_at?: boolean
   updated_at?: boolean
 }
 
-export type BatchMembershipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "batch_id" | "membership_id" | "joined_at" | "created_at" | "updated_at", ExtArgs["result"]["batchMembership"]>
+export type BatchMembershipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "batch_id" | "membership_id" | "joined_at" | "scorecard_passed_at" | "created_at" | "updated_at", ExtArgs["result"]["batchMembership"]>
 export type BatchMembershipInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   batch?: boolean | Prisma.BatchDefaultArgs<ExtArgs>
   membership?: boolean | Prisma.MembershipDefaultArgs<ExtArgs>
@@ -690,6 +729,10 @@ export type $BatchMembershipPayload<ExtArgs extends runtime.Types.Extensions.Int
     batch_id: string
     membership_id: string
     joined_at: Date
+    /**
+     * When the scorecard average first reached the pass mark (competitor plan #20).
+     */
+    scorecard_passed_at: Date | null
     created_at: Date
     updated_at: Date
   }, ExtArgs["result"]["batchMembership"]>
@@ -1122,6 +1165,7 @@ export interface BatchMembershipFieldRefs {
   readonly batch_id: Prisma.FieldRef<"BatchMembership", 'String'>
   readonly membership_id: Prisma.FieldRef<"BatchMembership", 'String'>
   readonly joined_at: Prisma.FieldRef<"BatchMembership", 'DateTime'>
+  readonly scorecard_passed_at: Prisma.FieldRef<"BatchMembership", 'DateTime'>
   readonly created_at: Prisma.FieldRef<"BatchMembership", 'DateTime'>
   readonly updated_at: Prisma.FieldRef<"BatchMembership", 'DateTime'>
 }

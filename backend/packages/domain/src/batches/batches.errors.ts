@@ -8,6 +8,15 @@ export function batchNotFound(): AtlasHttpError {
   });
 }
 
+/** Every seat is taken (competitor plan #18). */
+export function batchFull(): AtlasHttpError {
+  return new AtlasHttpError({
+    code: "VALIDATION_ERROR",
+    status: 409,
+    message: "This batch is full. Raise its seat limit first.",
+  });
+}
+
 export function duplicateBatchKey(): AtlasHttpError {
   return new AtlasHttpError({
     code: "VALIDATION_ERROR",

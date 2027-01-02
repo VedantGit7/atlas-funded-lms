@@ -110,6 +110,14 @@ export function assertAllowedMimeType(args: { purpose: AssetPurpose; contentType
     return;
   }
 
+  // Results wall proof: raster screenshots only, nothing a browser would run.
+  if (args.purpose === "results.proof") {
+    if (!OG_IMAGE_MIME_TYPES.has(contentType)) {
+      throw new Error("UNSUPPORTED_RESULTS_PROOF_TYPE");
+    }
+    return;
+  }
+
   if (args.purpose === "attempt.answer") {
     if (!ATTEMPT_ANSWER_MIME_TYPES.has(contentType)) {
       throw new Error("UNSUPPORTED_ATTEMPT_ANSWER_TYPE");

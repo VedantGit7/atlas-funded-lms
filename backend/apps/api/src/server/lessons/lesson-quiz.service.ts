@@ -105,6 +105,7 @@ async function findLessonAssessment(
 function settingsOf(config: AssessmentConfig): LessonQuizSettings {
   return {
     attemptsAllowed: config.attemptsAllowed,
+    retakeWaitHours: config.retakeWaitHours,
     timeLimitSeconds: config.timeLimitSeconds ?? null,
     passMarkPercent: config.passMarkPercent,
     shuffleItems: config.shuffleItems,
@@ -249,6 +250,7 @@ export async function saveLessonAssessment(
   const settings = input.settings;
   const config = AssessmentConfigSchema.parse({
     attemptsAllowed: settings.attemptsAllowed,
+    retakeWaitHours: settings.retakeWaitHours,
     ...(settings.timeLimitSeconds != null ? { timeLimitSeconds: settings.timeLimitSeconds } : {}),
     passMarkPercent: settings.passMarkPercent,
     shuffleItems: settings.shuffleItems,

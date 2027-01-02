@@ -22,6 +22,12 @@ export const AssetPurposeSchema = z.enum([
   "course.cover",
   /** A learner's file answering an upload question (S3.4c). Private. */
   "attempt.answer",
+  /**
+   * A learner's proof for the results wall (competitor plan #17): a screenshot
+   * staff check before the result goes on the wall. Private: it often shows
+   * account details, so it is never on the public page.
+   */
+  "results.proof",
 ]);
 
 export const AssetStatusSchema = z.enum(["PENDING_UPLOAD", "READY", "FAILED", "DELETED"]);

@@ -15,13 +15,21 @@ export type AutomationDraft = {
   status: RuleDto["status"];
   conditionType: "always" | "assessmentPassed";
   minScore: number;
-  actionType: "notification.request" | "certificate.issue";
+  actionType: "notification.request" | "certificate.issue" | "coupon.issue_personal";
   templateKey: string;
   membershipIdField: "membershipId" | "learnerMembershipId";
   certificateTemplateId: string;
   recipientMembershipIdField: "membershipId" | "learnerMembershipId";
   sourceType: "course" | "learning_path" | "assessment";
   sourceIdField: string;
+  /** Reward code (competitor plan #16). */
+  rewardName: string;
+  rewardDiscountType: "PERCENT" | "FIXED";
+  /** Percent, or the amount in the currency's main unit (dollars, rupees). */
+  rewardDiscountValue: number;
+  rewardCurrency: string;
+  rewardValidDays: number;
+  rewardCodePrefix: string;
 };
 
 export type AutomationDraftValidationResult =
@@ -36,6 +44,21 @@ export function buildAutomationConditionJson(draft: AutomationDraft) {
 }
 
 export function buildAutomationActionJson(draft: AutomationDraft) {
+  if (draft.actionType === "coupon.issue_personal") {
+    const percent = draft.rewardDiscountType === "PERCENT";
+    return {
+      type: "coupon.issue_personal",
+      name: draft.rewardName.trim(),
+      discountType: draft.rewardDiscountType,
+      discountValue: percent
+        ? Math.round(draft.rewardDiscountValue)
+        : Math.round(draft.rewardDiscountValue * 100),
+      currency: draft.rewardCurrency.trim().toUpperCase(),
+      validDays: Math.round(draft.rewardValidDays),
+      codePrefix: draft.rewardCodePrefix.trim().toUpperCase(),
+      membershipIdField: draft.membershipIdField,
+    };
+  }
   if (draft.actionType === "certificate.issue") {
     return {
       type: "certificate.issue",
@@ -110,6 +133,38 @@ export function validateAutomationDraft(draft: AutomationDraft): AutomationDraft
     }
   }
 
+  if (draft.actionType === "coupon.issue_personal") {
+    if (!draft.rewardName.trim()) {
+      return { ok: false, field: "rewardName", message: "Give the reward a name." };
+    }
+    const percent = draft.rewardDiscountType === "PERCENT";
+    if (
+      !Number.isFinite(draft.rewardDiscountValue) ||
+      draft.rewardDiscountValue <= 0 ||
+      (percent && draft.rewardDiscountValue > 100)
+    ) {
+      return {
+        ok: false,
+        field: "rewardDiscountValue",
+        message: percent ? "Use a percent from 1 to 100." : "Use an amount above 0.",
+      };
+    }
+    if (
+      !Number.isInteger(draft.rewardValidDays) ||
+      draft.rewardValidDays < 1 ||
+      draft.rewardValidDays > 365
+    ) {
+      return { ok: false, field: "rewardValidDays", message: "Use 1 to 365 days." };
+    }
+    if (!/^[A-Z0-9]{2,12}$/.test(draft.rewardCodePrefix.trim().toUpperCase())) {
+      return {
+        ok: false,
+        field: "rewardCodePrefix",
+        message: "Use 2 to 12 letters or numbers, such as PASSED.",
+      };
+    }
+  }
+
   try {
     parseAutomationAction(buildAutomationActionJson(draft));
   } catch (error) {
@@ -138,7 +193,7 @@ export function formatRuleCode(rule: RuleDto): string {
 export function formatTriggerLabel(trigger: string): string {
   return trigger
     .split(".")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).replace(/_/g, " "))
     .join(" ");
 }
 
@@ -199,6 +254,9 @@ export function summarizeAction(rule: RuleDto): string {
     const action = parseAutomationAction(rule.actionJson);
     if (action.type === "certificate.issue") {
       return "Issue certificate";
+    }
+    if (action.type === "coupon.issue_personal") {
+      return "Give a reward code";
     }
     return `Notify via ${action.templateKey}`;
   } catch {

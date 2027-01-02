@@ -1,9 +1,13 @@
+import { fillWhatsappTemplate } from "./whatsapp.schemas";
+
 export type WhatsappTemplateSendInput = {
   toPhone: string;
   templateName: string;
   language: string;
   body: string;
   headerImageUrl?: string | null;
+  /** Values for the text's fill-in fields, {{1}} first. */
+  bodyParams?: readonly string[];
   requestId: string;
 };
 
@@ -21,6 +25,8 @@ export type WhatsappSubmitTemplateInput = {
   headerText?: string | null;
   headerImageUrl?: string | null;
   body: string;
+  /** An example for each fill-in field, which Meta needs to review the template. */
+  bodyExamples?: readonly string[];
   footer?: string | null;
   buttons?: Array<{ type: string; text: string; url?: string | undefined }>;
 };
@@ -82,7 +88,7 @@ class MockWhatsappProvider implements WhatsappProvider {
         requestId: input.requestId,
         to: input.toPhone,
         template: input.templateName,
-        bodyPreview: input.body.slice(0, 80),
+        bodyPreview: fillWhatsappTemplate(input.body, input.bodyParams ?? []).slice(0, 80),
       });
     }
     return Promise.resolve({ metaMessageId: `mock_msg_${String(Date.now())}` });
@@ -141,7 +147,11 @@ class MetaWhatsappProvider implements WhatsappProvider {
       });
     }
 
-    components.push({ type: "BODY", text: input.body });
+    components.push(
+      input.bodyExamples && input.bodyExamples.length > 0
+        ? { type: "BODY", text: input.body, example: { body_text: [[...input.bodyExamples]] } }
+        : { type: "BODY", text: input.body },
+    );
 
     if (input.footer?.trim()) {
       components.push({ type: "FOOTER", text: input.footer.trim() });
@@ -223,6 +233,16 @@ class MetaWhatsappProvider implements WhatsappProvider {
           template: {
             name: input.templateName,
             language: { code: input.language },
+            ...(input.bodyParams && input.bodyParams.length > 0
+              ? {
+                  components: [
+                    {
+                      type: "body",
+                      parameters: input.bodyParams.map((text) => ({ type: "text", text })),
+                    },
+                  ],
+                }
+              : {}),
           },
         }),
       },

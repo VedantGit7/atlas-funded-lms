@@ -114,6 +114,8 @@ vi.mock("../../../backend/apps/api/src/server/sales-coupons/sales-coupons.reposi
     countCouponUses: (...args: unknown[]) => mockCountCouponUses(...args),
     lockCouponForRedemption: (...args: unknown[]) => mockLockCouponForRedemption(...args),
     insertRedemption: (...args: unknown[]) => mockInsertRedemption(...args),
+    // Personal reward codes (competitor plan #16): these coupons have no owner.
+    findPersonalOwner: vi.fn(async () => null),
     list: vi.fn(),
     summary: vi.fn(),
     findById: vi.fn(),

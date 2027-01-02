@@ -294,7 +294,21 @@ export const ModelName = {
   ReportDeliveryEffect: 'ReportDeliveryEffect',
   ExportFileCleanupRequest: 'ExportFileCleanupRequest',
   TradeJournalEntry: 'TradeJournalEntry',
-  LearnerHabit: 'LearnerHabit'
+  LearnerHabit: 'LearnerHabit',
+  TradingCompetition: 'TradingCompetition',
+  TradingCompetitionParticipant: 'TradingCompetitionParticipant',
+  TradingCompetitionTrade: 'TradingCompetitionTrade',
+  TradingCompetitionAward: 'TradingCompetitionAward',
+  GlossaryTerm: 'GlossaryTerm',
+  BatchSeatRequest: 'BatchSeatRequest',
+  LessonBookmark: 'LessonBookmark',
+  GlossaryBookmark: 'GlossaryBookmark',
+  WhatsappOptIn: 'WhatsappOptIn',
+  WhatsappNoticeSetting: 'WhatsappNoticeSetting',
+  BatchScorecardScore: 'BatchScorecardScore',
+  ResultsWallEntry: 'ResultsWallEntry',
+  LessonDrill: 'LessonDrill',
+  LessonDrillAttempt: 'LessonDrillAttempt'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2968,6 +2982,7 @@ export const BatchScalarFieldEnum = {
   status: 'status',
   starts_at: 'starts_at',
   ends_at: 'ends_at',
+  seat_limit: 'seat_limit',
   metadata_json: 'metadata_json',
   created_at: 'created_at',
   updated_at: 'updated_at'
@@ -2982,6 +2997,7 @@ export const BatchMembershipScalarFieldEnum = {
   batch_id: 'batch_id',
   membership_id: 'membership_id',
   joined_at: 'joined_at',
+  scorecard_passed_at: 'scorecard_passed_at',
   created_at: 'created_at',
   updated_at: 'updated_at'
 } as const
@@ -3782,6 +3798,7 @@ export const WhatsappTemplateScalarFieldEnum = {
   status: 'status',
   meta_template_id: 'meta_template_id',
   rejection_reason: 'rejection_reason',
+  body_examples: 'body_examples',
   created_by_membership_id: 'created_by_membership_id',
   created_at: 'created_at',
   updated_at: 'updated_at'
@@ -3907,6 +3924,7 @@ export const MarketingFormScalarFieldEnum = {
   thank_you_html: 'thank_you_html',
   redirect_enabled: 'redirect_enabled',
   redirect_url: 'redirect_url',
+  batch_id: 'batch_id',
   fields_json: 'fields_json',
   created_by_membership_id: 'created_by_membership_id',
   published_at: 'published_at',
@@ -4265,6 +4283,295 @@ export const LearnerHabitScalarFieldEnum = {
 } as const
 
 export type LearnerHabitScalarFieldEnum = (typeof LearnerHabitScalarFieldEnum)[keyof typeof LearnerHabitScalarFieldEnum]
+
+
+export const TradingCompetitionScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  title: 'title',
+  summary: 'summary',
+  description: 'description',
+  cover_image_url: 'cover_image_url',
+  status: 'status',
+  instrument: 'instrument',
+  entry_type: 'entry_type',
+  price_cents: 'price_cents',
+  currency: 'currency',
+  included_course_ids: 'included_course_ids',
+  included_plan_ids: 'included_plan_ids',
+  allowed_countries: 'allowed_countries',
+  min_age: 'min_age',
+  max_participants: 'max_participants',
+  registration_opens_at: 'registration_opens_at',
+  registration_closes_at: 'registration_closes_at',
+  starts_at: 'starts_at',
+  ends_at: 'ends_at',
+  late_joining: 'late_joining',
+  market_hours: 'market_hours',
+  market: 'market',
+  market_seed: 'market_seed',
+  rules: 'rules',
+  qualification: 'qualification',
+  ranking_method: 'ranking_method',
+  tie_break: 'tie_break',
+  leaderboard: 'leaderboard',
+  awards: 'awards',
+  learning: 'learning',
+  teams: 'teams',
+  review_hours: 'review_hours',
+  refund_policy: 'refund_policy',
+  results_computed_at: 'results_computed_at',
+  results_finalised_at: 'results_finalised_at',
+  finalised_by_membership_id: 'finalised_by_membership_id',
+  created_by_membership_id: 'created_by_membership_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type TradingCompetitionScalarFieldEnum = (typeof TradingCompetitionScalarFieldEnum)[keyof typeof TradingCompetitionScalarFieldEnum]
+
+
+export const TradingCompetitionParticipantScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  competition_id: 'competition_id',
+  membership_id: 'membership_id',
+  nickname: 'nickname',
+  status: 'status',
+  entry_source: 'entry_source',
+  order_id: 'order_id',
+  rules_accepted_at: 'rules_accepted_at',
+  quiz_passed_at: 'quiz_passed_at',
+  account_state: 'account_state',
+  state_version: 'state_version',
+  metrics: 'metrics',
+  qualified: 'qualified',
+  qualification_reasons: 'qualification_reasons',
+  rank: 'rank',
+  score: 'score',
+  behaviour_report: 'behaviour_report',
+  judged_score: 'judged_score',
+  judged_note: 'judged_note',
+  reflection: 'reflection',
+  flagged_for_review: 'flagged_for_review',
+  review_note: 'review_note',
+  disqualified_reason: 'disqualified_reason',
+  team_key: 'team_key',
+  joined_at: 'joined_at',
+  last_traded_at: 'last_traded_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type TradingCompetitionParticipantScalarFieldEnum = (typeof TradingCompetitionParticipantScalarFieldEnum)[keyof typeof TradingCompetitionParticipantScalarFieldEnum]
+
+
+export const TradingCompetitionTradeScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  competition_id: 'competition_id',
+  participant_id: 'participant_id',
+  position_ref: 'position_ref',
+  side: 'side',
+  lots: 'lots',
+  entry_price: 'entry_price',
+  exit_price: 'exit_price',
+  stop_loss: 'stop_loss',
+  take_profit: 'take_profit',
+  opened_second: 'opened_second',
+  closed_second: 'closed_second',
+  opened_day: 'opened_day',
+  closed_day: 'closed_day',
+  opened_at: 'opened_at',
+  closed_at: 'closed_at',
+  profit: 'profit',
+  close_reason: 'close_reason',
+  note: 'note',
+  created_at: 'created_at'
+} as const
+
+export type TradingCompetitionTradeScalarFieldEnum = (typeof TradingCompetitionTradeScalarFieldEnum)[keyof typeof TradingCompetitionTradeScalarFieldEnum]
+
+
+export const TradingCompetitionAwardScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  competition_id: 'competition_id',
+  participant_id: 'participant_id',
+  award_key: 'award_key',
+  place: 'place',
+  certificate_id: 'certificate_id',
+  badge_award_id: 'badge_award_id',
+  awarded_at: 'awarded_at',
+  created_at: 'created_at'
+} as const
+
+export type TradingCompetitionAwardScalarFieldEnum = (typeof TradingCompetitionAwardScalarFieldEnum)[keyof typeof TradingCompetitionAwardScalarFieldEnum]
+
+
+export const GlossaryTermScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  slug: 'slug',
+  term: 'term',
+  short_definition: 'short_definition',
+  body: 'body',
+  category: 'category',
+  aliases: 'aliases',
+  related_slugs: 'related_slugs',
+  status: 'status',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type GlossaryTermScalarFieldEnum = (typeof GlossaryTermScalarFieldEnum)[keyof typeof GlossaryTermScalarFieldEnum]
+
+
+export const BatchSeatRequestScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  batch_id: 'batch_id',
+  membership_id: 'membership_id',
+  contact_email: 'contact_email',
+  contact_name: 'contact_name',
+  source: 'source',
+  marketing_submission_id: 'marketing_submission_id',
+  message: 'message',
+  status: 'status',
+  decision_note: 'decision_note',
+  decided_by_membership_id: 'decided_by_membership_id',
+  decided_at: 'decided_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type BatchSeatRequestScalarFieldEnum = (typeof BatchSeatRequestScalarFieldEnum)[keyof typeof BatchSeatRequestScalarFieldEnum]
+
+
+export const LessonBookmarkScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  lesson_id: 'lesson_id',
+  note: 'note',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LessonBookmarkScalarFieldEnum = (typeof LessonBookmarkScalarFieldEnum)[keyof typeof LessonBookmarkScalarFieldEnum]
+
+
+export const GlossaryBookmarkScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  term_id: 'term_id',
+  created_at: 'created_at'
+} as const
+
+export type GlossaryBookmarkScalarFieldEnum = (typeof GlossaryBookmarkScalarFieldEnum)[keyof typeof GlossaryBookmarkScalarFieldEnum]
+
+
+export const WhatsappOptInScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  phone: 'phone',
+  status: 'status',
+  consent_text: 'consent_text',
+  opted_in_at: 'opted_in_at',
+  opted_out_at: 'opted_out_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WhatsappOptInScalarFieldEnum = (typeof WhatsappOptInScalarFieldEnum)[keyof typeof WhatsappOptInScalarFieldEnum]
+
+
+export const WhatsappNoticeSettingScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  notice_key: 'notice_key',
+  is_enabled: 'is_enabled',
+  template_id: 'template_id',
+  field_keys: 'field_keys',
+  updated_by_membership_id: 'updated_by_membership_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type WhatsappNoticeSettingScalarFieldEnum = (typeof WhatsappNoticeSettingScalarFieldEnum)[keyof typeof WhatsappNoticeSettingScalarFieldEnum]
+
+
+export const BatchScorecardScoreScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  batch_id: 'batch_id',
+  membership_id: 'membership_id',
+  criterion_key: 'criterion_key',
+  score: 'score',
+  note: 'note',
+  scored_by_membership_id: 'scored_by_membership_id',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type BatchScorecardScoreScalarFieldEnum = (typeof BatchScorecardScoreScalarFieldEnum)[keyof typeof BatchScorecardScoreScalarFieldEnum]
+
+
+export const ResultsWallEntryScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  membership_id: 'membership_id',
+  kind: 'kind',
+  headline: 'headline',
+  story: 'story',
+  achieved_on: 'achieved_on',
+  proof_asset_reference_id: 'proof_asset_reference_id',
+  name_display: 'name_display',
+  status: 'status',
+  review_note: 'review_note',
+  reviewed_by_membership_id: 'reviewed_by_membership_id',
+  reviewed_at: 'reviewed_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type ResultsWallEntryScalarFieldEnum = (typeof ResultsWallEntryScalarFieldEnum)[keyof typeof ResultsWallEntryScalarFieldEnum]
+
+
+export const LessonDrillScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  lesson_id: 'lesson_id',
+  is_enabled: 'is_enabled',
+  settings_json: 'settings_json',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LessonDrillScalarFieldEnum = (typeof LessonDrillScalarFieldEnum)[keyof typeof LessonDrillScalarFieldEnum]
+
+
+export const LessonDrillAttemptScalarFieldEnum = {
+  id: 'id',
+  tenant_id: 'tenant_id',
+  drill_id: 'drill_id',
+  membership_id: 'membership_id',
+  seed: 'seed',
+  market_second: 'market_second',
+  last_seen_at: 'last_seen_at',
+  account_json: 'account_json',
+  qualifying_position_ids: 'qualifying_position_ids',
+  last_checks_json: 'last_checks_json',
+  status: 'status',
+  tries: 'tries',
+  passed_at: 'passed_at',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type LessonDrillAttemptScalarFieldEnum = (typeof LessonDrillAttemptScalarFieldEnum)[keyof typeof LessonDrillAttemptScalarFieldEnum]
 
 
 export const SortOrder = {

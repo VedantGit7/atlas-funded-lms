@@ -89,6 +89,95 @@ export async function findLessonProgress(args: {
   };
 }
 
+/** The lesson's trading drill as a progress save needs it (competitor plan #13). */
+export type LessonDrillForProgress = {
+  isEnabled: boolean;
+  settingsJson: unknown;
+  /** The learner passed it at least once. */
+  passed: boolean;
+};
+
+/**
+ * findLessonProgress plus the lesson's drill in one round trip: a progress
+ * save runs on every autosave and its statement budget is tested
+ * (hot-path-round-trips.test.ts). Each table has at most one row per lesson
+ * (and learner), so the outer joins never multiply rows.
+ */
+export async function findLessonProgressWithDrill(args: {
+  tx: Tx;
+  lessonId: string;
+  membershipId: string;
+}): Promise<{ progress: LessonProgressRow | null; drill: LessonDrillForProgress | null }> {
+  const rows = await args.tx.$queryRaw<
+    Array<{
+      id: string | null;
+      lesson_id: string | null;
+      membership_id: string | null;
+      status: string | null;
+      progress_pct: number | null;
+      last_seen_at: Date | null;
+      completed_at: Date | null;
+      media_progress_json: unknown;
+      position_seconds: number | null;
+      drill_id: string | null;
+      drill_enabled: boolean | null;
+      drill_settings: unknown;
+      drill_passed: boolean;
+    }>
+  >`
+    select
+      p.id::text,
+      p.lesson_id::text,
+      p.membership_id::text,
+      p.status,
+      p.progress_pct,
+      p.last_seen_at,
+      p.completed_at,
+      p.media_progress_json,
+      p.position_seconds,
+      d.id::text as drill_id,
+      d.is_enabled as drill_enabled,
+      d.settings_json as drill_settings,
+      (
+        d.id is not null and exists (
+          select 1 from lesson_drill_attempts a
+          where a.drill_id = d.id
+            and a.membership_id = ${args.membershipId}::uuid
+            and a.passed_at is not null
+        )
+      ) as drill_passed
+    from (select 1) as one
+    left join lesson_progress p
+      on p.lesson_id = ${args.lessonId}::uuid
+     and p.membership_id = ${args.membershipId}::uuid
+    left join lesson_drills d on d.lesson_id = ${args.lessonId}::uuid
+    limit 1
+  `;
+  const row = rows[0];
+  const progress: LessonProgressRow | null =
+    row?.id && row.lesson_id && row.membership_id && row.status
+      ? {
+          id: row.id,
+          lessonId: row.lesson_id,
+          membershipId: row.membership_id,
+          status: row.status as ProgressStatus,
+          progressPct: row.progress_pct ?? 0,
+          lastSeenAt: row.last_seen_at,
+          completedAt: row.completed_at,
+          mediaProgress: row.media_progress_json,
+          positionSeconds: row.position_seconds,
+        }
+      : null;
+  const drill: LessonDrillForProgress | null = row?.drill_id
+    ? {
+        isEnabled: row.drill_enabled === true,
+        settingsJson: row.drill_settings,
+        passed: row.drill_passed,
+      }
+    : null;
+  return { progress, drill };
+}
+
 /**
  * `existing` is the row findLessonProgress returned in this transaction,
  * after lockEnrollmentForProgress, so nothing else can have changed it since.

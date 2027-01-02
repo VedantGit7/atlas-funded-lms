@@ -56,9 +56,20 @@ vi.mock("../../../backend/apps/api/src/server/lessons/lesson-access.repository",
 }));
 vi.mock("../../../backend/apps/api/src/server/lessons/lesson-progress.repository", () => ({
   findLessonProgress: mocks.progress,
+  // The save reads progress and the lesson's drill in one statement.
+  findLessonProgressWithDrill: vi.fn(async (args: unknown) => ({
+    progress: (await mocks.progress(args)) as unknown,
+    drill: null,
+  })),
   lockEnrollmentForProgress: mocks.lock,
   upsertLessonProgress: mocks.save,
   markEnrollmentCompletedIfAllLessonsDone: mocks.completion,
+}));
+// The lesson has no trading drill (competitor plan #13).
+vi.mock("../../../backend/apps/api/src/server/drills/drill-completion", () => ({
+  findLessonDrillGate: vi.fn(() => Promise.resolve({ required: false, passed: false })),
+  lessonDrillGateOf: vi.fn(() => ({ required: false, passed: false })),
+  drillLessonNeedsPass: vi.fn(),
 }));
 vi.mock("../../../backend/apps/api/src/server/tags/tags.service", () => ({
   listTagsForLesson: vi.fn(async () => []),

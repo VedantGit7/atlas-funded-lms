@@ -29,6 +29,16 @@ const STATUS_META: Record<CertificateStatus, StatusMeta> = {
   suspended: { label: "Suspended", cssVar: "--warning" },
 };
 
+/**
+ * The name a certificate is known by: what it was awarded for (the course, or a
+ * competition award such as "Gold sprint · 1st place"), else its design's name.
+ */
+export function certificateTitle(
+  certificate: Pick<CertificateDto, "courseTitle" | "templateName">,
+): string {
+  return certificate.courseTitle?.trim() || certificate.templateName;
+}
+
 export function statusMeta(status: CertificateStatus): StatusMeta {
   return STATUS_META[status];
 }

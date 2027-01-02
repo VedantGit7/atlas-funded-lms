@@ -97,6 +97,14 @@ BEGIN
     AND sr.purpose = 'member.avatar'
     AND sr.resource_type = 'member_profile'
     AND sr.resource_id = p_membership_id;
+  -- Results wall proof screenshots (migration 145).
+  SELECT pending || coalesce(jsonb_agg(jsonb_build_object('bucket', sr.bucket, 'key', sr.object_key)), '[]'::jsonb)
+  INTO pending
+  FROM public.storage_references sr
+  WHERE sr.tenant_id = p_tenant_id
+    AND sr.purpose = 'results.proof'
+    AND sr.resource_type = 'results_proof'
+    AND sr.resource_id = p_membership_id;
   SELECT pending || coalesce(jsonb_agg(jsonb_build_object('bucket', NULL, 'key', pma.r2_object_key)), '[]'::jsonb)
   INTO pending
   FROM public.proctoring_media_artifacts pma
@@ -125,6 +133,31 @@ BEGIN
   DELETE FROM public.batch_memberships WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('batch_memberships', n); END IF;
+
+  DELETE FROM public.results_wall_entries WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('results_wall_entries', n); END IF;
+
+  DELETE FROM public.batch_scorecard_scores WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('batch_scorecard_scores', n); END IF;
+
+  DELETE FROM public.batch_seat_requests WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('batch_seat_requests', n); END IF;
+
+  DELETE FROM public.lesson_bookmarks WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('lesson_bookmarks', n); END IF;
+
+  DELETE FROM public.glossary_bookmarks WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('glossary_bookmarks', n); END IF;
+
+  -- Lesson drill attempts (competitor plan #13).
+  DELETE FROM public.lesson_drill_attempts WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('lesson_drill_attempts', n); END IF;
 
   DELETE FROM public.bundle_enrollments WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;
@@ -302,6 +335,25 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('tenant_active_days', n); END IF;
 
+  -- Trading competitions (migration 139): awards and trades hang off the entry.
+  DELETE FROM public.trading_competition_awards a
+    USING public.trading_competition_participants p
+    WHERE p.tenant_id = p_tenant_id AND p.membership_id = p_membership_id
+      AND a.tenant_id = p.tenant_id AND a.participant_id = p.id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('trading_competition_awards', n); END IF;
+
+  DELETE FROM public.trading_competition_trades t
+    USING public.trading_competition_participants p
+    WHERE p.tenant_id = p_tenant_id AND p.membership_id = p_membership_id
+      AND t.tenant_id = p.tenant_id AND t.participant_id = p.id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('trading_competition_trades', n); END IF;
+
+  DELETE FROM public.trading_competition_participants WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('trading_competition_participants', n); END IF;
+
   DELETE FROM public.trade_journal_entries WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('trade_journal_entries', n); END IF;
@@ -344,6 +396,11 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('whatsapp_conversations', n); END IF;
 
+  -- WhatsApp notice opt-ins (competitor plan #16, #18).
+  DELETE FROM public.whatsapp_opt_ins WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN deleted := deleted || jsonb_build_object('whatsapp_opt_ins', n); END IF;
+
   DELETE FROM public.proctoring_sessions WHERE tenant_id = p_tenant_id AND membership_id = p_membership_id;
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('proctoring_sessions', n); END IF;
@@ -354,9 +411,9 @@ BEGIN
 
   DELETE FROM public.storage_references
   WHERE tenant_id = p_tenant_id
-    AND purpose = 'member.avatar'
-    AND resource_type = 'member_profile'
-    AND resource_id = p_membership_id;
+    AND resource_id = p_membership_id
+    AND ((purpose = 'member.avatar' AND resource_type = 'member_profile')
+      OR (purpose = 'results.proof' AND resource_type = 'results_proof'));
   GET DIAGNOSTICS n = ROW_COUNT;
   IF n > 0 THEN deleted := deleted || jsonb_build_object('storage_references', n); END IF;
 

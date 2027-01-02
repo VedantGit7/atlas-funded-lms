@@ -64,6 +64,7 @@ function gateLabel(gate: GateBadgeProps["gate"], enrolledAt?: string | null): st
 const GATE_REQUIREMENT: Record<string, string> = {
   open: "Open to everyone",
   previous_step_completed: "Finish the step before",
+  all_previous_steps_completed: "Finish all earlier steps",
   assessment_passed: "Pass the assessment",
   manual: "Approval from your academy",
   time_based: "Unlocks after a set time",

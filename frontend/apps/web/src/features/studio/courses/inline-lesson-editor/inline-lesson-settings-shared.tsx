@@ -27,6 +27,8 @@ export const LESSON_SETTINGS_NAV: Array<{ id: LessonSettingsSection; label: stri
   { id: "branding", label: "Branding" },
   { id: "lesson_tag", label: "Lesson Tag" },
   { id: "features", label: "Features" },
+  // A trading drill in a simulated market (competitor plan #13).
+  { id: "drill", label: "Drill" },
 ];
 
 type LessonSettingsShellProps = {
@@ -93,6 +95,11 @@ export function LessonSettingsShell({
               {section === "features" ? (
                 <p className={`${builderHelperClassName} mt-2 max-w-xl`}>
                   Control learner-facing capabilities for this lesson.
+                </p>
+              ) : null}
+              {section === "drill" ? (
+                <p className={`${builderHelperClassName} mt-2 max-w-xl`}>
+                  A trading task learners do in a simulated gold market, checked automatically.
                 </p>
               ) : null}
             </header>

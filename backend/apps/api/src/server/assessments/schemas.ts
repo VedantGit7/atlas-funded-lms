@@ -24,6 +24,11 @@ export const ShowAnswersPolicySchema = z.enum([
 export const AssessmentConfigSchema = z
   .object({
     attemptsAllowed: z.number().int().min(1).max(100).default(1),
+    /**
+     * Hours a learner waits after finishing an attempt before starting the
+     * next one, so a retake follows some study rather than guessing. 0: no wait.
+     */
+    retakeWaitHours: z.number().int().min(0).max(720).default(0),
     timeLimitSeconds: z.number().int().min(60).max(86400).optional(),
     passMarkPercent: z.number().min(0).max(100).default(70),
     shuffleItems: z.boolean().default(false),

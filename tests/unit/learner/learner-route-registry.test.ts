@@ -6,11 +6,11 @@ import {
 } from "../../../frontend/apps/web/src/features/learner/learner-route-registry";
 
 describe("learner route registry", () => {
-  it("defines exact L1-L35 contract registry", () => {
+  it("defines exact L1-L42 contract registry", () => {
     const screenIds = listLearnerScreenIds();
-    expect(screenIds).toHaveLength(35);
+    expect(screenIds).toHaveLength(42);
     expect(screenIds[0]).toBe("L1");
-    expect(screenIds[34]).toBe("L35");
+    expect(screenIds[41]).toBe("L42");
   });
 
   it("maps known screens to approved paths", () => {
@@ -26,6 +26,12 @@ describe("learner route registry", () => {
     expect(getLearnerRouteByScreenId("L33").pathPattern).toBe("/tools/risk-calculator");
     expect(getLearnerRouteByScreenId("L34").pathPattern).toBe("/tools/journal");
     expect(getLearnerRouteByScreenId("L35").pathPattern).toBe("/tools/habits");
+    // Trading competitions.
+    expect(getLearnerRouteByScreenId("L36").pathPattern).toBe("/competitions");
+    expect(getLearnerRouteByScreenId("L38").pathPattern).toBe("/competitions/:id/trade");
+    // Saved lessons (competitor plan #9).
+    expect(getLearnerRouteByScreenId("L41").pathPattern).toBe("/saved");
+    expect(getLearnerRouteByScreenId("L42").pathPattern).toBe("/my-results");
   });
 
   it("declares route-level entitlements only for approved screens", () => {
@@ -38,6 +44,11 @@ describe("learner route registry", () => {
       "L18",
       "L19",
       "L20",
+      "L36",
+      "L37",
+      "L38",
+      "L39",
+      "L40",
     ]);
   });
 });

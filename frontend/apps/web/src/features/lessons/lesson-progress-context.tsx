@@ -70,6 +70,11 @@ type LessonProgressContextValue = {
   /** The live class's phase, as the live class card shows it. */
   livePhase: LiveClassPhase | null;
   reportLivePhase: (phase: LiveClassPhase) => void;
+  /** The lesson's trading drill completes it: "Mark complete" waits for a pass. */
+  drillGate: boolean;
+  setDrillGate: (gate: boolean) => void;
+  /** Passing the drill completed the lesson on the server. */
+  completedByDrill: () => void;
 };
 
 const LessonProgressContext = createContext<LessonProgressContextValue | null>(null);
@@ -106,6 +111,7 @@ export function LessonProgressProvider({
   const [completeBusy, setCompleteBusy] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [livePhase, setLivePhase] = useState<LiveClassPhase | null>(null);
+  const [drillGate, setDrillGate] = useState(false);
 
   const initialMedia = initialProgress?.media ?? null;
   const tracksMedia = initialMedia !== null;
@@ -372,6 +378,24 @@ export function LessonProgressProvider({
     }
   }, [completeBusy, lessonId, progress]);
 
+  const completedByDrill = useCallback(() => {
+    if (statusRef.current === "completed") return;
+    statusRef.current = "completed";
+    setProgress((current) => ({
+      ...current,
+      status: "completed",
+      progressPct: 100,
+      completedAt: current.completedAt ?? new Date().toISOString(),
+    }));
+    toast.success("Lesson complete");
+    captureProductEvent("lesson_completed", {
+      routeGroup: "learner",
+      source: "lesson_drill",
+      contentType: "lesson",
+      outcome: "completed",
+    });
+  }, []);
+
   const value = useMemo(
     () => ({
       lessonId,
@@ -388,11 +412,16 @@ export function LessonProgressProvider({
       joinLive,
       livePhase,
       reportLivePhase: setLivePhase,
+      drillGate,
+      setDrillGate,
+      completedByDrill,
     }),
     [
       autosave,
       completeBusy,
       completeError,
+      completedByDrill,
+      drillGate,
       joinLive,
       lessonId,
       livePhase,

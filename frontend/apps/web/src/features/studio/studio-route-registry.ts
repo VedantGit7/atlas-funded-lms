@@ -13,7 +13,8 @@ export type StudioScreenId =
   | "I12"
   | "I13"
   | "I14"
-  | "I15";
+  | "I15"
+  | "I16";
 
 export type StudioRouteEntitlement = "analytics.dashboard.view";
 
@@ -52,6 +53,8 @@ export const STUDIO_ROUTE_REGISTRY: readonly StudioRouteContract[] = [
     pathPattern: "/studio/practice-games",
     detailPathPattern: "/studio/practice-games/:game",
   },
+  // The academy's glossary (competitor plan #3).
+  { screenId: "I16", pathPattern: "/studio/glossary" },
 ] as const;
 
 export function getStudioRouteByScreenId(screenId: StudioScreenId): StudioRouteContract {

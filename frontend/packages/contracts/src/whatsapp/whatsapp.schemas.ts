@@ -42,6 +42,59 @@ export const connectWhatsappMetaBodySchema = z
   })
   .strict();
 
+/**
+ * Fill-in fields in a template's text (competitor plan #16, #18): Meta's
+ * {{1}}, {{2}} ... A notice fills them with its own values, such as the
+ * learner's reward code.
+ */
+export const WHATSAPP_FIELD_PATTERN = /\{\{\s*(\d+)\s*\}\}/g;
+export const WHATSAPP_MAX_FIELDS = 10;
+
+/** The field numbers used in a template's text, in order of first use. */
+export function whatsappTemplateFieldNumbers(body: string): number[] {
+  const seen: number[] = [];
+  for (const match of body.matchAll(WHATSAPP_FIELD_PATTERN)) {
+    const number = Number(match[1]);
+    if (!seen.includes(number)) seen.push(number);
+  }
+  return seen;
+}
+
+/** How many fill-in fields a template has; null when they don't run 1, 2, 3 ... */
+export function whatsappTemplateFieldCount(body: string): number | null {
+  const numbers = [...whatsappTemplateFieldNumbers(body)].sort((a, b) => a - b);
+  return numbers.every((number, index) => number === index + 1) ? numbers.length : null;
+}
+
+/** The template's text with its fields filled in (what the learner reads). */
+export function fillWhatsappTemplate(body: string, values: readonly string[]): string {
+  return body.replace(WHATSAPP_FIELD_PATTERN, (whole, number: string) => {
+    const value = values[Number(number) - 1];
+    return value === undefined ? whole : value;
+  });
+}
+
+/** Meta's limit on a template body once its fields are filled in. */
+export const WHATSAPP_BODY_MAX_LENGTH = 1024;
+
+/**
+ * Field values Meta will take: no line breaks or tabs, no more than four
+ * spaces in a row, never empty (a dash instead), and short enough that the
+ * filled-in body stays within Meta's length limit. Staff notes can be several
+ * lines long, and Meta refuses the whole message over one bad value.
+ */
+export function whatsappFieldValues(body: string, rawValues: readonly string[]): string[] {
+  const fixedLength = body.replace(WHATSAPP_FIELD_PATTERN, "").length;
+  const uses = Math.max(1, [...body.matchAll(WHATSAPP_FIELD_PATTERN)].length);
+  const budget = Math.max(1, Math.floor((WHATSAPP_BODY_MAX_LENGTH - fixedLength) / uses));
+  return rawValues.map((raw) => {
+    const value = raw.replace(/\s+/g, " ").trim();
+    if (!value) return "-";
+    if (value.length <= budget) return value;
+    return budget > 1 ? `${value.slice(0, budget - 1).trimEnd()}…` : value.slice(0, budget);
+  });
+}
+
 export const whatsappTemplateButtonSchema = z.object({
   type: z.enum(["QUICK_REPLY", "URL"]),
   text: z.string().trim().min(1).max(25),
@@ -62,6 +115,10 @@ export const whatsappTemplateDtoSchema = z.object({
   status: z.enum(WA_TEMPLATE_STATUSES),
   metaTemplateId: z.string().nullable(),
   rejectionReason: z.string().nullable(),
+  /** An example for each fill-in field, in order ({{1}} first). */
+  bodyExamples: z.array(z.string()),
+  /** How many fill-in fields the text has; 0 for a fixed message. */
+  fieldCount: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -88,8 +145,43 @@ export const createWhatsappTemplateBodySchema = z
     body: z.string().trim().min(1).max(1024),
     footer: z.string().trim().max(60).optional().nullable(),
     buttons: z.array(whatsappTemplateButtonSchema).max(3).optional().default([]),
+    /** An example for each {{n}} in the text, in order. Meta needs them to review it. */
+    bodyExamples: z
+      .array(z.string().trim().min(1).max(200))
+      .max(WHATSAPP_MAX_FIELDS)
+      .optional()
+      .default([]),
   })
-  .strict();
+  .strict()
+  .superRefine((body, issue) => {
+    const count = whatsappTemplateFieldCount(body.body);
+    if (count === null) {
+      issue.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: "Number the fill-in fields {{1}}, {{2}}, {{3}} and so on, with none missed.",
+      });
+      return;
+    }
+    if (count > WHATSAPP_MAX_FIELDS) {
+      issue.addIssue({
+        code: "custom",
+        path: ["body"],
+        message: `Use at most ${String(WHATSAPP_MAX_FIELDS)} fill-in fields.`,
+      });
+      return;
+    }
+    if (body.bodyExamples.length !== count) {
+      issue.addIssue({
+        code: "custom",
+        path: ["bodyExamples"],
+        message:
+          count === 1
+            ? "Give an example for the fill-in field."
+            : `Give an example for each of the ${String(count)} fill-in fields.`,
+      });
+    }
+  });
 
 export const whatsappCampaignDtoSchema = z.object({
   id: z.uuid(),

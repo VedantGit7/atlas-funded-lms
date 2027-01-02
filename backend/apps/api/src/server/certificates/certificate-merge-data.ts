@@ -19,7 +19,20 @@ export type IssuedCertificateFields = {
   course_title: string | null;
   credential_id: string;
   issued_at?: Date | string | null;
+  /** Holds `score` (a whole percent) when the certificate came from scored tests. */
+  metadata_json?: unknown;
 };
+
+/**
+ * The score a certificate prints (competitor plan #15): "84%" when it was
+ * earned with scored tests, otherwise empty.
+ */
+export function certificateScoreText(metadata: unknown): string {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return "";
+  const score = (metadata as Record<string, unknown>)["score"];
+  if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 100) return "";
+  return `${String(Math.round(score))}%`;
+}
 
 /**
  * What an issued certificate prints: the design's sample values, overridden
@@ -37,9 +50,9 @@ export function issuedCertificateMergeData(
   data["recipient_name"] = certificate.recipient_name ?? "";
   if (certificate.course_title) data["course_title"] = certificate.course_title;
   if (certificate.issued_at) data["issue_date"] = formatCertificateIssueDate(certificate.issued_at);
-  // Designs used to offer a "Score" field, but a certificate has no score to
-  // print: leave it empty rather than give every learner the sample's 95.
-  if ("score" in data) data["score"] = "";
+  // A certificate earned with scored tests prints the learner's score (plan
+  // #15); any other leaves the field empty rather than show the sample's 95.
+  if ("score" in data) data["score"] = certificateScoreText(certificate.metadata_json);
   data["credential_id"] = certificate.credential_id;
   data["verification_url"] = verificationUrl;
   return data;

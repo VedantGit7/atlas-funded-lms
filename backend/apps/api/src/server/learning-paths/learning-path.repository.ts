@@ -52,6 +52,8 @@ export type PathAuthProjection = {
   createdByMembershipId: string | null;
   updatedAt: Date;
   createdAt: Date;
+  /** The path's stored settings (metadata_json); the certificate lives under tags.studioFeatures. */
+  metadata?: Record<string, unknown> | null;
 };
 
 function mapPathRow(row: PathRow): PathAuthProjection {
@@ -66,6 +68,12 @@ function mapPathRow(row: PathRow): PathAuthProjection {
     createdByMembershipId: row.created_by_membership_id,
     updatedAt: row.updated_at,
     createdAt: row.created_at,
+    metadata:
+      row.metadata_json &&
+      typeof row.metadata_json === "object" &&
+      !Array.isArray(row.metadata_json)
+        ? row.metadata_json
+        : null,
   };
 }
 
@@ -482,6 +490,67 @@ export async function findPathEnrollment(args: { tx: Tx; pathId: string; members
   return rows[0] ?? null;
 }
 
+/** Whether the learner has finished this path (a path can be a step of another). */
+export async function isPathEnrollmentCompleted(args: {
+  tx: Tx;
+  pathId: string;
+  membershipId: string;
+}): Promise<boolean> {
+  const rows = await args.tx.$queryRaw<Array<{ id: string }>>`
+    select id::text
+    from path_enrollments
+    where path_id = ${args.pathId}::uuid
+      and membership_id = ${args.membershipId}::uuid
+      and completed_at is not null
+    limit 1
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Records that the learner finished the path. True only the first time, so
+ * what follows a finish (the path's certificate) happens once.
+ */
+export async function markPathEnrollmentCompleted(args: {
+  tx: Tx;
+  enrollmentId: string;
+}): Promise<boolean> {
+  const rows = await args.tx.$queryRaw<Array<{ id: string }>>`
+    update path_enrollments
+    set completed_at = now()
+    where id = ${args.enrollmentId}::uuid
+      and completed_at is null
+    returning id::text
+  `;
+  return rows.length > 0;
+}
+
+/** The published paths a learner is still working through, to bring up to date. */
+export async function listOpenPathEnrollments(args: { tx: Tx; membershipId: string }) {
+  return args.tx.$queryRaw<Array<{ id: string; path_id: string; enrolled_at: Date }>>`
+    select pe.id::text, pe.path_id::text, pe.enrolled_at
+    from path_enrollments pe
+    inner join learning_paths lp on lp.id = pe.path_id and lp.tenant_id = pe.tenant_id
+    where pe.membership_id = ${args.membershipId}::uuid
+      and pe.completed_at is null
+      and lp.status = 'PUBLISHED'
+      and lp.deleted_at is null
+    order by pe.enrolled_at desc
+    limit 20
+  `;
+}
+
+/** Paths the learner finished: to issue certificates held back for a missing name. */
+export async function listCompletedPathEnrollments(args: { tx: Tx; membershipId: string }) {
+  return args.tx.$queryRaw<Array<{ path_id: string }>>`
+    select pe.path_id::text
+    from path_enrollments pe
+    where pe.membership_id = ${args.membershipId}::uuid
+      and pe.completed_at is not null
+    limit 50
+  `;
+}
+
 export async function insertPathEnrollment(args: {
   tx: Tx;
   tenantId: string;
@@ -724,6 +793,7 @@ export function mapGateType(value: string): PathGateType {
   const allowed: PathGateType[] = [
     "open",
     "previous_step_completed",
+    "all_previous_steps_completed",
     "assessment_passed",
     "competency_band",
     "manual",

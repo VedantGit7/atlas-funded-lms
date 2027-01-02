@@ -49,6 +49,19 @@ export function publicSigninHref(courseId: string): string {
   return withQuery("/login", { next: `/courses/${courseId}` });
 }
 
+/** Sign-up from a free preview lesson comes back to the same lesson. */
+export function publicLessonSignupHref(
+  courseId: string,
+  lessonId: string,
+  plan: PublicPlan | null,
+): string {
+  return withQuery("/signup", { plan, next: `/courses/${courseId}/lessons/${lessonId}` });
+}
+
+export function publicLessonSigninHref(courseId: string, lessonId: string): string {
+  return withQuery("/login", { next: `/courses/${courseId}/lessons/${lessonId}` });
+}
+
 export type PublicPrice = { label: string; compareAt: string | null; free: boolean };
 
 export function publicCoursePrice(course: {

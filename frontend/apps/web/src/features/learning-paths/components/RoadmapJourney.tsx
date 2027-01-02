@@ -64,6 +64,8 @@ function gateReason(gate: ProgressGate, enrolledAt: string | null): string {
   switch (gate.gateType) {
     case "previous_step_completed":
       return "Complete the previous step to unlock this one.";
+    case "all_previous_steps_completed":
+      return "Finish every step before this one to unlock the final test.";
     case "assessment_passed":
       return "Pass the required assessment to unlock.";
     case "competency_band": {

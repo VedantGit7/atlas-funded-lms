@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { GlossaryTermLink } from "../glossary/GlossaryTermLink";
 
 /**
  * Renders an article's text: the Markdown the Studio article toolbar writes
@@ -45,6 +46,78 @@ function tableAlign(cell: string): TableAlign {
   if (right) return "right";
   if (left) return "left";
   return null;
+}
+
+/** A quote that starts with a "Key points" line is the lesson's summary box. */
+const KEY_POINTS_TITLE = /^\s*(?:\*\*|__)?\s*(key points|key takeaways)\s*:?\s*(?:\*\*|__)?\s*$/i;
+
+/** The summary box's title and points, when this quote is one. */
+export function keyPointsOf(lines: string[]): { title: string; points: string[] } | null {
+  const match = KEY_POINTS_TITLE.exec(lines[0] ?? "");
+  if (!match) return null;
+  const points = lines
+    .slice(1)
+    .map((line) => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean);
+  const title =
+    (match[1] ?? "Key points").toLowerCase() === "key takeaways" ? "Key takeaways" : "Key points";
+  return points.length > 0 ? { title, points } : null;
+}
+
+/** A heading's link target: its words, lower case, with a number when repeated. */
+function headingSlug(text: string): string {
+  const slug = text
+    .replace(/[*_`[\]()]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return slug || "section";
+}
+
+export type ArticleHeading = { id: string; level: 2 | 3 | 4; text: string };
+
+/** Link targets for the article's headings, in order, each unique. */
+function headingIdsOf(blocks: Block[]): Map<number, string> {
+  const ids = new Map<number, string>();
+  const used = new Map<string, number>();
+  blocks.forEach((block, index) => {
+    if (block.kind !== "heading") return;
+    const base = `lesson-${headingSlug(block.text)}`;
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    ids.set(index, count === 1 ? base : `${base}-${String(count)}`);
+  });
+  return ids;
+}
+
+/** The article's headings, for its contents list. */
+export function articleHeadings(source: string): ArticleHeading[] {
+  const blocks = parseArticleBlocks(source);
+  const ids = headingIdsOf(blocks);
+  const headings: ArticleHeading[] = [];
+  blocks.forEach((block, index) => {
+    if (block.kind === "heading") {
+      headings.push({
+        id: ids.get(index) ?? "",
+        level: block.level,
+        text: block.text.replace(/[*_`]/g, ""),
+      });
+    }
+  });
+  return headings;
+}
+
+/** Minutes to read the article at about 200 words a minute; at least 1. */
+export function articleReadingMinutes(source: string): number {
+  const words = source
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\]\([^)]*\)/g, "]")
+    .replace(/[#>*_`|[\]-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
 }
 
 /** Splits the text into blocks, line by line. */
@@ -190,6 +263,12 @@ export function safeHref(url: string): string | null {
   return /^(https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : null;
 }
 
+/** `glossary:stop-loss` links a word to the academy's glossary term. */
+export function glossarySlugOf(url: string): string | null {
+  const match = /^glossary:([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(url.trim().toLowerCase());
+  return match?.[1] ?? null;
+}
+
 const INLINE =
   /(`[^`\n]+`)|(\*\*[^*\n]+?\*\*|__[^_\n]+?__)|(\*[^*\s][^*\n]*?\*|_[^_\s][^_\n]*?_)|(!?\[[^\]\n]+\]\((?:[^()\s]|\([^()\s]*\))+\))/;
 
@@ -233,6 +312,12 @@ export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
         rest = rest.slice(match.index + token.length);
         continue;
       }
+      const glossarySlug = glossarySlugOf(link?.[2] ?? "");
+      if (glossarySlug) {
+        nodes.push(<GlossaryTermLink key={key} slug={glossarySlug} label={label} />);
+        rest = rest.slice(match.index + token.length);
+        continue;
+      }
       const href = safeHref(link?.[2] ?? "");
       nodes.push(
         href ? (
@@ -257,8 +342,16 @@ export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
   return nodes;
 }
 
-export function ArticleMarkdown({ text }: { text: string }) {
+export function ArticleMarkdown({
+  text,
+  headingAnchors = false,
+}: {
+  text: string;
+  /** Give headings link targets, for a contents list. Once per page only. */
+  headingAnchors?: boolean;
+}) {
   const blocks = parseArticleBlocks(text);
+  const headingIds = headingAnchors ? headingIdsOf(blocks) : null;
 
   return (
     <div className="space-y-4 text-base leading-relaxed text-foreground">
@@ -270,7 +363,11 @@ export function ArticleMarkdown({ text }: { text: string }) {
             const size =
               block.level === 2 ? "text-xl" : block.level === 3 ? "text-lg" : "text-base";
             return (
-              <Tag key={key} className={`${size} pt-2 font-semibold text-foreground`}>
+              <Tag
+                key={key}
+                id={headingIds?.get(index)}
+                className={`${size} scroll-mt-24 pt-2 font-semibold text-foreground`}
+              >
                 {renderInline(block.text, key)}
               </Tag>
             );
@@ -299,7 +396,28 @@ export function ArticleMarkdown({ text }: { text: string }) {
                 <code>{block.text}</code>
               </pre>
             );
-          case "quote":
+          case "quote": {
+            const keyPoints = keyPointsOf(block.lines);
+            if (keyPoints) {
+              return (
+                <aside
+                  key={key}
+                  aria-label={keyPoints.title}
+                  className="rounded-xl border border-primary/30 bg-primary/5 p-5"
+                >
+                  <p className="text-sm font-semibold uppercase tracking-wide text-primary">
+                    {keyPoints.title}
+                  </p>
+                  <ul className="mt-3 space-y-2 pl-5 marker:text-primary list-disc">
+                    {keyPoints.points.map((point, pointIndex) => (
+                      <li key={`${key}-${String(pointIndex)}`}>
+                        {renderInline(point, `${key}-${String(pointIndex)}`)}
+                      </li>
+                    ))}
+                  </ul>
+                </aside>
+              );
+            }
             return (
               <blockquote
                 key={key}
@@ -313,6 +431,7 @@ export function ArticleMarkdown({ text }: { text: string }) {
                 ))}
               </blockquote>
             );
+          }
           case "image":
             return (
               <figure key={key} className="space-y-2">

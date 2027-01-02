@@ -19,6 +19,10 @@ type PublicLandingViewProps = {
   logoUrl?: string | null;
   affiliateEnabled?: boolean;
   supportEmail?: string | null;
+  /** The footer links the glossary only once it has published terms. */
+  glossaryAvailable?: boolean;
+  /** The footer links the results wall only once it has approved results. */
+  resultsAvailable?: boolean;
 };
 
 export function PublicLandingView({
@@ -27,6 +31,8 @@ export function PublicLandingView({
   logoUrl = null,
   affiliateEnabled = false,
   supportEmail = null,
+  glossaryAvailable = false,
+  resultsAvailable = false,
 }: PublicLandingViewProps) {
   return (
     <>
@@ -37,6 +43,8 @@ export function PublicLandingView({
         logoUrl={logoUrl}
         affiliateEnabled={affiliateEnabled}
         supportEmail={supportEmail}
+        glossaryAvailable={glossaryAvailable}
+        resultsAvailable={resultsAvailable}
       />
     </>
   );

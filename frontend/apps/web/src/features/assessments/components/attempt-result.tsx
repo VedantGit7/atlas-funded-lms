@@ -6,12 +6,15 @@ import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import type { z } from "zod";
 import type { attemptRunnerResponseSchema } from "../assessment-response-schemas";
 import { academyDateTimeFormat } from "../../../lib/format/academy-format";
+import { useRetakeWait } from "../lib/use-retake-wait";
 
 type AttemptResult = z.infer<typeof attemptRunnerResponseSchema>["data"];
 type ResultItem = AttemptResult["items"][number];
 
 type AttemptResultPanelProps = {
   attempt: AttemptResult;
+  /** Attempts left and the next allowed start, when the overview could be read. */
+  nextTry?: { attemptsRemaining: number | null; nextAttemptAt: string | null } | null;
 };
 
 const primaryActionClassName =
@@ -152,7 +155,7 @@ function marks(value: number): string {
  * no pass mark, and the instructor's feedback, which quizzes with written
  * answers now show too.
  */
-export function AttemptResultPanel({ attempt }: AttemptResultPanelProps) {
+export function AttemptResultPanel({ attempt, nextTry = null }: AttemptResultPanelProps) {
   const pending = attempt.requiresManualGrading === true || attempt.scorePercent == null;
   const passed = attempt.passed === true;
   const isAssignment = attempt.assessmentType === "assignment";
@@ -162,6 +165,11 @@ export function AttemptResultPanel({ attempt }: AttemptResultPanelProps) {
   const lessonHref = attempt.lesson
     ? `/courses/${attempt.lesson.courseId}/lessons/${attempt.lesson.lessonId}`
     : null;
+  // A retake the quiz makes wait for (plan #12), or none left at all: the
+  // button no longer promises a try the learner can't take yet.
+  const wait = useRetakeWait(nextTry?.nextAttemptAt);
+  const noAttemptsLeft = nextTry?.attemptsRemaining === 0;
+  const canRetryNow = !passed && !pending && !isAssignment && !noAttemptsLeft && !wait;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -231,10 +239,18 @@ export function AttemptResultPanel({ attempt }: AttemptResultPanelProps) {
 
       {feedback ? <MarkerFeedback feedback={feedback} /> : null}
 
+      {!passed && !pending && !isAssignment && (wait || noAttemptsLeft) ? (
+        <p className="text-sm text-muted-foreground">
+          {wait
+            ? `You can try again in ${wait}. Use the time to go over the lesson.`
+            : "You have used all your attempts at this quiz."}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap gap-3">
         {lessonHref ? (
           <Link href={lessonHref} className={primaryActionClassName}>
-            {passed || pending || isAssignment ? "Back to lesson" : "Back to lesson to try again"}
+            {canRetryNow ? "Back to lesson to try again" : "Back to lesson"}
           </Link>
         ) : null}
         {isAssignment ? null : (

@@ -102,6 +102,7 @@ describeWithDb("learner course outline", () => {
         durationSeconds: 600,
         lessonType: "text",
         status: "completed",
+        isPreview: false,
       },
       {
         id: ids.videoLessonId,
@@ -110,6 +111,7 @@ describeWithDb("learner course outline", () => {
         durationSeconds: 420,
         lessonType: "video",
         status: "in_progress",
+        isPreview: false,
       },
     ]);
     expect(outline.modules[1]?.lessons.map((lesson) => [lesson.title, lesson.lessonType])).toEqual([

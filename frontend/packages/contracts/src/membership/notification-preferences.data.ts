@@ -8,6 +8,9 @@ export const LEARNING_NOTIFICATION_CATEGORIES = [
   "live_class.reminder",
   "learning.work_graded",
   "learning.announcement",
+  "learning.reward_coupon",
+  "learning.batch_seat",
+  "learning.result_reviewed",
 ] as const;
 
 /** Certificates (tenant-scoped, per membership). */
@@ -41,6 +44,9 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationPreferenceCategory
   "live_class.reminder": "A live class in my course is about to start",
   "learning.work_graded": "My answers are marked",
   "learning.announcement": "The academy posts an announcement",
+  "learning.reward_coupon": "The academy sends me a reward code",
+  "learning.batch_seat": "My request for a seat in a batch is answered",
+  "learning.result_reviewed": "A result I shared for the results wall is reviewed",
   "certificate.issued": "A certificate is issued to me",
   "certificate.revoked": "A certificate of mine is revoked",
   "security.password_changed": "My password was changed",

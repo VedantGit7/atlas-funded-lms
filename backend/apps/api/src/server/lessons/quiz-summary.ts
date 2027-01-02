@@ -3,6 +3,7 @@ import {
   assessmentsRepository,
   extractAssessmentConfig,
   extraAttemptsGranted,
+  nextAttemptAllowedAt,
   questionsAskedPerAttempt,
 } from "../assessments/assessments.repository";
 import type { LessonQuizSummary } from "./lesson-schemas";
@@ -34,7 +35,7 @@ export async function loadQuizSummary(
           status: { notIn: ["ABANDONED", "VOIDED"] },
         },
         orderBy: { started_at: "desc" },
-        select: { id: true, status: true, score_pct: true },
+        select: { id: true, status: true, score_pct: true, submitted_at: true },
       })
     : [];
 
@@ -51,6 +52,17 @@ export async function loadQuizSummary(
     .filter((score): score is number => score != null);
   const last = attempts.find((attempt) => attempt.status !== "STARTED") ?? null;
   const lastScore = last ? scoreOf(last.score_pct) : null;
+  const inProgressAttemptId = attempts.find((attempt) => attempt.status === "STARTED")?.id ?? null;
+  const attemptsRemaining = Math.max(0, allowed - attempts.length);
+  const lastFinishedAt = attempts
+    .map((attempt) => attempt.submitted_at)
+    .filter((at): at is Date => at != null)
+    .reduce<Date | null>((latest, at) => (!latest || at > latest ? at : latest), null);
+  // The wait matters only when there's a new attempt to start.
+  const nextAttemptAt =
+    attemptsRemaining > 0 && !inProgressAttemptId
+      ? nextAttemptAllowedAt(config, lastFinishedAt)
+      : null;
 
   return {
     title: assessment.title,
@@ -60,10 +72,11 @@ export async function loadQuizSummary(
     timeLimitSeconds: config.timeLimitSeconds ?? null,
     attemptsAllowed: allowed,
     attemptsUsed: attempts.length,
-    attemptsRemaining: Math.max(0, allowed - attempts.length),
+    attemptsRemaining,
+    nextAttemptAt: nextAttemptAt?.toISOString() ?? null,
     proctoringLevel:
       config.proctoringLevel >= 1 ? config.proctoringLevel : config.l1ProctoringEnabled ? 1 : 0,
-    inProgressAttemptId: attempts.find((attempt) => attempt.status === "STARTED")?.id ?? null,
+    inProgressAttemptId,
     bestScorePercent: scores.length > 0 ? Math.max(...scores) : null,
     passed: scores.some((score) => score >= config.passMarkPercent),
     lastAttempt: last

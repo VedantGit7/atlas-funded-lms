@@ -39,6 +39,7 @@ export type MarketingFormMinAggregateOutputType = {
   thank_you_html: string | null
   redirect_enabled: boolean | null
   redirect_url: string | null
+  batch_id: string | null
   created_by_membership_id: string | null
   published_at: Date | null
   created_at: Date | null
@@ -60,6 +61,7 @@ export type MarketingFormMaxAggregateOutputType = {
   thank_you_html: string | null
   redirect_enabled: boolean | null
   redirect_url: string | null
+  batch_id: string | null
   created_by_membership_id: string | null
   published_at: Date | null
   created_at: Date | null
@@ -81,6 +83,7 @@ export type MarketingFormCountAggregateOutputType = {
   thank_you_html: number
   redirect_enabled: number
   redirect_url: number
+  batch_id: number
   fields_json: number
   created_by_membership_id: number
   published_at: number
@@ -105,6 +108,7 @@ export type MarketingFormMinAggregateInputType = {
   thank_you_html?: true
   redirect_enabled?: true
   redirect_url?: true
+  batch_id?: true
   created_by_membership_id?: true
   published_at?: true
   created_at?: true
@@ -126,6 +130,7 @@ export type MarketingFormMaxAggregateInputType = {
   thank_you_html?: true
   redirect_enabled?: true
   redirect_url?: true
+  batch_id?: true
   created_by_membership_id?: true
   published_at?: true
   created_at?: true
@@ -147,6 +152,7 @@ export type MarketingFormCountAggregateInputType = {
   thank_you_html?: true
   redirect_enabled?: true
   redirect_url?: true
+  batch_id?: true
   fields_json?: true
   created_by_membership_id?: true
   published_at?: true
@@ -242,6 +248,7 @@ export type MarketingFormGroupByOutputType = {
   thank_you_html: string | null
   redirect_enabled: boolean
   redirect_url: string | null
+  batch_id: string | null
   fields_json: runtime.JsonValue
   created_by_membership_id: string
   published_at: Date | null
@@ -285,6 +292,7 @@ export type MarketingFormWhereInput = {
   thank_you_html?: Prisma.StringNullableFilter<"MarketingForm"> | string | null
   redirect_enabled?: Prisma.BoolFilter<"MarketingForm"> | boolean
   redirect_url?: Prisma.StringNullableFilter<"MarketingForm"> | string | null
+  batch_id?: Prisma.UuidNullableFilter<"MarketingForm"> | string | null
   fields_json?: Prisma.JsonFilter<"MarketingForm">
   created_by_membership_id?: Prisma.UuidFilter<"MarketingForm"> | string
   published_at?: Prisma.DateTimeNullableFilter<"MarketingForm"> | Date | string | null
@@ -309,6 +317,7 @@ export type MarketingFormOrderByWithRelationInput = {
   thank_you_html?: Prisma.SortOrderInput | Prisma.SortOrder
   redirect_enabled?: Prisma.SortOrder
   redirect_url?: Prisma.SortOrderInput | Prisma.SortOrder
+  batch_id?: Prisma.SortOrderInput | Prisma.SortOrder
   fields_json?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   published_at?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -338,6 +347,7 @@ export type MarketingFormWhereUniqueInput = Prisma.AtLeast<{
   thank_you_html?: Prisma.StringNullableFilter<"MarketingForm"> | string | null
   redirect_enabled?: Prisma.BoolFilter<"MarketingForm"> | boolean
   redirect_url?: Prisma.StringNullableFilter<"MarketingForm"> | string | null
+  batch_id?: Prisma.UuidNullableFilter<"MarketingForm"> | string | null
   fields_json?: Prisma.JsonFilter<"MarketingForm">
   created_by_membership_id?: Prisma.UuidFilter<"MarketingForm"> | string
   published_at?: Prisma.DateTimeNullableFilter<"MarketingForm"> | Date | string | null
@@ -362,6 +372,7 @@ export type MarketingFormOrderByWithAggregationInput = {
   thank_you_html?: Prisma.SortOrderInput | Prisma.SortOrder
   redirect_enabled?: Prisma.SortOrder
   redirect_url?: Prisma.SortOrderInput | Prisma.SortOrder
+  batch_id?: Prisma.SortOrderInput | Prisma.SortOrder
   fields_json?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   published_at?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -390,6 +401,7 @@ export type MarketingFormScalarWhereWithAggregatesInput = {
   thank_you_html?: Prisma.StringNullableWithAggregatesFilter<"MarketingForm"> | string | null
   redirect_enabled?: Prisma.BoolWithAggregatesFilter<"MarketingForm"> | boolean
   redirect_url?: Prisma.StringNullableWithAggregatesFilter<"MarketingForm"> | string | null
+  batch_id?: Prisma.UuidNullableWithAggregatesFilter<"MarketingForm"> | string | null
   fields_json?: Prisma.JsonWithAggregatesFilter<"MarketingForm">
   created_by_membership_id?: Prisma.UuidWithAggregatesFilter<"MarketingForm"> | string
   published_at?: Prisma.DateTimeNullableWithAggregatesFilter<"MarketingForm"> | Date | string | null
@@ -412,6 +424,7 @@ export type MarketingFormCreateInput = {
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -436,6 +449,7 @@ export type MarketingFormUncheckedCreateInput = {
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -460,6 +474,7 @@ export type MarketingFormUpdateInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -484,6 +499,7 @@ export type MarketingFormUncheckedUpdateInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -508,6 +524,7 @@ export type MarketingFormCreateManyInput = {
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -530,6 +547,7 @@ export type MarketingFormUpdateManyMutationInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -552,6 +570,7 @@ export type MarketingFormUncheckedUpdateManyInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -584,6 +603,7 @@ export type MarketingFormCountOrderByAggregateInput = {
   thank_you_html?: Prisma.SortOrder
   redirect_enabled?: Prisma.SortOrder
   redirect_url?: Prisma.SortOrder
+  batch_id?: Prisma.SortOrder
   fields_json?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   published_at?: Prisma.SortOrder
@@ -606,6 +626,7 @@ export type MarketingFormMaxOrderByAggregateInput = {
   thank_you_html?: Prisma.SortOrder
   redirect_enabled?: Prisma.SortOrder
   redirect_url?: Prisma.SortOrder
+  batch_id?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   published_at?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
@@ -627,6 +648,7 @@ export type MarketingFormMinOrderByAggregateInput = {
   thank_you_html?: Prisma.SortOrder
   redirect_enabled?: Prisma.SortOrder
   redirect_url?: Prisma.SortOrder
+  batch_id?: Prisma.SortOrder
   created_by_membership_id?: Prisma.SortOrder
   published_at?: Prisma.SortOrder
   created_at?: Prisma.SortOrder
@@ -688,6 +710,7 @@ export type MarketingFormCreateWithoutMarketing_form_submissionsInput = {
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -711,6 +734,7 @@ export type MarketingFormUncheckedCreateWithoutMarketing_form_submissionsInput =
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -750,6 +774,7 @@ export type MarketingFormUpdateWithoutMarketing_form_submissionsInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -773,6 +798,7 @@ export type MarketingFormUncheckedUpdateWithoutMarketing_form_submissionsInput =
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -796,6 +822,7 @@ export type MarketingFormCreateWithoutMarketing_ctasInput = {
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -819,6 +846,7 @@ export type MarketingFormUncheckedCreateWithoutMarketing_ctasInput = {
   thank_you_html?: string | null
   redirect_enabled?: boolean
   redirect_url?: string | null
+  batch_id?: string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id: string
   published_at?: Date | string | null
@@ -858,6 +886,7 @@ export type MarketingFormUpdateWithoutMarketing_ctasInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -881,6 +910,7 @@ export type MarketingFormUncheckedUpdateWithoutMarketing_ctasInput = {
   thank_you_html?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   redirect_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   redirect_url?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  batch_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fields_json?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   created_by_membership_id?: Prisma.StringFieldUpdateOperationsInput | string
   published_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -944,6 +974,7 @@ export type MarketingFormSelect<ExtArgs extends runtime.Types.Extensions.Interna
   thank_you_html?: boolean
   redirect_enabled?: boolean
   redirect_url?: boolean
+  batch_id?: boolean
   fields_json?: boolean
   created_by_membership_id?: boolean
   published_at?: boolean
@@ -969,6 +1000,7 @@ export type MarketingFormSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   thank_you_html?: boolean
   redirect_enabled?: boolean
   redirect_url?: boolean
+  batch_id?: boolean
   fields_json?: boolean
   created_by_membership_id?: boolean
   published_at?: boolean
@@ -991,6 +1023,7 @@ export type MarketingFormSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   thank_you_html?: boolean
   redirect_enabled?: boolean
   redirect_url?: boolean
+  batch_id?: boolean
   fields_json?: boolean
   created_by_membership_id?: boolean
   published_at?: boolean
@@ -1013,6 +1046,7 @@ export type MarketingFormSelectScalar = {
   thank_you_html?: boolean
   redirect_enabled?: boolean
   redirect_url?: boolean
+  batch_id?: boolean
   fields_json?: boolean
   created_by_membership_id?: boolean
   published_at?: boolean
@@ -1020,7 +1054,7 @@ export type MarketingFormSelectScalar = {
   updated_at?: boolean
 }
 
-export type MarketingFormOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "title" | "description" | "status" | "kind" | "share_token" | "google_signup_enabled" | "button_text" | "button_color" | "button_text_color" | "thank_you_html" | "redirect_enabled" | "redirect_url" | "fields_json" | "created_by_membership_id" | "published_at" | "created_at" | "updated_at", ExtArgs["result"]["marketingForm"]>
+export type MarketingFormOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tenant_id" | "title" | "description" | "status" | "kind" | "share_token" | "google_signup_enabled" | "button_text" | "button_color" | "button_text_color" | "thank_you_html" | "redirect_enabled" | "redirect_url" | "batch_id" | "fields_json" | "created_by_membership_id" | "published_at" | "created_at" | "updated_at", ExtArgs["result"]["marketingForm"]>
 export type MarketingFormInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   marketing_ctas?: boolean | Prisma.MarketingForm$marketing_ctasArgs<ExtArgs>
   marketing_form_submissions?: boolean | Prisma.MarketingForm$marketing_form_submissionsArgs<ExtArgs>
@@ -1050,6 +1084,10 @@ export type $MarketingFormPayload<ExtArgs extends runtime.Types.Extensions.Inter
     thank_you_html: string | null
     redirect_enabled: boolean
     redirect_url: string | null
+    /**
+     * An application form: entries become seat requests for this batch (plan #19).
+     */
+    batch_id: string | null
     fields_json: runtime.JsonValue
     created_by_membership_id: string
     published_at: Date | null
@@ -1494,6 +1532,7 @@ export interface MarketingFormFieldRefs {
   readonly thank_you_html: Prisma.FieldRef<"MarketingForm", 'String'>
   readonly redirect_enabled: Prisma.FieldRef<"MarketingForm", 'Boolean'>
   readonly redirect_url: Prisma.FieldRef<"MarketingForm", 'String'>
+  readonly batch_id: Prisma.FieldRef<"MarketingForm", 'String'>
   readonly fields_json: Prisma.FieldRef<"MarketingForm", 'Json'>
   readonly created_by_membership_id: Prisma.FieldRef<"MarketingForm", 'String'>
   readonly published_at: Prisma.FieldRef<"MarketingForm", 'DateTime'>

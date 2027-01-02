@@ -27,7 +27,8 @@ export function assertAllowedSize(args: {
               args.purpose === "branding.og-image" ||
               args.purpose === "lesson.thumbnail" ||
               args.purpose === "member.avatar" ||
-              args.purpose === "course.cover"
+              args.purpose === "course.cover" ||
+              args.purpose === "results.proof"
             ? args.env.STORAGE_MAX_BRANDING_ASSET_BYTES
             : args.env.STORAGE_MAX_LESSON_ASSET_BYTES;
 

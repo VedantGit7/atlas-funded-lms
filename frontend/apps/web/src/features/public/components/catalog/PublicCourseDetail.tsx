@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MessageCircle } from "lucide-react";
 import type { PublicCourseDetail as PublicCourseDetailData } from "@atlas/contracts/courses/public-courses.schemas";
 import { CoverArt } from "../../../courses/course-card";
 import { OriginalPrice } from "../../../courses/OriginalPrice";
@@ -17,6 +18,8 @@ import {
 type PublicCourseDetailProps = {
   course: PublicCourseDetailData;
   plan: PublicPlan | null;
+  /** The academy's WhatsApp chat link for this course, or null when it's off. */
+  whatsappHref?: string | null;
 };
 
 function plural(count: number, one: string, many: string): string {
@@ -34,9 +37,10 @@ function SectionTitle({ id, children }: { id: string; children: string }) {
 /**
  * A course's page for visitors who aren't signed in (QA review 1 M3, D7):
  * what it covers, lesson by lesson, and what it costs, with sign-up leading
- * back here to enrol. Lessons open only for members, so the outline is a list.
+ * back here to enrol. Lessons open only for members, except the ones the
+ * academy marked "Free preview", which link to a page anyone can read.
  */
-export function PublicCourseDetail({ course, plan }: PublicCourseDetailProps) {
+export function PublicCourseDetail({ course, plan, whatsappHref = null }: PublicCourseDetailProps) {
   const price = publicCoursePrice(course);
   const embedUrl = promoVideoEmbedUrl(course.promoVideoUrl);
   const taughtBy = instructorsLabel(course.instructors.map((instructor) => instructor.name));
@@ -134,9 +138,23 @@ export function PublicCourseDetail({ course, plan }: PublicCourseDetailProps) {
                                 key={lesson.id}
                                 className="flex items-baseline gap-3 border-b border-[var(--fba-bdr)] px-5 py-3 text-sm last:border-b-0"
                               >
-                                <span className="min-w-0 flex-1 text-[var(--fba-tx2)]">
-                                  {lesson.title}
-                                </span>
+                                {lesson.isPreview ? (
+                                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                                    <Link
+                                      href={`/courses/${course.id}/lessons/${lesson.id}`}
+                                      className="font-semibold text-[var(--fba-ind-tx)] no-underline hover:underline"
+                                    >
+                                      {lesson.title}
+                                    </Link>
+                                    <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-[var(--fba-grn-tx)] ring-1 ring-inset ring-[var(--fba-bdr)]">
+                                      Free preview
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="min-w-0 flex-1 text-[var(--fba-tx2)]">
+                                    {lesson.title}
+                                  </span>
+                                )}
                                 <span className="shrink-0 text-xs text-[var(--fba-tx3)]">
                                   {lessonTypeLabel(lesson.lessonType)}
                                   {length ? ` · ${length}` : ""}
@@ -245,6 +263,17 @@ export function PublicCourseDetail({ course, plan }: PublicCourseDetailProps) {
                   Sign in
                 </Link>
               </p>
+              {whatsappHref ? (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 flex items-center justify-center gap-2 rounded-[9px] border-[1.5px] border-[var(--fba-bdr)] py-3 text-sm font-semibold text-[var(--fba-tx)] no-underline transition-[background-color,transform] hover:bg-[var(--fba-bg2)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fba-ind)] motion-reduce:transition-none"
+                >
+                  <MessageCircle className="h-4 w-4 text-[var(--fba-grn-tx)]" aria-hidden="true" />
+                  Questions? Chat on WhatsApp
+                </a>
+              ) : null}
               {price.free ? null : (
                 <p className="m-0 mt-4 border-t border-[var(--fba-bdr)] pt-4 text-xs leading-[1.6] text-[var(--fba-tx3)]">
                   You pay on the next step, after your account is set up.

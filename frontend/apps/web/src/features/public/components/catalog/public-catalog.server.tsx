@@ -7,10 +7,22 @@ import type {
   PublicCourseDetailResponse,
   PublicCourseListResponse,
 } from "@atlas/contracts/courses/public-courses.schemas";
+import type {
+  PublicPreviewLesson as PublicPreviewLessonData,
+  PublicPreviewLessonResponse,
+} from "@atlas/contracts/lessons/public-lesson.schemas";
+import { headers } from "next/headers";
 import { ServerApiError, serverApi } from "../../../../lib/server-api";
+import { loadPublicBootstrap } from "../../../../lib/server/bootstrap";
+import { resolveAcademyName } from "../../../../lib/branding/document-title";
+import { resolveRequestOriginFromHeaders } from "../../../../lib/server/resolve-request-origin";
+import { JsonLdScript } from "../../seo/JsonLdScript";
+import { buildCourseJsonLd, type AcademyRef } from "../../seo/structured-data";
 import { PublicCourseCatalog } from "./PublicCourseCatalog";
 import { PublicCourseDetail } from "./PublicCourseDetail";
 import { readPublicPlan } from "./public-catalog-model";
+import { publicLandingServerApi } from "../../../../modules/public/public-landing.server-api";
+import { homePageWhatsappHref, resolveHomePage } from "../landing/home-page-content";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -80,6 +92,37 @@ export const loadPublicCourse = cache(
   },
 );
 
+/**
+ * The academy's "Chat on WhatsApp" link for a course (Admin › Branding › Home
+ * Page), or null when it's off. Never fails the page.
+ */
+export const loadWhatsappHref = cache(async (courseTitle: string): Promise<string | null> => {
+  const landing = await publicLandingServerApi
+    .getLanding("home")
+    .then((response) => response.data)
+    .catch(() => null);
+  if (!landing) return null;
+  const page = resolveHomePage(landing.homePage, landing.diagnosticAvailable === true);
+  return homePageWhatsappHref(page, courseTitle);
+});
+
+/** A free preview lesson for visitors, or null when it isn't one. */
+export const loadPublicPreviewLesson = cache(
+  async (courseId: string, lessonId: string): Promise<PublicPreviewLessonData | null> => {
+    try {
+      const response = await serverApi.get<PublicPreviewLessonResponse>(
+        `/api/v1/public/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`,
+      );
+      return response.data;
+    } catch (error) {
+      if (error instanceof ServerApiError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  },
+);
+
 /** A course's page for a visitor (QA review 1 M3, D7). */
 export async function PublicCoursePage({
   courseId,
@@ -92,5 +135,25 @@ export async function PublicCoursePage({
   if (!course) {
     notFound();
   }
-  return <PublicCourseDetail course={course} plan={readPublicPlan(params["plan"])} />;
+  const [academy, whatsappHref] = await Promise.all([
+    loadAcademyRef(),
+    loadWhatsappHref(course.title),
+  ]);
+  return (
+    <>
+      <JsonLdScript data={buildCourseJsonLd(course, academy)} />
+      <PublicCourseDetail
+        course={course}
+        plan={readPublicPlan(params["plan"])}
+        whatsappHref={whatsappHref}
+      />
+    </>
+  );
+}
+
+/** The academy's name and address, for structured data on public pages. */
+export async function loadAcademyRef(): Promise<AcademyRef> {
+  const origin = resolveRequestOriginFromHeaders(await headers());
+  const bootstrap = await loadPublicBootstrap().catch(() => null);
+  return { origin, name: bootstrap ? resolveAcademyName(bootstrap) : null };
 }
