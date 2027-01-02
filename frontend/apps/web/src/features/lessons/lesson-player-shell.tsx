@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ListTree, X } from "lucide-react";
 import type { z } from "zod";
@@ -17,7 +18,6 @@ import { LessonProgressProvider, useLessonProgress } from "./lesson-progress-con
 import { LessonUpNext } from "./lesson-up-next";
 import { MarkCompleteButton } from "./mark-complete-button";
 import { SaveLessonButton } from "../bookmarks/SaveLessonButton";
-import { LessonDrillPanel } from "../drills/LessonDrillPanel";
 import {
   findOutlineLesson,
   findOutlineModuleOf,
@@ -28,6 +28,14 @@ import {
   withLessonStatus,
   type LearnerCourseOutline,
 } from "./course-outline-model";
+
+// A trading drill (competitor plan #13) brings the chart and the trading
+// engine's labels; most lessons have none, so it loads only when the lesson
+// renders it instead of on every lesson page's first load.
+const LessonDrillPanel = dynamic(
+  () => import("../drills/LessonDrillPanel").then((m) => ({ default: m.LessonDrillPanel })),
+  { ssr: false },
+);
 
 type LearnerLessonDetail = z.infer<typeof learnerLessonDetailSchema>;
 

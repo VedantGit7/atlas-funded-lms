@@ -93,14 +93,8 @@ export type ResolvedHomePage = {
   };
 };
 
-/** Which home page sections are on, for the menu and footer links. */
-export type HomePageSectionVisibility = {
-  howItWorks: boolean;
-  diagnostic: boolean;
-  pricing: boolean;
-  whoItsFor: boolean;
-  faq: boolean;
-};
+import type { HomePageSectionVisibility } from "./home-page-sections";
+export { DEFAULT_SECTION_VISIBILITY, type HomePageSectionVisibility } from "./home-page-sections";
 
 const EMPTY_CONTENT: HomePageContent = HomePageContentSchema.parse({});
 
@@ -568,12 +562,3 @@ export function homePageWhatsappHref(page: ResolvedHomePage, courseTitle: string
   const text = `${whatsapp.message.trim()} (${courseTitle})`;
   return `https://wa.me/${whatsapp.number}?text=${encodeURIComponent(text)}`;
 }
-
-/** Before the words were editable: the sections that showed, pricing hidden. */
-export const DEFAULT_SECTION_VISIBILITY: HomePageSectionVisibility = {
-  howItWorks: true,
-  diagnostic: false,
-  pricing: false,
-  whoItsFor: true,
-  faq: true,
-};

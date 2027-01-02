@@ -103,12 +103,17 @@ overrides:
   # (GHSA-37g9-w4hg-h9qr, high), fixed per major in 7.5.14 and 8.23.0. 8.x
   # reaches production through jsdom (isomorphic-dompurify); 7.x is build and
   # dev tooling.
-  "ws@>=7.0.0 <7.5.14": "^7.5.14"
-  "ws@>=8.0.0 <8.23.0": "^8.23.0"
+  # Raised again (2027-01-03): DoS through an uncaught TypeError on malformed
+  # frames and related advisories (high), fixed in 7.5.16 and 8.23.4. 8.x also
+  # reaches the API through ethers.
+  "ws@>=7.0.0 <7.5.16": "^7.5.16"
+  "ws@>=8.0.0 <8.23.4": "^8.23.4"
   # Raised (2026-12-03), low and moderate, each fixed on its own major line:
   # node-forge (certificate parsing; dev certificates only), fast-xml-parser
   # (the AWS SDK's XML parsing for R2) and terser (build tooling).
-  "node-forge@<1.4.4": "^1.4.4"
+  # node-forge raised again (2027-01-03): 13 advisories, high among them
+  # (forge.http ignoring subjectAltName host names), all fixed by 1.5.0.
+  "node-forge@<1.5.0": "^1.5.0"
   "fast-xml-parser@>=5.0.0 <5.12.1": "^5.12.1"
   "terser@>=5.0.0 <5.51.3": "^5.51.3"
   # Raised (2026-12-23), moderate: slow or endless matching on hostile glob

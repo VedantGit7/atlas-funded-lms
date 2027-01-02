@@ -14,7 +14,7 @@ import {
   shouldAdvanceProgressPct,
 } from "./lesson-progress-guards";
 import {
-  findLessonProgress,
+  findLessonProgressWithDrill,
   lockEnrollmentForProgress,
   markEnrollmentCompletedIfAllLessonsDone,
   upsertLessonProgress,
@@ -34,7 +34,7 @@ import {
   quizAssessmentIdOf,
   quizLessonNeedsPass,
 } from "./quiz-lessons";
-import { drillLessonNeedsPass, findLessonDrillGate } from "../drills/drill-completion";
+import { drillLessonNeedsPass, lessonDrillGateOf } from "../drills/drill-completion";
 
 type ServiceCtx = {
   tenantId: string;
@@ -90,7 +90,7 @@ export async function recordLessonProgress(
     throw lessonEnrollmentRequired();
   }
 
-  const existing = await findLessonProgress({
+  const { progress: existing, drill } = await findLessonProgressWithDrill({
     tx,
     lessonId,
     membershipId: ctx.actorMembershipId,
@@ -120,7 +120,7 @@ export async function recordLessonProgress(
   const drillGate =
     quizId || existingStatus === "completed"
       ? { required: false, passed: false }
-      : await findLessonDrillGate(tx, { lessonId, membershipId: ctx.actorMembershipId });
+      : lessonDrillGateOf(drill);
   if (drillGate.required) {
     if (drillGate.passed) markCompleted = true;
     else if (markCompleted) throw drillLessonNeedsPass();

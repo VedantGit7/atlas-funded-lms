@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { Loader2 } from "lucide-react";
-import { joinCompetitionBodySchema } from "@atlas/contracts/trading-competitions/trading-competitions.schemas";
 import { ClientApiError, createClientUuid } from "../../../lib/client-api";
 import { formatMoneyMinor } from "../../../lib/format/academy-settings";
 import { openRazorpayCheckout } from "../../../lib/payments/razorpay-checkout";
-import { joinCompetition, startCompetitionCheckout } from "../competition-api";
+import { joinCompetition, startCompetitionCheckout, type JoinInput } from "../competition-api";
 import {
   ELIGIBILITY_MESSAGES,
   PARTICIPANT_STATUS_LABELS,
@@ -168,16 +167,19 @@ function EntryForm({ detail }: { detail: LearnerCompetitionDetail }) {
       setError("Choose your team.");
       return;
     }
-    const parsed = joinCompetitionBodySchema.safeParse({
-      nickname,
-      acceptRules: accepted,
-      ...(quiz.length > 0 ? { quizAnswers: answers } : {}),
-      ...(chooseTeam ? { teamKey } : {}),
-    });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check your details.");
+    const problem = joinProblem(nickname, accepted);
+    if (problem) {
+      setError(problem);
       return;
     }
+    const parsed: { data: JoinInput } = {
+      data: {
+        nickname: nickname.trim(),
+        acceptRules: true,
+        ...(quiz.length > 0 ? { quizAnswers: answers.map((answer) => answer ?? 0) } : {}),
+        ...(chooseTeam ? { teamKey } : {}),
+      },
+    };
     setBusy(true);
     try {
       if (!paying) {
@@ -333,6 +335,21 @@ function EntryForm({ detail }: { detail: LearnerCompetitionDetail }) {
       ) : null}
     </form>
   );
+}
+
+/**
+ * The join rules (joinCompetitionBodySchema) checked here without loading the
+ * schema and zod into the competition page; the server checks them again.
+ */
+function joinProblem(nickname: string, accepted: boolean): string | null {
+  const name = nickname.trim();
+  if (name.length < 2) return "Use at least 2 characters.";
+  if (name.length > 30) return "Keep your nickname under 30 characters.";
+  if (!/^[\p{L}\p{N} _.-]+$/u.test(name)) {
+    return "Use letters, numbers, spaces, dots, dashes or underscores.";
+  }
+  if (!accepted) return "Accept the rules to join.";
+  return null;
 }
 
 export function JoinPanel({

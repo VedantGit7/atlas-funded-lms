@@ -12,6 +12,16 @@ export type LessonDrillGate = { required: boolean; passed: boolean };
 
 const NO_GATE: LessonDrillGate = { required: false, passed: false };
 
+/** The gate for a drill already read (null: the lesson has no drill). */
+export function lessonDrillGateOf(
+  drill: { isEnabled: boolean; settingsJson: unknown; passed: boolean } | null,
+): LessonDrillGate {
+  if (!drill?.isEnabled) return NO_GATE;
+  const settings = drillSettingsSchema.safeParse(drill.settingsJson);
+  if (!settings.success || !settings.data.passCompletesLesson) return NO_GATE;
+  return { required: true, passed: drill.passed };
+}
+
 export async function findLessonDrillGate(
   tx: TenantTx,
   args: { lessonId: string; membershipId: string },
@@ -30,10 +40,9 @@ export async function findLessonDrillGate(
     limit 1
   `;
   const row = rows[0];
-  if (!row || !row.is_enabled) return NO_GATE;
-  const settings = drillSettingsSchema.safeParse(row.settings_json);
-  if (!settings.success || !settings.data.passCompletesLesson) return NO_GATE;
-  return { required: true, passed: row.passed };
+  return lessonDrillGateOf(
+    row ? { isEnabled: row.is_enabled, settingsJson: row.settings_json, passed: row.passed } : null,
+  );
 }
 
 export function drillLessonNeedsPass(): AtlasHttpError {

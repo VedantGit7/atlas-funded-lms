@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
-import { DEFAULT_SECTION_VISIBILITY, type HomePageSectionVisibility } from "./home-page-content";
+import { DEFAULT_SECTION_VISIBILITY, type HomePageSectionVisibility } from "./home-page-sections";
 
 type FooterLink = { label: string; href: string };
 

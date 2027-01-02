@@ -4,11 +4,8 @@ import Link from "next/link";
 import { useCallback, useState, type ComponentProps, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { TenantBrandMark } from "@/components/patterns/TenantBrandMark";
-import {
-  DEFAULT_SECTION_VISIBILITY,
-  type HomePageSectionVisibility,
-  type ResolvedHomePage,
-} from "./home-page-content";
+import type { ResolvedHomePage } from "./home-page-content";
+import { DEFAULT_SECTION_VISIBILITY, type HomePageSectionVisibility } from "./home-page-sections";
 import { captureLandingCtaClick } from "./landing-analytics";
 import { FbaDarkModeButton } from "@/components/theme/FbaDarkModeButton";
 import "./fba-landing.css";
